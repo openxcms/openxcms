@@ -1,0 +1,12 @@
+{
+  "name": "CA-DE-157",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-157",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "personal_representative": "Drew Thistle",
+    "notice_date": "2026-09-02",
+    "creditor_name": "Maple Lantern Services"
+  }
+}

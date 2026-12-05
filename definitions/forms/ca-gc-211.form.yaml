@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form GC-211 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-211/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-211
+edition: 1
+revised: 2004-01-01
+title: "Consent of Proposed Guardian, Nomination of Guardian, and Consent to Appointment of Guardian and Waiver of Notice"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-211 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Proposed guardian"
+    fields:
+      - { id: proposed_guardian, label: "Proposed guardian", type: text, required: true, shared: guardian.name, help: "Name the adult who asks to be appointed guardian." }
+  - heading: "Consent"
+    fields:
+      - { id: consenting_person, label: "Person consenting", type: text, required: true, help: "Name the parent or relative who consents or waives notice." }
+      - { id: relationship_to_minor, label: "Relationship to the minor", type: text, required: true, help: "Say how this person is related to the minor, such as aunt or parent." }
+      - { id: consent, label: "Consent", type: checks, required: true, help: "Choose what you consent to or waive.",
+        options: [{ value: appointment, label: "Consent to the appointment" }, { value: waive_notice, label: "Waive notice of hearing" }] }

@@ -1,0 +1,16 @@
+{
+  "name": "CA-SC-130",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-SC-130",
+  "values": {
+    "case_number": "EX-2026-SC-102",
+    "plaintiff": "Quinn Fern",
+    "defendant": "Blue Heron Repair",
+    "judgment_for": [
+      "plaintiff"
+    ],
+    "principal_amount": "640.00",
+    "costs": "30.00",
+    "judgment_entry_date": "2026-11-10"
+  }
+}

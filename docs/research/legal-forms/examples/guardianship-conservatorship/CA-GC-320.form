@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-320",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-320",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "cited_person": "Arden Moss",
+    "hearing_date": "2026-09-08",
+    "hearing_time": "10:00 AM",
+    "department": "4"
+  }
+}

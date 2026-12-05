@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form DV-100 from the research collection
+# (docs/research/legal-forms/family/CA-DV-100/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DV-100
+edition: 1
+revised: 2025-01-01
+title: "Request for Domestic Violence Restraining Order"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DV-100 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: protected_person, label: "Protected person", type: text, required: true, shared: protected.name, help: "Name the person the order protects." }
+    - { id: restrained_person, label: "Restrained person", type: text, required: true, shared: restrained.name, help: "Name the person the order restrains." }
+  caseNumber: court
+sections:
+  - heading: "Abuse"
+    fields:
+      - { id: most_recent_incident_date, label: "Date of most recent abuse", type: date, required: true, width: half, help: "Give the date of the most recent abuse." }
+      - { id: incident_description, label: "What happened", type: textarea, required: true, help: "Describe the most recent abuse." }
+  - heading: "Orders requested"
+    fields:
+      - { id: requested_orders, label: "Orders requested", type: checks, required: true, help: "Choose each order you ask for.",
+        options: [{ value: no_contact, label: "No contact" }, { value: stay_away, label: "Stay away" }, { value: move_out, label: "Move out" }, { value: no_firearms, label: "No firearms" }] }

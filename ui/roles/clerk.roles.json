@@ -1,0 +1,135 @@
+{
+  "$schema": "../../schemas/ui-roles.v2.schema.json",
+  "rolesSpec": 2,
+  "app": "clerk",
+  "defaultRole": "observer",
+  "objects": {
+    "court_case": {
+      "label": "Case",
+      "fields": ["caption", "caseNumber", "caseType", "definitionVersion", "stateLabel", "opened", "filed", "judge", "county", "confidential", "sealed", "parties", "hearings", "deadlines", "openDeadlines", "docket", "orders", "pendingOrders", "fees", "balanceDue", "notices", "notes"],
+      "editable": ["opened", "judge", "caseType", "stateLabel", "deadlines"]
+    },
+    "party": {
+      "label": "Party",
+      "fields": ["name", "birthYear", "caseCount", "latestCase", "address", "phone", "cases", "notes"],
+      "editable": ["name", "birthYear", "address", "phone"]
+    },
+    "hearing": {
+      "label": "Hearing",
+      "fields": ["caseCaption", "hearingType", "start", "statusLabel", "interpreterNeeded", "courtroom", "officer", "interpreter", "remote", "matters"],
+      "editable": ["start", "statusLabel", "courtroom", "officer", "interpreter", "remote"],
+      "deletable": true
+    },
+    "docket_entry": {
+      "label": "Docket entry",
+      "fields": ["number", "entered", "text"]
+    },
+    "payment": {
+      "label": "Payment",
+      "fields": ["amount", "method", "payer", "receivedAt"]
+    }
+  },
+  "roles": {
+    "clerk": {
+      "label": "Clerk",
+      "description": "Processes the work queues: reviews, accepts, and returns filings, issues the court's documents, sets and vacates hearings, dockets, takes payments, waives fees on an order, enters signed orders, and records service.",
+      "startView": "dashboard",
+      "views": ["dashboard", "queues", "cases", "parties", "hearings", "week", "payments", "messages"],
+      "commands": ["access.*", "app.*", "case.*", "deadline.*", "docket.*", "fee.*", "filing.*", "flag.*", "go.*", "hearing.*", "ledger.*", "message.*", "note.*", "order.enter", "payment.*", "record.*", "review.*", "service.*", "start.*", "task.*"],
+      "permissions": ["annotate"],
+      "objects": {
+        "court_case": { "view": ["*"], "edit": ["*"], "create": true },
+        "party": { "view": ["*"], "edit": ["*"] },
+        "hearing": { "view": ["*"], "edit": ["*"], "create": true, "delete": true },
+        "docket_entry": { "view": ["*"], "create": true },
+        "payment": { "view": ["*"], "create": true }
+      }
+    },
+    "examiner": {
+      "label": "Probate examiner",
+      "description": "Reviews filings in the work queues, recommends approval of accounts or asks the filer questions, and notes what filings need; may correct a case's judge or state and a party's contact details; does not accept filings, issue documents, set hearings, or take payments.",
+      "startView": "dashboard",
+      "views": ["dashboard", "queues", "cases", "parties", "hearings", "week", "messages"],
+      "commands": ["go.*", "app.*", "case.open", "start.review", "start.calendar", "record.*", "flag.*", "note.*", "message.*", "task.*", "review.*", "access.breakGlass"],
+      "permissions": ["annotate"],
+      "objects": {
+        "court_case": { "view": ["*"], "edit": ["judge", "stateLabel"] },
+        "party": { "view": ["*"], "edit": ["address", "phone"] },
+        "hearing": { "view": ["*"] },
+        "docket_entry": { "view": ["*"] }
+      }
+    },
+    "judge": {
+      "label": "Judge",
+      "description": "Works from the hearing calendar and the case record; has no work queues. Continues hearings and signs orders; does not see parties' addresses or phone numbers.",
+      "startView": "hearings",
+      "views": ["dashboard", "hearings", "week", "cases", "parties", "messages"],
+      "commands": ["go.*", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "flag.*", "note.*", "message.*", "hearing.continue", "hearing.outcome", "order.sign", "case.seal", "case.unseal", "access.breakGlass"],
+      "tiles": ["actions", "messages", "flags", "bookmarks", "changes"],
+      "objects": {
+        "court_case": { "view": ["*"] },
+        "party": { "view": ["name", "birthYear", "caseCount", "latestCase", "cases", "notes"] },
+        "hearing": { "view": ["*"], "edit": ["start", "statusLabel"] },
+        "docket_entry": { "view": ["*"] }
+      }
+    },
+    "court_investigator": {
+      "label": "Court investigator",
+      "description": "Visits proposed conservatees and wards, checks the facts in guardianship and conservatorship petitions, and reports to the court. Reads the case record and the hearing calendar, may correct a party's address and phone, and flags, notes, and messages; does not work the queues, docket, or take payments.",
+      "startView": "cases",
+      "views": ["dashboard", "cases", "parties", "hearings", "week", "messages"],
+      "commands": ["go.*", "app.*", "case.open", "start.calendar", "record.*", "flag.*", "note.*", "message.*", "access.breakGlass"],
+      "permissions": ["annotate"],
+      "objects": {
+        "court_case": { "view": ["*"] },
+        "party": { "view": ["*"], "edit": ["address", "phone"] },
+        "hearing": { "view": ["*"] },
+        "docket_entry": { "view": ["*"] }
+      }
+    },
+    "courtroom_clerk": {
+      "label": "Courtroom clerk",
+      "description": "Works in the courtroom from the hearing calendar: records each hearing's outcome, continues hearings, enters the minutes as docket entries, records service, and enters the orders the judge signs. Has no work queues and takes no payments.",
+      "startView": "hearings",
+      "views": ["dashboard", "hearings", "week", "cases", "parties", "messages"],
+      "commands": ["go.*", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "flag.*", "note.*", "message.*", "hearing.continue", "hearing.outcome", "docket.addEntry", "order.enter", "service.record"],
+      "objects": {
+        "court_case": { "view": ["*"] },
+        "party": { "view": ["*"] },
+        "hearing": { "view": ["*"], "edit": ["start", "statusLabel", "courtroom", "officer", "interpreter", "remote"] },
+        "docket_entry": { "view": ["*"], "create": true }
+      }
+    },
+    "fiscal_clerk": {
+      "label": "Fiscal clerk",
+      "description": "Keeps the court's money for every case type: takes payments, records fee waivers the court orders, and reverses payments in the ledger. Reads cases and parties; does not work the filing queues or docket.",
+      "startView": "payments",
+      "views": ["dashboard", "payments", "cases", "parties", "messages"],
+      "commands": ["go.*", "app.*", "case.open", "start.payment", "payment.*", "fee.*", "ledger.*", "record.history", "record.bookmark", "flag.*", "note.*", "message.*"],
+      "objects": {
+        "court_case": { "view": ["*"] },
+        "party": { "view": ["*"] },
+        "docket_entry": { "view": ["*"] },
+        "payment": { "view": ["*"], "create": true }
+      }
+    },
+    "hearing_coordinator": {
+      "label": "Hearing coordinator",
+      "description": "Held through a group: sets, moves, and vacates hearings and edits their courtroom, officer, interpreter, and remote link.",
+      "startView": "hearings",
+      "views": ["hearings", "week"],
+      "commands": ["go.hearings", "hearing.*", "record.history", "record.bookmark"],
+      "objects": {
+        "hearing": { "view": ["*"], "edit": ["*"], "create": true, "delete": true }
+      }
+    },
+    "observer": {
+      "label": "Observer",
+      "description": "The default for a user without a known role: the dashboard and messages only, and no records.",
+      "startView": "dashboard",
+      "views": ["dashboard", "messages"],
+      "commands": ["go.*", "app.*", "message.*"],
+      "tiles": ["messages"]
+    }
+  }
+}

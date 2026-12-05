@@ -1,0 +1,6 @@
+# The fictional pilot court's publication policy (ADR 0016, ADR 0028): what
+# the public projection, and so the public portal, may show. A real court's
+# policy lives in its state's configuration pack. Cases of these practice
+# areas are public unless opened from a confidential filing, sealed, or
+# expunged; family, juvenile, and guardianship records stay confidential.
+practices: [criminal, civil, probate]

@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: External reader API
+  version: 1.0.0
+  description: >-
+    The external reader service (cmd/reader, ADR 0030): read-only access for attorneys and other approved external
+    readers, on its own origin, signed in through the court's OIDC provider with its own client registration.
+    A reader sees only cases they have an active appearance in, and only the heading, parties, docket and its
+    non-confidential documents, and hearings. Reads of a sealed or confidential case are released only after their
+    audit is queued, and answer 503 when it cannot be. There is no command endpoint. Every path but /api/v1/auth/
+    needs a session; without one it answers 401 with signIn. Requests other than GET must come from the service's
+    own origin (403).
+paths:
+  /api/v1/auth/signin:
+    get:
+      operationId: readerSignIn
+      description: As the workspace's (commands.openapi.yaml 1.10), with the reader service's client.
+      parameters:
+        - { in: query, name: return, schema: { type: string } }
+      responses:
+        '302': { description: To the identity provider }
+  /api/v1/auth/callback:
+    get:
+      operationId: readerSignInCallback
+      description: Signs in an active external account linked to the sign-in. Staff accounts are refused (403).
+      responses:
+        '303': { description: Signed in }
+        '400': { description: Unknown, expired, used, or another browser's sign-in }
+        '403': { description: Insufficient assurance, or no active external account is linked to the sign-in }
+  /api/v1/auth/signout:
+    post:
+      operationId: readerSignOut
+      responses:
+        '200': { description: Signed out }
+        '403': { description: From another origin }
+  /api/v1/me:
+    get:
+      operationId: readerMe
+      responses:
+        '200':
+          description: The signed-in reader
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, displayName, initials, roleTitle]
+                properties:
+                  userId: { type: string, format: uuid }
+                  displayName: { type: string }
+                  initials: { type: string }
+                  roleTitle: { type: string }
+        '401': { $ref: '#/components/responses/signIn' }
+  /api/v1/cases:
+    get:
+      operationId: readerCases
+      description: The cases the reader has an active appearance in and may see. A sealed case is listed as "Sealed case".
+      responses:
+        '200':
+          description: Cases
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cases]
+                properties:
+                  cases: { type: array, items: { $ref: '#/components/schemas/caseHead' } }
+        '401': { $ref: '#/components/responses/signIn' }
+  /api/v1/cases/{caseId}:
+    get:
+      operationId: readerCase
+      parameters:
+        - { in: path, name: caseId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The case as counsel may see it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [case, confidential, parties, docket, hearings]
+                properties:
+                  case: { $ref: '#/components/schemas/caseHead' }
+                  confidential: { type: boolean, description: 'Opened from a confidential filing; this read was audited' }
+                  parties:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        participantKey: { type: string }
+                        role: { type: string }
+                        name: { type: string }
+                  docket:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        number: { type: integer }
+                        text: { type: string }
+                        entered: { type: string, format: date-time }
+                        filedOn: { type: string, format: date-time }
+                        documents:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              documentId: { type: string, format: uuid }
+                              fileName: { type: string }
+                              mediaType: { type: string }
+                              size: { type: integer }
+                  hearings:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hearingId: { type: string, format: uuid }
+                        starts: { type: string, format: date-time }
+                        location: { type: string }
+                        purpose: { type: string }
+                        outcome: { type: string }
+        '401': { $ref: '#/components/responses/signIn' }
+        '404': { description: No such case, or the reader does not appear in it, or may not see it }
+        '503': { description: The read's audit could not be queued; nothing is released }
+  /api/v1/cases/{caseId}/documents/{documentId}:
+    get:
+      operationId: readerDocument
+      description: A docket document's bytes, as an attachment, with a Digest header. Documents a filing holds as confidential are not available.
+      parameters:
+        - { in: path, name: caseId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: documentId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The document }
+        '401': { $ref: '#/components/responses/signIn' }
+        '404': { description: Not a document of this case available to the reader }
+        '503': { description: The read's audit could not be queued }
+components:
+  responses:
+    signIn:
+      description: Not signed in
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              signIn: { type: string }
+  schemas:
+    caseHead:
+      type: object
+      required: [caseId, caseNumber, caption, state, opened, sealed]
+      properties:
+        caseId: { type: string, format: uuid }
+        caseNumber: { type: string }
+        caption: { type: string }
+        state: { type: string }
+        opened: { type: string, format: date }
+        sealed: { type: boolean }
+        represents: { type: string, description: 'In the list: the participant the reader appears for' }

@@ -1,0 +1,14 @@
+{
+  "name": "CA-GC-240",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-240",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "minor_name": "Milo Alder",
+    "appointed_guardian": "Tamsin Alder",
+    "appointment_scope": [
+      "person"
+    ],
+    "order_date": "2026-08-18"
+  }
+}

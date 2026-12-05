@@ -1,0 +1,20 @@
+# Demo rendition of California Judicial Council form GC-360 (ADR 0034).
+formSpec: 4
+code: CA-GC-360
+edition: 1
+revised: 2016-01-01
+title: "Conservatorship Registration Cover Sheet and Attestation of Conservatee's Non-Residence in California"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-360 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: respondent.name, help: "Name the person the conservatorship concerns." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: conservator, label: "Conservator", type: text, shared: filer.name, required: true, help: "Name the conservator identified in the court record." }
+      - { id: appointing_state, label: "Appointing state", type: text, help: "Name the state whose court made the original appointment." }
+      - { id: appointing_case_number, label: "Case number in appointing state", type: text, help: "Copy the case number from the original appointment order." }

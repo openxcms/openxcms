@@ -1,0 +1,13 @@
+{
+  "name": "CA-CR-115",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-115",
+  "values": {
+    "case_number": "EX-2026-CR-201",
+    "defendant": "Ellis Morrow",
+    "employer": "Paper Kite Workshop",
+    "monthly_income": "2450.00",
+    "cash_assets": "320.00",
+    "vehicle_description": "2012 hatchback"
+  }
+}

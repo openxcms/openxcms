@@ -1,0 +1,11 @@
+{
+  "name": "CA-GC-115",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-115",
+  "values": {
+    "case_number": "EX-2026-GC-409",
+    "conservatee": "Sorrel Dale",
+    "order_date": "2026-11-09",
+    "notice_exception": "Shortened notice permitted for an urgent interim hearing."
+  }
+}

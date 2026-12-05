@@ -1,0 +1,15 @@
+{
+  "name": "CA-PLD-PI-001",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-PLD-PI-001",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "plaintiff": "Avery Lark",
+    "defendant": "Northwind Cartworks",
+    "incident_date": "2026-06-08",
+    "cause_of_action": [
+      "general_negligence"
+    ],
+    "damages_requested": "Medical expenses and lost earnings"
+  }
+}

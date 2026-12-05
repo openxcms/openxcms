@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form DE-174 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-174/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-174
+edition: 1
+revised: 2009-01-01
+title: "Allowance or Rejection of Creditor's Claim"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-174 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Claim"
+    fields:
+      - { id: claimant, label: "Creditor", type: text, required: true, shared: creditor.name, help: "Name the person or business that claims money from the estate." }
+      - { id: claim_amount, label: "Amount claimed", type: money, required: true, width: half, help: "Give the amount of money claimed." }
+  - heading: "Decision of the personal representative"
+    fields:
+      - { id: personal_representative, label: "Personal representative", type: text, required: true, shared: representative.name, help: "Name the executor or administrator of the estate." }
+      - { id: decision, label: "Decision", type: checks, required: true, help: "The decision on the request.",
+        options: [{ value: allowed_in_full, label: "Allowed in full" }, { value: allowed_in_part, label: "Allowed in part" }, { value: rejected, label: "Rejected" }] }
+      - { id: amount_allowed, label: "Amount allowed", type: money, width: half, help: "Give the amount of the claim allowed." }

@@ -1,0 +1,11 @@
+# Demo use case for CA-DE-305 (ADR 0034).
+packetSpec: 3
+code: CA-DE-305-DEMO-PACKET
+title: "DE-305 — Affidavit Re Real Property of Small Value"
+description: "Affidavit Re Real Property of Small Value"
+caption: "DE-305 — Affidavit Re Real Property of Small Value"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-DE-305

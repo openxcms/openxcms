@@ -1,0 +1,14 @@
+{
+  "name": "CA-FW-001",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FW-001",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "applicant": "Avery Lark",
+    "basis": [
+      "household_income"
+    ],
+    "household_size": "2",
+    "gross_monthly_household_income": "1750.00"
+  }
+}

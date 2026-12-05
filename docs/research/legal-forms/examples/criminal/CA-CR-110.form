@@ -1,0 +1,12 @@
+{
+  "name": "CA-CR-110",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-110",
+  "values": {
+    "case_number": "EX-2026-CR-201",
+    "defendant": "Ellis Morrow",
+    "victim_name": "Fern Ridge Cooperative",
+    "restitution_amount": "780.00",
+    "order_date": "2026-09-09"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "CA-CR-292",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-292",
+  "values": {
+    "case_number": "EX-2026-CR-208",
+    "defendant": "Mica Dovetail",
+    "count_number": "1",
+    "term_type": [
+      "indeterminate"
+    ],
+    "indeterminate_term": "25 years to life",
+    "custody_credit_days": "208",
+    "judgment_date": "2026-10-28"
+  }
+}

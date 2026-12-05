@@ -1,0 +1,11 @@
+# Order victim restitution: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-CR-110-ORDER-PACKET
+title: "Order victim restitution"
+description: "Order for the defendant to pay restitution to the victim."
+caption: "Restitution: People v. {defendant.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-CR-110

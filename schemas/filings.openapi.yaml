@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: Filings read API
+  version: 1.0.0
+  description: Served by cmd/api from a replica (ADR 0002). A filing's filer and court staff may read it; anyone else is told it does not exist.
+paths:
+  /api/v1/filings/{filingId}:
+    get:
+      operationId: getFiling
+      parameters:
+        - in: path
+          name: filingId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: lsn
+          description: The commit LSN from a command outcome. The read waits until the replica has replayed it, so a user reads their own write.
+          schema: { type: string, pattern: '^[0-9A-Fa-f]{1,8}/[0-9A-Fa-f]{1,8}$' }
+      responses:
+        '200':
+          description: The filing and its documents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/filing' }
+        '400':
+          description: A malformed lsn
+        '401':
+          description: Not signed in
+        '404':
+          description: Unknown, or outside the caller's authority
+        '503':
+          description: The replica has not reached the lsn yet; retry after the Retry-After header
+components:
+  schemas:
+    filing:
+      type: object
+      required: [filingId, receipt, caption, filer, packet, status, queue, receivedAt, documents]
+      properties:
+        filingId: { type: string }
+        receipt: { type: string, description: 'Such as WEB-20261203-0001' }
+        caption: { type: string }
+        filer: { type: string }
+        packet: { type: string }
+        status: { enum: [received, accepted, returned] }
+        queue: { type: string }
+        receivedAt: { type: string, format: date-time }
+        documents:
+          type: array
+          items:
+            type: object
+            required: [position, kind, title, fileName, mediaType, size, sha256]
+            properties:
+              position: { type: integer, minimum: 1 }
+              kind: { enum: [form, attachment] }
+              title: { type: string }
+              fileName: { type: string }
+              mediaType: { type: string }
+              size: { type: integer, minimum: 1 }
+              sha256: { type: string, pattern: '^[0-9a-f]{64}$' }

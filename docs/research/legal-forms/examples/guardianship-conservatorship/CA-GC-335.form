@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-335",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-335",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "proposed_conservatee": "Arden Moss",
+    "examiner_name": "Dr. Mika Fen",
+    "assessment_date": "2026-08-11",
+    "functional_assessment": "Could identify regular expenses but could not reconcile balances or explain overdue notices."
+  }
+}

@@ -1,0 +1,11 @@
+# Give notice of a family law judgment: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-FL-JUDGMENT-NOTICE-PACKET
+title: "Give notice of a family law judgment"
+description: "Notice of entry of judgment, which the clerk mails to the parties."
+caption: "Notice of judgment: {petitioner.name} and {respondent.name}"
+filer: petitioner.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-FL-190

@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form CM-010 from the research collection
+# (docs/research/legal-forms/civil/CA-CM-010/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CM-010
+edition: 1
+revised: 2026-07-01
+title: "Civil Case Cover Sheet"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CM-010 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Case type"
+    fields:
+      - { id: case_category, label: "Case type", type: checks, required: true, help: "Choose the type that best describes the case.",
+        options: [{ value: personal_injury, label: "Personal injury" }, { value: contract, label: "Contract" }, { value: real_property, label: "Real property" }, { value: employment, label: "Employment" }] }
+      - { id: case_classification, label: "Classification", type: checks, required: true, help: "Choose whether the case is limited or unlimited.",
+        options: [{ value: limited, label: "Limited (up to $35,000)" }, { value: unlimited, label: "Unlimited (over $35,000)" }] }
+      - { id: complex_case, label: "Complex case", type: checks, required: true, help: "Say whether the case is complex.",
+        options: [{ value: yes, label: "Yes" }, { value: no, label: "No" }] }

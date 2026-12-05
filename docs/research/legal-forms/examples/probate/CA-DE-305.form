@@ -1,0 +1,13 @@
+{
+  "name": "CA-DE-305",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-305",
+  "values": {
+    "case_number": "EX-2026-PR-605",
+    "decedent": "Aster Nettle",
+    "affiant": "Rue Nettle",
+    "death_date": "2025-11-10",
+    "property_description": "Undivided interest in a vacant parcel",
+    "appraised_value": "35000.00"
+  }
+}

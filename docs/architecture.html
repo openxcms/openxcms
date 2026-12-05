@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Architecture at a glance</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { max-width: 62rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+  a { color: #7dd3fc; }
+  svg { max-width: 100%; height: auto; }
+  table { border-collapse: collapse; }
+  th, td { padding: .4rem .65rem; border: 1px solid #475569; text-align: left; vertical-align: top; }
+  code { font: .9em monospace; }
+</style>
+</head>
+<body>
+<h1>Architecture at a glance</h1>
+
+<p>OPEN x CMS is one case engine for five practice areas of a state court. Local procedure is configuration, not code. Writes go through a queue to a single command processor. Reads come from a pool of replicas, each with its own job. This page is the one-screen summary. <a href="../AGENTS.md"><code>AGENTS.md</code></a> and the <a href="adr/README.md">ADRs</a> hold the binding detail.</p>
+
+<h2>The picture</h2>
+
+<figure>
+<svg viewBox="0 0 1000 800" width="1000" height="800" role="img" aria-labelledby="overview-t overview-d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <title id="overview-t">OPEN x CMS architecture overview</title>
+  <desc id="overview-d">Browsers call the API over HTTPS and receive outcomes over secure websockets; attorneys also use the read-only reader service. The API writes notes to the organization's annotation database and enqueues commands in the queue database. The command processor claims commands from the queue, commits each in one transaction to the primary, and records the outcome and commit LSN back in the queue. The primary streams to a synchronous standby kept for failover and to a pool of read replicas, each with its own job: workspace replicas serve the API's reads and wait for a command's LSN, the public replica serves only the public projection, the reader replica serves the attorneys' reader service, and the reporting replica runs reports, exports, and long queries. Delivery workers send outgoing messages from the queue database. Case type definitions configure the processor; document bytes live in write-once object storage.</desc>
+  <defs>
+    <marker id="overview-aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#f59e0b"/></marker>
+    <marker id="overview-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#38bdf8"/></marker>
+    <marker id="overview-an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#a78bfa"/></marker>
+    <marker id="overview-ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#94a3b8"/></marker>
+  </defs>
+  <rect width="1000" height="800" fill="#0f172a"/>
+  <text x="30" y="36" fill="#f1f5f9" font-size="20" font-weight="700">OPEN x CMS — architecture at a glance</text>
+
+  <!-- Browsers -->
+  <rect x="210" y="60" width="560" height="70" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="490" y="90" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">Browsers</text>
+  <text x="490" y="112" fill="#94a3b8" font-size="12" text-anchor="middle">staff workspace · court forms · public portal · attorneys</text>
+
+  <!-- API -->
+  <rect x="210" y="200" width="310" height="64" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="365" y="228" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">API</text>
+  <text x="365" y="249" fill="#94a3b8" font-size="12" text-anchor="middle">authenticates · enqueues · reads replicas</text>
+
+  <!-- Reader service -->
+  <rect x="580" y="200" width="190" height="64" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="675" y="228" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">Reader service</text>
+  <text x="675" y="249" fill="#94a3b8" font-size="12" text-anchor="middle">attorneys, read-only</text>
+
+  <!-- Annotation DBs -->
+  <rect x="20" y="206" width="150" height="58" rx="10" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <rect x="12" y="198" width="150" height="58" rx="10" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="87" y="222" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Annotation DBs</text>
+  <text x="87" y="242" fill="#94a3b8" font-size="12" text-anchor="middle">one per organization</text>
+
+  <!-- Queue DB -->
+  <rect x="180" y="340" width="230" height="64" rx="10" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="295" y="367" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">Queue DB</text>
+  <text x="295" y="388" fill="#94a3b8" font-size="12" text-anchor="middle">commands · outcomes · deliveries</text>
+
+  <!-- Replica pool -->
+  <rect x="460" y="322" width="525" height="156" rx="12" fill="#0b1a33" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="474" y="341" fill="#7dd3fc" font-size="12" font-weight="600">READ REPLICAS — each with its own job, all streaming from the primary</text>
+  <rect x="475" y="352" width="240" height="52" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="595" y="373" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Workspace replicas ×N</text>
+  <text x="595" y="391" fill="#94a3b8" font-size="12" text-anchor="middle">API reads · wait for a command's LSN</text>
+  <rect x="730" y="352" width="240" height="52" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="850" y="373" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Reader replica</text>
+  <text x="850" y="391" fill="#94a3b8" font-size="12" text-anchor="middle">reader service · external_* functions</text>
+  <rect x="475" y="414" width="240" height="52" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="595" y="435" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Public replica</text>
+  <text x="595" y="453" fill="#94a3b8" font-size="12" text-anchor="middle">public API · public_* tables only</text>
+  <rect x="730" y="414" width="240" height="52" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="850" y="435" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Reporting replica</text>
+  <text x="850" y="453" fill="#94a3b8" font-size="12" text-anchor="middle">reports · exports · long queries</text>
+
+  <!-- Delivery -->
+  <rect x="20" y="340" width="120" height="64" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="80" y="367" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">Delivery</text>
+  <text x="80" y="388" fill="#94a3b8" font-size="12" text-anchor="middle">workers</text>
+  <text x="80" y="440" fill="#94a3b8" font-size="12" text-anchor="middle">notices,</text>
+  <text x="80" y="455" fill="#94a3b8" font-size="12" text-anchor="middle">partner exchanges</text>
+
+  <!-- Processor -->
+  <rect x="180" y="540" width="230" height="70" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="295" y="568" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">Command processor</text>
+  <text x="295" y="589" fill="#94a3b8" font-size="12" text-anchor="middle">authority · revision · guards</text>
+
+  <!-- Primary -->
+  <rect x="580" y="540" width="220" height="70" rx="10" fill="#3b2a07" stroke="#f59e0b" stroke-width="2"/>
+  <text x="690" y="568" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="middle">Primary</text>
+  <text x="690" y="589" fill="#fcd34d" font-size="12" text-anchor="middle">the court record</text>
+
+  <!-- Standby -->
+  <rect x="850" y="540" width="135" height="70" rx="10" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="917" y="566" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Standby</text>
+  <text x="917" y="584" fill="#94a3b8" font-size="12" text-anchor="middle">synchronous,</text>
+  <text x="917" y="599" fill="#94a3b8" font-size="12" text-anchor="middle">failover only</text>
+
+  <!-- Definitions -->
+  <rect x="20" y="540" width="120" height="70" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="80" y="566" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Case type</text>
+  <text x="80" y="584" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">definitions</text>
+  <text x="80" y="601" fill="#94a3b8" font-size="12" text-anchor="middle">YAML + CEL</text>
+
+  <!-- Object storage -->
+  <rect x="565" y="670" width="250" height="56" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="690" y="694" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Object storage</text>
+  <text x="690" y="713" fill="#94a3b8" font-size="12" text-anchor="middle">document bytes, write once (WORM)</text>
+
+  <!-- Browser <-> API, reader -->
+  <path d="M300 130V198" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="292" y="170" text-anchor="end" font-size="12" fill="#fbbf24">HTTPS</text>
+  <path d="M440 200V132" stroke="#a78bfa" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#overview-an)"/>
+  <text x="448" y="170" font-size="12" fill="#c4b5fd">wss:// outcomes, live updates</text>
+  <path d="M700 130V198" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="708" y="170" font-size="12" fill="#fbbf24">HTTPS</text>
+
+  <!-- API -> annotation -->
+  <path d="M210 228H164" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="68" y="284" text-anchor="middle" font-size="12" fill="#fbbf24">notes, flags,</text>
+  <text x="68" y="299" text-anchor="middle" font-size="12" fill="#fbbf24">bookmarks:</text>
+  <text x="68" y="314" text-anchor="middle" font-size="12" fill="#fbbf24">direct, no queue</text>
+
+  <!-- API -> queue -->
+  <path d="M260 264L260 338" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="252" y="300" text-anchor="end" font-size="12" fill="#fbbf24">1 enqueue command</text>
+  <!-- queue -> API notify -->
+  <path d="M380 340L400 266" stroke="#a78bfa" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#overview-an)"/>
+  <text x="396" y="312" font-size="12" fill="#c4b5fd">LISTEN/NOTIFY</text>
+
+  <!-- replicas -> API, reader -->
+  <path d="M520 322L480 266" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#overview-ar)"/>
+  <text x="516" y="292" font-size="12" fill="#7dd3fc">reads</text>
+  <path d="M850 322L740 266" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#overview-ar)"/>
+  <text x="808" y="292" font-size="12" fill="#7dd3fc">reads</text>
+
+  <!-- queue -> processor -->
+  <path d="M260 404V538" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="252" y="470" text-anchor="end" font-size="12" fill="#fbbf24">2 claim</text>
+  <text x="252" y="485" text-anchor="end" font-size="12" fill="#fbbf24">SKIP LOCKED</text>
+  <!-- processor -> queue -->
+  <path d="M340 540V406" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="348" y="470" font-size="12" fill="#fbbf24">4 outcome + LSN,</text>
+  <text x="348" y="485" font-size="12" fill="#fbbf24">outbox copy</text>
+
+  <!-- processor -> primary -->
+  <path d="M410 575H578" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <text x="494" y="564" text-anchor="middle" font-size="12" fill="#fbbf24">3 one transaction</text>
+  <text x="494" y="632" fill="#94a3b8" font-size="12" text-anchor="middle">state + case_event + audit + outbox</text>
+
+  <!-- primary -> replicas, standby -->
+  <path d="M690 540V480" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#overview-ar)"/>
+  <text x="698" y="516" font-size="12" fill="#7dd3fc">streaming replication</text>
+  <path d="M800 575H848" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#overview-ar)"/>
+  <text x="824" y="566" text-anchor="middle" font-size="12" fill="#7dd3fc">sync</text>
+
+  <!-- queue -> delivery -->
+  <path d="M180 372H142" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+  <path d="M80 404V422" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/>
+
+  <!-- definitions -> processor -->
+  <path d="M140 575H178" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#overview-ag)"/>
+  <!-- primary -> object storage -->
+  <path d="M690 610V668" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#overview-ag)"/>
+  <text x="698" y="644" font-size="12" fill="#94a3b8">references, SHA-256</text>
+
+  <!-- legend -->
+  <g transform="translate(30 770)" font-size="12">
+    <path d="M0 0H36" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#overview-aw)"/><text x="44" y="4" fill="#fbbf24">write path</text>
+    <path d="M150 0H186" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#overview-ar)"/><text x="194" y="4" fill="#7dd3fc">read path, replication</text>
+    <path d="M350 0H386" stroke="#a78bfa" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#overview-an)"/><text x="394" y="4" fill="#c4b5fd">notification</text>
+    <path d="M510 0H546" stroke="#94a3b8" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#overview-ag)"/><text x="554" y="4" fill="#94a3b8">configuration, references</text>
+    <rect x="740" y="-9" width="18" height="18" rx="3" fill="#3b2a07" stroke="#f59e0b" stroke-width="2"/><text x="766" y="4" fill="#fbbf24">only the processor connects</text>
+  </g>
+</svg>
+</figure>
+
+<h2>The life of a command</h2>
+
+<figure>
+<svg viewBox="0 0 1000 680" width="1000" height="680" role="img" aria-labelledby="lifecycle-t lifecycle-d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <title id="lifecycle-t">The life of a command</title>
+  <desc id="lifecycle-d">The browser posts a command to the API. The API inserts it in the queue database and answers with a command ID, shown as pending. The processor claims the command under its partition lock and commits it to the primary in one transaction, then records the outcome and commit LSN in the queue database. The queue notifies the API, which sends the outcome to the browser over the websocket. The next read carries the LSN; the API waits until a workspace replica has replayed it, so the user sees their own write.</desc>
+  <defs>
+    <marker id="lifecycle-aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#f59e0b"/></marker>
+    <marker id="lifecycle-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#38bdf8"/></marker>
+    <marker id="lifecycle-an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#a78bfa"/></marker>
+  </defs>
+  <rect width="1000" height="680" fill="#0f172a"/>
+  <text x="30" y="36" fill="#f1f5f9" font-size="20" font-weight="700">The life of a command</text>
+
+  <!-- phase bands -->
+  <rect x="20" y="128" width="960" height="122" rx="8" fill="#1e293b" opacity=".55"/>
+  <text x="30" y="146" fill="#94a3b8" font-size="12">accept</text>
+  <rect x="20" y="262" width="960" height="158" rx="8" fill="#1e293b" opacity=".55"/>
+  <text x="30" y="280" fill="#94a3b8" font-size="12">commit</text>
+  <rect x="20" y="432" width="960" height="190" rx="8" fill="#1e293b" opacity=".55"/>
+  <text x="30" y="450" fill="#94a3b8" font-size="12">report and read your own write</text>
+
+  <!-- participants: x = 110 260 430 600 760 910 -->
+  <rect x="55" y="60" width="110" height="44" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/><text x="110" y="87" fill="#f1f5f9" font-size="15" font-weight="600" text-anchor="middle">Browser</text>
+  <rect x="205" y="60" width="110" height="44" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/><text x="260" y="87" fill="#f1f5f9" font-size="15" font-weight="600" text-anchor="middle">API</text>
+  <rect x="370" y="60" width="120" height="44" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/><text x="430" y="87" fill="#f1f5f9" font-size="15" font-weight="600" text-anchor="middle">Queue DB</text>
+  <rect x="540" y="60" width="120" height="44" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/><text x="600" y="87" fill="#f1f5f9" font-size="15" font-weight="600" text-anchor="middle">Processor</text>
+  <rect x="705" y="60" width="110" height="44" rx="8" fill="#3b2a07" stroke="#f59e0b" stroke-width="2"/><text x="760" y="87" fill="#f1f5f9" font-size="15" font-weight="600" text-anchor="middle">Primary</text>
+  <rect x="855" y="60" width="110" height="44" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/><text x="910" y="87" fill="#f1f5f9" font-size="15" font-weight="600" text-anchor="middle">Replica</text>
+  <path d="M110 104V640M260 104V640M430 104V640M600 104V640M760 104V640M910 104V640" stroke="#334155" stroke-width="2" stroke-dasharray="4 4"/>
+
+  <!-- 1 -->
+  <path d="M110 180H256" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#lifecycle-aw)"/>
+  <text x="185" y="172" font-size="12.5" text-anchor="middle" fill="#fbbf24">POST command</text>
+  <!-- 2 -->
+  <path d="M260 206H426" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#lifecycle-aw)"/>
+  <text x="345" y="198" font-size="12.5" text-anchor="middle" fill="#fbbf24">insert, commit</text>
+  <!-- 3 -->
+  <path d="M260 236H114" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#lifecycle-aw)"/>
+  <text x="185" y="228" font-size="12.5" text-anchor="middle" fill="#fbbf24">command ID</text>
+  <text x="44" y="242" text-anchor="start" font-size="11" fill="#94a3b8">pending</text>
+
+  <!-- 4 -->
+  <path d="M600 310H434" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#lifecycle-aw)"/>
+  <text x="515" y="302" font-size="12.5" text-anchor="middle" fill="#fbbf24">claim (partition lock)</text>
+  <!-- 5 -->
+  <path d="M600 350H756" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#lifecycle-aw)"/>
+  <text x="680" y="342" font-size="12.5" text-anchor="middle" fill="#fbbf24">one transaction</text>
+  <text x="770" y="300" fill="#94a3b8" font-size="12">authority, revision,</text>
+  <text x="770" y="316" fill="#94a3b8" font-size="12">guards; then state +</text>
+  <text x="770" y="332" fill="#94a3b8" font-size="12">case_event + audit</text>
+  <text x="770" y="348" fill="#94a3b8" font-size="12">+ outbox</text>
+  <!-- 6 -->
+  <path d="M760 380C820 380 850 395 906 395" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#lifecycle-ar)"/>
+  <text x="830" y="410" fill="#7dd3fc" font-size="12">replicate</text>
+  <!-- 7 -->
+  <path d="M600 400H434" stroke="#f59e0b" stroke-width="2" fill="none" marker-end="url(#lifecycle-aw)"/>
+  <text x="515" y="392" font-size="12.5" text-anchor="middle" fill="#fbbf24">outcome + commit LSN</text>
+
+  <!-- 8 -->
+  <path d="M430 482H264" stroke="#a78bfa" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#lifecycle-an)"/>
+  <text x="345" y="474" font-size="12.5" text-anchor="middle" fill="#c4b5fd">NOTIFY</text>
+  <!-- 9 -->
+  <path d="M260 512H114" stroke="#a78bfa" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#lifecycle-an)"/>
+  <text x="185" y="504" font-size="12.5" text-anchor="middle" fill="#c4b5fd">wss: outcome + LSN</text>
+  <!-- 10 -->
+  <path d="M110 556H256" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#lifecycle-ar)"/>
+  <text x="185" y="548" font-size="12.5" text-anchor="middle" fill="#7dd3fc">read, with LSN</text>
+  <!-- 11 -->
+  <path d="M260 580H906" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#lifecycle-ar)"/>
+  <text x="585" y="572" font-size="12.5" text-anchor="middle" fill="#7dd3fc">wait until replayed (WAIT FOR LSN on the replica), then query</text>
+  <!-- 12 -->
+  <path d="M260 606H114" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#lifecycle-ar)"/>
+  <text x="185" y="598" font-size="12.5" text-anchor="middle" fill="#7dd3fc">includes own write</text>
+
+ 
+  <text x="30" y="660" fill="#94a3b8" font-size="12">Delivery is at least once: the processor drops duplicates on the primary by submitting authority and request ID.</text>
+</svg>
+</figure>
+
+<p>The Queue DB serves as an <strong>append-only, application-level write-ahead log (WAL)</strong>, or commit log, for court-record commands. Before submitting a new write, the caller assigns it a unique <code>requestId</code> (for example, a UUID). The submitting authority and <code>requestId</code> form the idempotency key. The API appends the command and returns its <code>commandId</code> once the queue transaction commits. If the reply is lost, retrying with the same key and content recovers the original command. Reusing the key with different content returns a conflict.</p>
+
+<p>The queue commit acknowledges receipt. The processor later decides the outcome on the primary and records it in the Queue DB under the command ID. Claims, retries, and outcomes leave the submitted command intact. The outcome reaches the browser over the websocket. For a committed change, the next read waits for a workspace replica to replay the primary's commit LSN.</p>
+
+<h2>Replicas, each with its own job</h2>
+
+<p>The primary streams to several replicas, not one. Each serves one kind of reader, under its own database role, so a heavy report or a burst of public traffic cannot slow a clerk's next read, and a replica outside the court's network holds no more than its readers need to reach. <a href="adr/0037-specialized-read-replicas.md">ADR 0037</a></p>
+
+<table>
+<thead><tr><th>Replica</th><th>Who reads it</th><th>How it is tuned</th></tr></thead>
+<tbody>
+<tr><td>Workspace replicas (two or more)</td><td>The API: staff and filer reads, live updates, access checks. Role <code>openxcms_reader</code>, <code>OPENXCMS_REPLICA_URL</code>.</td><td>Low lag. Serves reads that wait for a command's LSN. Queries that would hold up replay are cancelled.</td></tr>
+<tr><td>Public replica</td><td>The public API and portal. Role <code>openxcms_public</code>, granted only the <code>public_*</code> tables, <code>OPENXCMS_PUBLIC_URL</code>.</td><td>May sit in a separate network zone. Sized for public traffic, so a surge there leaves staff reads alone.</td></tr>
+<tr><td>Reader replica</td><td>The external reader service for attorneys, through the <code>external_*</code> functions only. <code>OPENXCMS_EXTERNAL_URL</code>.</td><td>Can run outside the court's network (<a href="adr/0030-external-reader-service-appearances-and-enrollment.md">ADR 0030</a>).</td></tr>
+<tr><td>Reporting replica</td><td>Reports, exports, statistics, and conversion reconciliation.</td><td>Long queries are allowed to delay replay rather than be cancelled, so it may lag. It never serves a read that waits for an LSN; a report states the point in time it reflects.</td></tr>
+<tr><td>Synchronous standby</td><td>Nobody: it takes no reads.</td><td>Receives every commit before the primary acknowledges it, so promotion keeps acknowledged writes (<a href="operations.md">operations</a>).</td></tr>
+</tbody>
+</table>
+
+<p>Development runs one replica that plays every read role. The connection settings stay separate, so a deployment adds replicas without changing code.</p>
+
+<h2>Five ideas</h2>
+
+<ol>
+<li><strong>One engine, configured per court.</strong> Every practice area shares the same case, docket, filing, scheduling, and audit concepts. A court's procedure is a versioned YAML case type definition with CEL rules, kept in the state's configuration pack. <a href="court-domain-model.md">Domain model</a> · <a href="case-type-definitions.md">Case type definitions</a></li>
+<li><strong>One writer.</strong> The API never touches the primary. It puts each command on a PostgreSQL queue in its own database. The command processor is the only component that connects to the primary. It checks authority, revision, and guards, then commits the change, its <code>case_event</code>, audit entry, and outbox rows in one transaction. <a href="adr/0002-command-processor-owns-the-primary.md">ADR 0002</a> · <a href="adr/0003-postgresql-command-queue.md">ADR 0003</a></li>
+<li><strong>Reads from replicas.</strong> Every query goes to a replica, and the query service enforces sealing and access on every path. A command's commit LSN lets the next read wait until a workspace replica has caught up, so users see their own writes. The replica does the waiting, with PostgreSQL 19's <code>WAIT FOR LSN</code>, and each API instance remembers the highest LSN a wait has confirmed, so a read whose LSN the replica has already passed does not query the replica again. At most half of an instance's replica connections may be waiting, so the other reads still get one. <a href="sealing-and-public-access.md">Sealing and public access</a></li>
+<li><strong>The record is append-plus-current.</strong> Current-state tables sit beside an append-only <code>case_event</code> log. Names and addresses are historized, not overwritten. Money is integer minor units in a double-entry ledger. Document bytes live in write-once object storage. A filer's attachments are staged there and verified by digest before the filing that uses them, and a completed form is stored as a <code>.form</code> document that the form's definition draws (<a href="adr/0020-filing-attachments-and-form-documents.md">ADR 0020</a>). <a href="database-model.md">Database model</a> · <a href="historization.md">Historization</a> · <a href="financial.md">Financial</a></li>
+<li><strong>Notes are not the record.</strong> An organization's own notes, flags, annotations, and bookmarks live in that organization's annotation database, written directly by the API. <a href="adr/0018-annotation-databases.md">ADR 0018</a></li>
+</ol>
+
+<h2>The front end</h2>
+
+<p>Screens are YAML specs that <code>cmd/uigen</code> turns into dark-mode SVG-in-HTML, with no framework. Court forms are SVG definitions that produce both the fillable page and the official rendition. Role files decide what each user sees and may do, and the API enforces the same rules. All UI meets WCAG 2.1 AA and is translated, with Spanish for the pilot. <a href="ui-specification.md">UI specification</a> · <a href="forms.md">Forms</a> · <a href="roles.md">Roles</a> · <a href="forms-and-ux.md">Forms and UX</a></p>
+
+<h2>Components</h2>
+
+<table>
+<thead><tr><th>Component</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>cmd/api</code></td><td>Authenticates, reads replicas, enqueues commands, writes annotation databases.</td></tr>
+<tr><td><code>cmd/reader</code></td><td>Read-only service for attorneys, limited to their appearances, over the reader replica.</td></tr>
+<tr><td><code>cmd/processor</code></td><td>Claims commands and commits them to the primary.</td></tr>
+<tr><td><code>cmd/delivery</code></td><td>Sends outgoing messages from the queue database.</td></tr>
+<tr><td><code>cmd/uigen</code>, <code>cmd/formgen</code>, <code>cmd/portalgen</code></td><td>Generate the workspace, court forms, and public portal.</td></tr>
+<tr><td><code>cmd/defsim</code></td><td>Simulates case type definitions against scenarios.</td></tr>
+<tr><td><code>cmd/devserver</code>, <code>cmd/demogen</code>, <code>cmd/binder</code></td><td>Development stand-in API, demo start page, and this documentation binder.</td></tr>
+<tr><td><code>cmd/splashgen</code></td><td>The openxcms.org home page.</td></tr>
+</tbody>
+</table>
+
+<h2>Running it in a cloud</h2>
+
+<p>Each component maps onto managed services. The mappings keep the binding decisions: one writer, a PostgreSQL queue with no broker, replicas for every read, and write-once document storage. <a href="cloud-aws.md">Mapping to AWS</a> · <a href="cloud-azure.md">Mapping to Azure</a></p>
+
+<h2>Where it stands</h2>
+
+<p>The project is in design, building the <a href="pilot-scope.md">Guardian &amp; Conservatorship pilot</a> first. The development server stands in for the API and keeps command results in memory. The production queue, processor, and failover path are still open work. <a href="operations.md">Operations</a> · <a href="threat-model.md">Threat model</a> · <a href="authentication.md">Authentication</a></p>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "CA-MC-040",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-MC-040",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "notifying_party": "Avery Lark",
+    "new_address": "96 Example Lane, Fictional County",
+    "new_email": "avery.lark@example.test",
+    "effective_date": "2026-11-19"
+  }
+}

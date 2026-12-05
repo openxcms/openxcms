@@ -1,0 +1,29 @@
+# Demo rendition of California Judicial Council form SUBP-010 from the research collection
+# (docs/research/legal-forms/shared/CA-SUBP-010/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-SUBP-010
+edition: 1
+revised: 2012-01-01
+title: "Deposition Subpoena for Production of Business Records"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form SUBP-010 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Witness"
+    fields:
+      - { id: witness, label: "Witness or records custodian", type: text, required: true, help: "Name the person or custodian who must produce the records." }
+      - { id: deposition_officer, label: "Deposition officer", type: text, required: true, help: "Name the officer who receives the records." }
+      - { id: production_date, label: "Date to produce records", type: date, required: true, width: half, help: "Give the date the records must be produced." }
+  - heading: "Records"
+    fields:
+      - { id: records_requested, label: "Records requested", type: textarea, required: true, help: "Describe the business records to produce." }
+  - heading: "Issued by the clerk"
+    fields:
+      - { id: issuance_date, label: "Date issued", type: date, courtUse: true, shared: court.today, width: half, help: "The date the court issued this document." }
+      - { id: clerk_name, label: "Deputy clerk", type: text, courtUse: true, shared: court.clerk, help: "The court fills in the clerk who issues the document." }

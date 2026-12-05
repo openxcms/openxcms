@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-360",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-360",
+  "values": {
+    "case_number": "EX-2026-GC-410",
+    "conservatee": "Emery Field",
+    "conservator": "Robin Field",
+    "appointing_state": "Oregon",
+    "appointing_case_number": "EX-OR-2026-002"
+  }
+}

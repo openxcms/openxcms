@@ -1,0 +1,12 @@
+{
+  "name": "CA-SUM-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-SUM-100",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "plaintiff": "Avery Lark",
+    "defendant": "Northwind Cartworks",
+    "filing_date": "2026-07-14",
+    "clerk_name": "Emery Reed"
+  }
+}

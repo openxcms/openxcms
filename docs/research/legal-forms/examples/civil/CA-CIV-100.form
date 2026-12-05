@@ -1,0 +1,15 @@
+{
+  "name": "CA-CIV-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CIV-100",
+  "values": {
+    "case_number": "EX-2026-CIV-104",
+    "plaintiff": "Juniper Loom Studio",
+    "defendant": "Cedar Finch Displays",
+    "request": [
+      "entry_of_default"
+    ],
+    "complaint_filed_date": "2026-07-08",
+    "statement_of_damages_served_date": "2026-07-10"
+  }
+}

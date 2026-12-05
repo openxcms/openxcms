@@ -1,0 +1,27 @@
+# Fictional fee schedule for OPEN x CMS development (ADR 0031). Real fee
+# schedules live in each state's configuration pack (ADR 0010). Amounts are
+# in major units; the ledger stores them as integer cents.
+feeSchedule: 1
+court: EXAMPLE-PROBATE
+currency: USD
+fees:
+  - code: GC-FIRST-PAPER
+    description: First paper fee, guardianship or conservatorship petition
+    amount: "435.00"
+    authority: Fictional Government Code § 70650(a)
+    from: "2026-01-01"
+    packets: [GC-PETITION-PACKET]
+    payerName: filer.name
+    payerKey: petitioner
+  - code: GC-ACCOUNT
+    description: Filing fee, conservator's account
+    amount: "90.00"
+    authority: Fictional Government Code § 70652
+    from: "2026-01-01"
+    packets: [GC-ACCOUNT-PACKET]
+    payerName: filer.name
+  - code: CERTIFIED-COPY
+    description: Certified copy of an order
+    amount: "40.00"
+    authority: Fictional Government Code § 70627(c)
+    from: "2026-01-01"

@@ -1,0 +1,16 @@
+{
+  "name": "CA-DV-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DV-100",
+  "values": {
+    "case_number": "EX-2026-DV-302",
+    "protected_person": "Hollis Lake",
+    "restrained_person": "Cameron Pine",
+    "most_recent_incident_date": "2026-10-02",
+    "requested_orders": [
+      "no_contact",
+      "stay_away"
+    ],
+    "incident_description": "Repeated unwanted messages continued after a request to stop contact."
+  }
+}

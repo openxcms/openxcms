@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form GC-110 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-110/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-110
+edition: 1
+revised: 2008-07-01
+title: "Petition for Appointment of Temporary Guardian"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-110 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: guardian.name, help: "Name the person who asks the court for an order on this form." }
+  - heading: "Appointment requested"
+    fields:
+      - { id: appointment_requested, label: "Appointment requested", type: checks, required: true, help: "Choose the temporary appointment you ask for.",
+        options: [{ value: temporary_guardian_of_person, label: "Temporary guardian of the person" }, { value: temporary_guardian_of_estate, label: "Temporary guardian of the estate" }] }
+      - { id: urgency_facts, label: "Why a temporary guardian is needed now", type: textarea, required: true, help: "Explain the facts that make a temporary appointment urgent." }

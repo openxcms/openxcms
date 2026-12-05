@@ -1,0 +1,11 @@
+# Ask for a default: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-CV-DEFAULT-PACKET
+title: "Ask for a default"
+description: "Request entry of default when the defendant has not responded."
+caption: "Default: {plaintiff.name} v. {defendant.name}"
+filer: plaintiff.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CIV-100

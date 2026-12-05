@@ -1,0 +1,15 @@
+{
+  "name": "CA-DE-226",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-226",
+  "values": {
+    "case_number": "EX-2026-PR-602",
+    "decedent": "Reed Winter",
+    "surviving_spouse": "Ash Winter",
+    "property_description": "Jointly held household savings account",
+    "determination": [
+      "surviving_spouse_interest_confirmed"
+    ],
+    "order_date": "2026-10-15"
+  }
+}

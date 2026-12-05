@@ -1,0 +1,15 @@
+{
+  "name": "CA-FL-120",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-120",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "petitioner": "Sage Willow",
+    "respondent": "Robin Willow",
+    "requested_relief": [
+      "dissolution",
+      "joint_legal_custody"
+    ],
+    "separation_date": "2026-05-03"
+  }
+}

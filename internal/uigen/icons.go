@@ -1,0 +1,45 @@
+package uigen
+
+// Icons is the built-in icon set: 24×24 stroke drawings, emitted once as
+// <symbol id="i-NAME"> and drawn with <use href="#i-NAME">. Stroke color
+// follows currentColor. Add an icon here before using it in a spec.
+var Icons = map[string]string{
+	"inbox":        `<path d="M3 13l2.5-7.5A1.5 1.5 0 0 1 6.9 4.5h10.2a1.5 1.5 0 0 1 1.4 1L21 13v5.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>`,
+	"folder":       `<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>`,
+	"calendar":     `<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"/><path d="M4 10h16M8 3v4M16 3v4"/>`,
+	"grid":         `<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M9 10v10M15 10v10M8 3v4M16 3v4"/>`,
+	"calendarAdd":  `<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"/><path d="M4 10h16M8 3v4M16 3v4M12 12.5v5M9.5 15h5"/>`,
+	"cash":         `<path d="M3 7h18v10H3Z"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 10v4M17.5 10v4"/>`,
+	"people":       `<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9" r="2.5"/><path d="M15.5 14.2a4.5 4.5 0 0 1 5 4.8"/>`,
+	"person":       `<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>`,
+	"assign":       `<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 10-5.5M15 18l2 2 4-4"/>`,
+	"settings":     `<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>`,
+	"search":       `<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>`,
+	"add":          `<path d="M12 5v14M5 12h14"/>`,
+	"check":        `<path d="M5 12.5l4.5 4.5L19 7.5"/>`,
+	"return":       `<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/>`,
+	"close":        `<path d="M6 6l12 12M18 6L6 18"/>`,
+	"flag":         `<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>`,
+	"clock":        `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`,
+	"doc":          `<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>`,
+	"lock":         `<path d="M6 11h12v9H6Z"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
+	"alert":        `<path d="M12 4l9 16H3Z"/><path d="M12 10v4M12 17h.01"/>`,
+	"print":        `<path d="M7 9V4h10v5"/><path d="M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><path d="M7 14h10v6H7Z"/>`,
+	"refresh":      `<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>`,
+	"help":         `<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>`,
+	"signout":      `<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M14 8l4 4-4 4M18 12H9"/>`,
+	"bell":         `<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>`,
+	"mail":         `<path d="M3 6h18v12H3Z"/><path d="M3 7l9 6 9-6"/>`,
+	"chart":        `<path d="M4 20h16M7 16v-5M12 16V7M17 16V9"/>`,
+	"filter":       `<path d="M4 5h16l-6 7.5V19l-4 2v-8.5Z"/>`,
+	"chevronDown":  `<path d="M6 9l6 6 6-6"/>`,
+	"chevronRight": `<path d="M9 6l6 6-6 6"/>`,
+	"chat":         `<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5Z"/><path d="M8 9h8M8 12h5"/>`,
+	"send":         `<path d="M4 12 20 4l-5 16-3.5-6.5Z"/><path d="M11.5 13.5 20 4"/>`,
+	"home":         `<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>`,
+	"edit":         `<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="M13.5 6.5l4 4"/>`,
+	"dot":          `<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>`,
+	// The Bookmark button draws bookmark when off and bookmarkFilled when on.
+	"bookmark":       `<path d="M6.5 3.5h11a.5.5 0 0 1 .5.5v16.5l-6-4.5-6 4.5V4a.5.5 0 0 1 .5-.5Z"/>`,
+	"bookmarkFilled": `<path d="M6.5 3.5h11a.5.5 0 0 1 .5.5v16.5l-6-4.5-6 4.5V4a.5.5 0 0 1 .5-.5Z" fill="currentColor"/>`,
+}

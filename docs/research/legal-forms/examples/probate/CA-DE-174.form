@@ -1,0 +1,16 @@
+{
+  "name": "CA-DE-174",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-174",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "claimant": "Maple Lantern Services",
+    "personal_representative": "Drew Thistle",
+    "claim_amount": "385.00",
+    "decision": [
+      "allowed_in_full"
+    ],
+    "amount_allowed": "385.00"
+  }
+}

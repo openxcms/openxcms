@@ -1,0 +1,163 @@
+# The openxcms.org home page (cmd/splashgen, internal/splash).
+# Every text here goes through the translation catalog given to splashgen.
+# Icons name glyphs in internal/splash (see splash.Icons).
+splashSpec: 1
+title: OPEN x CMS · Free, open case management for state courts
+description: An open-source case management system for U.S. state courts. One engine for criminal, civil, family, probate, and guardianship cases. Secure, auditable, and free.
+
+nav:
+  try: Try it
+  docs: Documentation
+  download: Download
+
+hero:
+  eyebrow: Open source · For U.S. state courts
+  title: The court's record, owned by the court.
+  lead: OPEN x CMS is a complete case management system for state courts. One engine runs criminal, civil, family, probate, and guardianship cases. It is secure, it audits every change, and it is free. The only cost is your hardware.
+  try: Try it
+  tryNote: Fictional data, no sign-up
+  docs: Documentation
+  download: Download
+
+stats:
+  - value: "$0"
+    label: License fees, forever
+  - value: "5"
+    label: Practice areas, one engine
+  - value: "100%"
+    label: Of changes audited
+  - value: "AA"
+    label: WCAG 2.1 accessibility
+
+free:
+  id: free
+  kicker: Free and open
+  heading: No longer tied to vendors.
+  lead: Courts have paid for years of licenses, change orders, and closed data formats. OPEN x CMS is licensed under the AGPL. You can run it, read every line, and change it. Nobody can take those rights back.
+  points:
+    - icon: coin
+      title: The only cost is your hardware
+      text: There are no license fees, no per-seat charges, and no fees for upgrades. Run it on your own servers or with any host you choose.
+    - icon: unlock
+      title: Your data in an open database
+      text: Everything is stored in PostgreSQL, with documented tables. You can query your own records with SQL, and a documented conversion process brings in your legacy data.
+    - icon: branch
+      title: Improvements reach every court
+      text: Anyone who runs a modified version for users must share its source. A fix made for one state becomes available to every state.
+    - icon: sliders
+      title: Your procedure is configuration
+      text: Local rules, deadlines, and forms are versioned case type definitions in your state's configuration pack. Changing them does not require a vendor's change order.
+
+trust:
+  id: trust
+  kicker: Security and auditability
+  heading: Every change has a witness.
+  lead: Each change to the court record goes through one path. A single command processor checks the actor's authority and commits the change, its case event, and its audit entry in one transaction. Nothing changes the record without leaving a trace.
+  points:
+    - icon: shield
+      title: One writer to the record
+      text: The API never connects to the primary database. Commands wait in a durable queue, and one processor applies them in order for each case.
+    - icon: eye
+      title: Sealing is enforced on every read
+      text: Sealed and restricted records are kept out of search, dockets, calendars, exports, live updates, and downloads, not only out of documents.
+    - icon: key
+      title: Break-glass access, on the record
+      text: Users sign in through OIDC, and staff and attorneys need MFA. Opening restricted material outside a user's normal authority requires a stated reason, and the access is audited.
+    - icon: history
+      title: History is never overwritten
+      text: Names, addresses, and captions keep both their legal history and their recorded history. Money is kept in a double-entry ledger. Document bytes are stored write-once, verified by SHA-256.
+  trailTitle: The life of one docket entry
+  trail:
+    - time: "09:41:07.112"
+      label: Accepted
+      detail: Command queued with its request ID
+    - time: "09:41:07.164"
+      label: Authorized
+      detail: Clerk's authority checked at commit time
+    - time: "09:41:07.171"
+      label: Committed
+      detail: Entry, case event, and audit entry in one transaction
+    - time: "09:41:07.209"
+      label: Visible
+      detail: The replica caught up; the clerk sees the entry
+
+features:
+  id: features
+  kicker: Complete
+  heading: Everything a court runs on, in one system.
+  items:
+    - icon: folder
+      title: Cases and dockets
+      text: Filings, parties, participants, docket entries, and case events, shared across every practice area.
+    - icon: calendar
+      title: Calendars and deadlines
+      text: Hearings, continuances, and court calendars. Deadlines are computed from the court's own holidays and rules.
+    - icon: forms
+      title: Court forms and e-filing
+      text: Fillable court forms and filing packets. The official rendition is generated from SVG, and archival copies are PDF/A.
+    - icon: globe
+      title: Public portal
+      text: The public can search cases, parties, and hearings without signing in. Only what the court's publication policy allows is shown.
+    - icon: ledger
+      title: Fees and payments
+      text: Fees, waivers, and payments are kept in a double-entry ledger, stored in integer cents. Card data never enters the system.
+    - icon: people
+      title: One person across cases
+      text: A person index links the same person across cases without merging or deleting any record.
+    - icon: access
+      title: Accessible and in Spanish
+      text: All screens meet WCAG 2.1 AA, as the ADA Title II rule requires. Every label comes from a translation catalog, and Spanish is included.
+    - icon: bolt
+      title: Fast by budget
+      text: The budgets at the 95th percentile are 200 ms for a read and 1 s for a command's outcome. Outcomes are pushed live over a websocket.
+
+areas:
+  id: areas
+  kicker: One engine, five practice areas
+  heading: Built to cover the whole court.
+  lead: Every practice area uses the same case engine, docket, filing, scheduling, and audit. We are finishing one practice area at a time, starting with a pilot court.
+  items:
+    - name: Guardianship & Conservatorship
+      status: Pilot
+      current: true
+    - name: Probate
+      status: Next
+    - name: Civil
+      status: Planned
+    - name: Family
+      status: Planned
+    - name: Criminal
+      status: Planned
+
+contribute:
+  id: contribute
+  kicker: Contribute
+  heading: Add the changes you want.
+  lead: OPEN x CMS belongs to the courts, clerks, judges, attorneys, and developers who use it. If a feature is missing, add it. The architecture decision records explain each choice, and every change comes with its tests.
+  points:
+    - title: Courts and clerks
+      text: Describe a workflow, a form, or a rule from your court. Each one becomes a requirement or a case type definition.
+    - title: Developers
+      text: The back end is written in Go and stored in PostgreSQL, and the screens are generated without a framework. Start with the architecture on one page, then pick an item from the roadmap.
+    - title: States
+      text: Keep your rules, forms, and calendars in your own configuration pack, and share the engine with every other state.
+  docs: Read the design documents
+
+download:
+  id: download
+  kicker: Download
+  heading: Run it on your own hardware.
+  lead: OPEN x CMS runs as a few Go services in front of PostgreSQL, with no container platform and no message broker to license or maintain.
+  requirements:
+    - Go services for the API, the command processor, and delivery
+    - PostgreSQL with a streaming replica, a queue database, and annotation databases
+    - Object storage with write-once object lock for documents
+    - Any OIDC identity provider
+  pending: The public repository opens on GitHub soon. Until then, read the documentation or try the system online.
+  href: https://github.com/openxcms/openxcms
+  button: Get the source
+  license: AGPL-3.0 · Free software
+
+footer:
+  text: OPEN x CMS is open-source software for U.S. state courts. Everything shown in the demo is fictional.
+  license: Licensed under the GNU Affero General Public License v3.0.

@@ -1,0 +1,12 @@
+{
+  "name": "CA-SUBP-010",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-SUBP-010",
+  "values": {
+    "case_number": "EX-2026-CIV-106",
+    "witness": "Records Custodian, Parcel Finch Courier",
+    "production_date": "2026-10-19",
+    "deposition_officer": "Eden Firth",
+    "records_requested": "Delivery confirmations for shipment EX-PARCEL-031."
+  }
+}

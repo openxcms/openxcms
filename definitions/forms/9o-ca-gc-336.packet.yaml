@@ -1,0 +1,11 @@
+# Demo use case for CA-GC-336 (ADR 0034).
+packetSpec: 5
+code: CA-GC-336-DEMO-PACKET
+title: "GC-336 — Ex Parte Order Authorizing Disclosure of (Proposed) Conservatee's Health Information to Court Investigator-HIPAA (Health Insurance Portability and Accountability Act of 1996)"
+description: "Ex Parte Order Authorizing Disclosure of (Proposed) Conservatee's Health Information to Court Investigator-HIPAA (Health Insurance Portability and Accountability Act of 1996)"
+caption: "GC-336 — Ex Parte Order Authorizing Disclosure of (Proposed) Conservatee's Health Information to Court Investigator-HIPAA (Health Insurance Portability and Accountability Act of 1996)"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-GC-336

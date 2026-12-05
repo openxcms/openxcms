@@ -1,0 +1,19 @@
+# Demo rendition of California Judicial Council form CR-151 (ADR 0034).
+formSpec: 4
+code: CA-CR-151
+edition: 1
+revised: 2005-01-01
+title: "Petition for Certificate of Identity Theft (Pen. Code, § 530.6)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-151 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, shared: filer.name, required: true, help: "Give the name of the person or organization requesting relief." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: criminal_record_reference, label: "Criminal record reference", type: text, help: "Give the identifying number for the record to be corrected." }
+      - { id: request, label: "Request", type: textarea, help: "Describe the error in the record and the correction requested." }

@@ -1,0 +1,14 @@
+{
+  "name": "CA-CR-181",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-181",
+  "values": {
+    "case_number": "EX-2026-CR-204",
+    "defendant": "Blair Sorrel",
+    "count_number": "1",
+    "decision": [
+      "petition_granted"
+    ],
+    "order_date": "2026-11-02"
+  }
+}

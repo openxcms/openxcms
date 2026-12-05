@@ -1,0 +1,11 @@
+# Declare income and expenses: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-FL-INCOME-PACKET
+title: "Declare income and expenses"
+description: "The income and expense declaration used for support orders."
+caption: "Income and expenses of {filer.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-FL-150

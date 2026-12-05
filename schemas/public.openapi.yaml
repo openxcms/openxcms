@@ -1,0 +1,72 @@
+openapi: 3.1.0
+info:
+  title: Public portal API
+  version: 1.0.0
+  description: >-
+    Reads for the public portal. No session: every response comes from the
+    public projection (docs/sealing-and-public-access.md#public-view). A record
+    the court does not publish answers 404, exactly like one that does not exist.
+    On the write path the projection is the public_* tables the processor
+    keeps under the court's publication policy (ADR 0028); the response shapes
+    are unchanged.
+paths:
+  /api/v1/public/search:
+    get:
+      operationId: publicSearch
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, maxLength: 200 }, description: Every word must prefix a word of the result. }
+        - { in: query, name: limit, schema: { enum: [suggest] }, description: "suggest: up to 10 suggestions for the search box; otherwise up to 50 results." }
+      responses:
+        '200':
+          description: Cases, parties, hearings, and protective orders, best first
+          content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/searchResults' } } }
+  /api/v1/public/search/advanced:
+    get:
+      operationId: publicAdvancedSearch
+      parameters:
+        - { in: query, name: type, schema: { enum: [case, party, hearing, po], default: case } }
+        - { in: query, name: q, schema: { type: string, maxLength: 200 } }
+        - { in: query, name: filedFrom, schema: { type: string, format: date }, description: Case filing date (protective orders: issue date), inclusive. }
+        - { in: query, name: filedTo, schema: { type: string, format: date } }
+        - { in: query, name: county, schema: { type: string } }
+      responses:
+        '200':
+          description: Up to 100 records of the type, newest first, and the number of matches
+          content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/searchResults' } } }
+        '400':
+          description: Unknown type or county, a malformed date, or no criteria at all
+  /api/v1/public/counties:
+    get:
+      operationId: publicCounties
+      responses:
+        '200':
+          description: The counties a search can be limited to
+          content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/counties' } } }
+  /api/v1/public/cases/{id}:
+    get:
+      operationId: publicCase
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: A public case, content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/case' } } } }
+        '404': { description: Not found or not public }
+  /api/v1/public/parties/{id}:
+    get:
+      operationId: publicParty
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: A party and their public cases only, content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/party' } } } }
+        '404': { description: Not found or in no public case }
+  /api/v1/public/hearings/{id}:
+    get:
+      operationId: publicHearing
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: A hearing in a public case, content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/hearing' } } } }
+        '404': { description: Not found or not public }
+  /api/v1/public/protective-orders/{number}:
+    get:
+      operationId: publicProtectiveOrder
+      parameters: [{ in: path, name: number, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The order's status, content: { application/json: { schema: { $ref: './public.v1.schema.json#/$defs/protectiveOrder' } } } }
+        '404': { description: Not found or not published }

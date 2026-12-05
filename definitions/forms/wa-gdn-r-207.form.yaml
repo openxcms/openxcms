@@ -1,0 +1,25 @@
+# Demo rendition of Washington Courts form GDN R 207 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-GDN-R-207/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-GDN-R-207
+edition: 1
+revised: 2025-07-01
+title: "Notice of Substantial Change in Circumstances"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form GDN R 207 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, required: true, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: filer
+sections:
+  - heading: "Person reporting"
+    fields:
+      - { id: reporting_person, label: "Person reporting", type: text, required: true, shared: fiduciary.name, help: "Name the guardian or conservator who reports the change." }
+      - { id: change_date, label: "Date of change", type: date, required: true, width: half, help: "Give the date the substantial change happened." }
+  - heading: "Change"
+    fields:
+      - { id: change_description, label: "What changed", type: textarea, required: true, help: "Describe the substantial change." }
+      - { id: response_plan, label: "Response", type: textarea, required: true, help: "Describe what you are doing about the change." }

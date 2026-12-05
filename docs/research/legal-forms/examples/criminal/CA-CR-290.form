@@ -1,0 +1,16 @@
+{
+  "name": "CA-CR-290",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-290",
+  "values": {
+    "case_number": "EX-2026-CR-205",
+    "defendant": "River Oaksley",
+    "count_number": "1",
+    "offense": "Burglary",
+    "term_type": [
+      "determinate"
+    ],
+    "total_prison_term": "2 years",
+    "custody_credit_days": "46"
+  }
+}

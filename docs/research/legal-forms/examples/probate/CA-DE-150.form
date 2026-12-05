@@ -1,0 +1,14 @@
+{
+  "name": "CA-DE-150",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-150",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "personal_representative": "Drew Thistle",
+    "letters_type": [
+      "testamentary"
+    ],
+    "issuance_date": "2026-08-27"
+  }
+}

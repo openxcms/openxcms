@@ -1,0 +1,19 @@
+# Establish parentage: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-FL-PARENTAGE-PACKET
+title: "Establish parentage"
+description: "Petition to determine a parental relationship, with the custody jurisdiction declaration."
+caption: "Parentage: {petitioner.name} and {respondent.name}"
+filer: petitioner.name
+queue: intake
+caseNumberPrefix: FL
+caseType: "Parentage"
+practice: family
+parties:
+  - { role: "Petitioner", name: petitioner.name }
+  - { role: "Respondent", name: respondent.name }
+  - { role: "Child", name: child.name }
+forms:
+  - form: CA-FL-200
+  - form: CA-FL-105
+    optional: true

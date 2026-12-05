@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-340",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-340",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "conservatee": "Arden Moss",
+    "appointed_conservator": "Finley Moss",
+    "appointment_scope": [
+      "estate"
+    ],
+    "bond_amount": "25000.00",
+    "order_date": "2026-09-08"
+  }
+}

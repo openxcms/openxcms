@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form GC-240 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-240/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-240
+edition: 1
+revised: 2016-07-01
+title: "Order Appointing Guardian or Extending Guardianship of the Person"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-240 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Appointment"
+    fields:
+      - { id: appointed_guardian, label: "Guardian appointed", type: text, shared: guardian.name, help: "Name the person the court appoints as guardian." }
+      - { id: appointment_scope, label: "Appointment of", type: checks, help: "Choose what the appointment covers.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

@@ -1,0 +1,15 @@
+{
+  "name": "WA-GDN-T-701",
+  "version": 1,
+  "transactionId": "EXAMPLE-WA-GDN-T-701",
+  "values": {
+    "case_number": "EX-2026-WA-502",
+    "individual": "Morgan Field",
+    "petitioner": "Jesse Field",
+    "receiving_state": "Oregon",
+    "transfer_reason": "The individual plans to move closer to family and has arranged ongoing services.",
+    "appointment_scope": [
+      "guardianship"
+    ]
+  }
+}

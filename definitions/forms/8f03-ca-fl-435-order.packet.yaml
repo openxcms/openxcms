@@ -1,0 +1,11 @@
+# Order an earnings assignment for support: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-FL-435-ORDER-PACKET
+title: "Order an earnings assignment for support"
+description: "Earnings assignment order for spousal or partner support."
+caption: "Earnings assignment order"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-FL-435

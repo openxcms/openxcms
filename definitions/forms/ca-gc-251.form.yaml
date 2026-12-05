@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form GC-251 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-251/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-251
+edition: 1
+revised: 2003-07-01
+title: "Confidential Guardianship Status Report"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-251 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: filer
+sections:
+  - heading: "Guardian"
+    fields:
+      - { id: guardian_name, label: "Guardian", type: text, required: true, shared: guardian.name, help: "Name the guardian the court appointed." }
+      - { id: report_date, label: "Date of report", type: date, required: true, width: half, help: "Give the date you complete this report." }
+  - heading: "The minor"
+    fields:
+      - { id: school_grade, label: "School grade", type: number, width: half, help: "Give the minor's current grade in school." }
+      - { id: living_arrangement, label: "Living arrangement", type: text, required: true, help: "Describe where and with whom the minor lives." }

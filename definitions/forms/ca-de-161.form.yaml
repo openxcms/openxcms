@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form DE-161 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-161/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-161
+edition: 1
+revised: 1998-01-01
+title: "Inventory and Appraisal Attachment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-161 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Attachment"
+    fields:
+      - { id: attachment_number, label: "Attachment number", type: number, required: true, width: half, help: "Give the number of this attachment." }
+      - { id: item_number, label: "Item number", type: number, required: true, width: half, help: "Give the item's number on the attachment." }
+      - { id: item_description, label: "Description of item", type: text, required: true, help: "Describe the asset." }
+      - { id: appraised_value, label: "Appraised value", type: money, required: true, width: half, help: "Give the appraised value of this item." }

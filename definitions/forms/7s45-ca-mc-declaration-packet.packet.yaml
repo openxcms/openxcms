@@ -1,0 +1,11 @@
+# File a declaration: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-MC-DECLARATION-PACKET
+title: "File a declaration"
+description: "A witness's statement of facts under penalty of perjury."
+caption: "Declaration of {filer.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-MC-030

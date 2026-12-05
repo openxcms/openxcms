@@ -1,0 +1,11 @@
+# Sign a civil judgment: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-JUD-100-ORDER-PACKET
+title: "Sign a civil judgment"
+description: "Judgment after default, trial, or agreement."
+caption: "Judgment: {plaintiff.name} v. {defendant.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-JUD-100

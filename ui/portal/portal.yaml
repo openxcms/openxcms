@@ -1,0 +1,22 @@
+# The public portal (cmd/portalgen): a search page in the style of a web
+# search engine, record pages for cases, parties, hearings, and protective
+# orders, and an advanced search. What it shows is decided by the public
+# projection on the server (docs/sealing-and-public-access.md#public-view).
+portalSpec: 1
+state: Riverside State
+title: Court Public Access Portal
+timeZone: America/Los_Angeles
+# The advanced search's "Search by" choices, in order.
+searchTypes:
+  - type: case
+    label: Case
+    placeholder: Case number or caption, such as CV-2026-000123
+  - type: party
+    label: Party
+    placeholder: Party name
+  - type: hearing
+    label: Hearing
+    placeholder: Case number, caption, or hearing type
+  - type: po
+    label: "PO #"
+    placeholder: Protective order number, such as PO-2026-000123

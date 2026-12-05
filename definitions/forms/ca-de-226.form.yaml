@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form DE-226 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-226/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-226
+edition: 1
+revised: 2015-01-01
+title: "Spousal or Domestic Partner Property Order (Probate—Decedents Estates)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-226 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: court
+sections:
+  - heading: "Property"
+    fields:
+      - { id: surviving_spouse, label: "Surviving spouse or partner", type: text, shared: petitioner.name, help: "Name the spouse or domestic partner who survived the decedent." }
+      - { id: property_description, label: "Property", type: text, shared: estate.property, help: "Describe the property." }
+      - { id: determination, label: "Determination", type: checks, help: "The court's determination.",
+        options: [{ value: surviving_spouse_interest_confirmed, label: "Surviving spouse's interest confirmed" }, { value: passes_to_surviving_spouse, label: "Property passes to surviving spouse" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

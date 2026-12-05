@@ -1,0 +1,13 @@
+# Transfer a guardianship to another state: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: WA-GDN-TRANSFER-PACKET
+title: "Transfer a guardianship to another state"
+description: "Petition to transfer the case to the state where the individual will live. The court issues a provisional order."
+caption: "Transfer: {individual.name}"
+filer: petitioner.name
+queue: intake
+existingCase: true
+forms:
+  - form: WA-GDN-T-701
+issues:
+  - form: WA-GDN-T-702

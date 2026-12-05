@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://natcms.example/schemas/completed-form.v1.schema.json",
+  "title": "Completed form (.form), version 1",
+  "description": "A completed court form, stored as the document itself (ADR 0020). File extension .form; media type application/vnd.opencms.form+json. Displaying it draws the form's definition at this edition with these values, and prints the transaction ID at the foot of every page.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "transactionId", "values"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "description": "The form's code, such as GC-PETITION." },
+    "version": { "type": "integer", "minimum": 1, "description": "The form's edition." },
+    "transactionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\x00-\\x1f\\x7f]+$", "description": "The ID of the command that created the document: filing.submit for a filed form, filing.issue for an issued one." },
+    "values": {
+      "type": "object",
+      "description": "Every answer, by field id: text, or a list of option values for a checks field.",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "type": "string" } }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form GC-335 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-335/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-335
+edition: 1
+revised: 2025-01-01
+title: "Confidential Capacity Assessment and Declaration—Probate Conservatorship"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-335 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: proposed_conservatee, label: "Proposed conservatee", type: text, required: true, shared: conservatee.name, help: "Name the adult for whom a conservator is requested." }
+  caseNumber: filer
+sections:
+  - heading: "Examining professional"
+    fields:
+      - { id: examiner_name, label: "Examining professional", type: text, required: true, shared: filer.name, help: "Name the physician or psychologist who assessed the person." }
+      - { id: assessment_date, label: "Date of assessment", type: date, required: true, width: half, help: "Give the date the professional examined the person." }
+  - heading: "Assessment"
+    fields:
+      - { id: functional_assessment, label: "Assessment of functional abilities", type: textarea, required: true, help: "Describe what the examination showed about the person's abilities." }

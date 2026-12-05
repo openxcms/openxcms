@@ -1,0 +1,172 @@
+# The demo start page (cmd/demogen): one tile per development user, which
+# opens the workspace signed in as that user, then the tiles below. The court
+# forms page lists the use cases; each opens its packet on the filing page,
+# or is shown as planned until its forms exist.
+demoSpec: 1
+title: Demo
+heading: Try OPEN x CMS
+intro: Open the court's workspace as one of its fictional users, or file court forms as a member of the public would.
+usersHeading: Court workspace
+moreHeading: Filing and public access
+more:
+  - id: forms
+    icon: forms
+    title: Forms
+    description: Fill in and file court forms for common needs, such as asking for a guardian or starting a civil lawsuit.
+    href: forms/
+  - id: portal
+    icon: portal
+    title: Public portal
+    description: Search public cases, parties, hearings, and protective orders, as anyone can without signing in.
+    href: /workspace/portal/
+forms:
+  title: Court forms
+  heading: What do you need to do?
+  intro: Choose a form packet. The ones not ready yet are marked Coming soon.
+  useCases:
+    - area: Guardianship and conservatorship
+      packet: GC-PETITION-PACKET
+    - area: Guardianship and conservatorship
+      packet: GC-ACCOUNT-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-MINOR-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-TEMP-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-OBJECTION-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-STATUS-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-TERMINATE-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-CONSERVATOR-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-CAPACITY-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-ACCOUNT-SUMMARY-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-WAIVE-ACCOUNT-PACKET
+    - area: Guardianship and conservatorship
+      packet: WA-GDN-INVENTORY-PACKET
+    - area: Guardianship and conservatorship
+      packet: WA-GDN-PLAN-PACKET
+    - area: Guardianship and conservatorship
+      packet: WA-GDN-CHANGE-PACKET
+    - area: Guardianship and conservatorship
+      packet: WA-GDN-TRANSFER-PACKET
+    - area: Guardianship and conservatorship
+      packet: WA-OPA-SUPPORT-PACKET
+    - area: Probate
+      packet: CA-DE-PROBATE-PACKET
+    - area: Probate
+      packet: CA-DE-CREDITORS-PACKET
+    - area: Probate
+      packet: CA-DE-INVENTORY-PACKET
+    - area: Probate
+      packet: CA-DE-CLAIM-PACKET
+    - area: Probate
+      packet: CA-DE-CLAIM-DECISION-PACKET
+    - area: Probate
+      packet: CA-DE-SPOUSAL-PACKET
+    - area: Probate
+      packet: CA-DE-DISCHARGE-PACKET
+    - area: Family
+      packet: CA-FL-DISSOLUTION-PACKET
+    - area: Family
+      packet: CA-FL-RESPONSE-PACKET
+    - area: Family
+      packet: CA-FL-INCOME-PACKET
+    - area: Family
+      packet: CA-FL-RFO-PACKET
+    - area: Family
+      packet: CA-FL-PARENTAGE-PACKET
+    - area: Family
+      packet: CA-FL-JUDGMENT-NOTICE-PACKET
+    - area: Family
+      packet: CA-ADOPT-PACKET
+    - area: Family
+      packet: CA-DV-PACKET
+    - area: Civil
+      packet: CV-COMPLAINT-PACKET
+    - area: Civil
+      packet: CA-CV-PI-PACKET
+    - area: Civil
+      packet: CA-CV-ANSWER-PACKET
+    - area: Civil
+      packet: CA-CV-SERVICE-PACKET
+    - area: Civil
+      packet: CA-CV-DEFAULT-PACKET
+    - area: Civil
+      packet: CA-CV-DISMISSAL-PACKET
+    - area: Civil
+      packet: CA-SC-PACKET
+    - area: Civil
+      packet: CA-UD-PACKET
+    - area: Civil
+      packet: CA-UD-ANSWER-PACKET
+    - area: Civil
+      packet: CA-CV-NOTICE-ENTRY-PACKET
+    - area: Civil
+      packet: CA-EJ-ABSTRACT-PACKET
+    - area: Civil
+      packet: CA-EJ-WRIT-PACKET
+    - area: Civil
+      title: Change your name
+      description: Petition for change of name and the order to show cause. The judge's decree changing the name is ready.
+      planned: true
+    - area: Criminal
+      packet: CA-CR-PLEA-PACKET
+    - area: Criminal
+      packet: CA-CR-ASSETS-PACKET
+    - area: Criminal
+      packet: CA-CR-APPEAL-PACKET
+    - area: Criminal
+      packet: CA-CR-DISMISSAL-PACKET
+    - area: Any case
+      packet: FW-WAIVER-PACKET
+    - area: Any case
+      packet: CA-FW-PACKET
+    - area: Any case
+      packet: CA-MC-DECLARATION-PACKET
+    - area: Any case
+      packet: CA-MC-ACCOMMODATION-PACKET
+    - area: Any case
+      packet: CA-MC-MEDIA-PACKET
+    - area: Any case
+      packet: CA-SUBP-APPEARANCE-PACKET
+    - area: Any case
+      packet: CA-SUBP-RECORDS-PACKET
+    - area: Criminal
+      packet: CA-CR-106-DEMO-PACKET
+    - area: Criminal
+      packet: CA-CR-151-DEMO-PACKET
+    - area: Civil
+      packet: CA-EJ-100-DEMO-PACKET
+    - area: Civil
+      packet: CA-EJ-190-DEMO-PACKET
+    - area: Civil
+      packet: CA-CIV-170-DEMO-PACKET
+    - area: Civil
+      packet: CA-APP-002-DEMO-PACKET
+    - area: Probate
+      packet: CA-DE-305-DEMO-PACKET
+    - area: Probate
+      packet: CA-DE-310-DEMO-PACKET
+    - area: Probate
+      packet: CA-DE-120-DEMO-PACKET
+    - area: Guardianship and conservatorship
+      packet: CA-GC-360-DEMO-PACKET
+    - area: Any case
+      packet: CA-MC-040-DEMO-PACKET
+  # Every form of the research collection (docs/research/legal-forms, ADR 0034),
+  # drawn as its fictional completed example.
+  library:
+    heading: Every form
+    intro: Demo renditions of 118 California and Washington court forms, each filled in with fictional answers. Open one to see the completed form. They are not the official forms; get those from the courts.
+    areas:
+      - { folder: guardianship-conservatorship, title: Guardianship and conservatorship }
+      - { folder: probate, title: Probate }
+      - { folder: family, title: Family }
+      - { folder: civil, title: Civil }
+      - { folder: criminal, title: Criminal }
+      - { folder: shared, title: Any case }

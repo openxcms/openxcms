@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form DE-120 (ADR 0034).
+formSpec: 4
+code: CA-DE-120
+edition: 1
+revised: 2020-01-01
+title: "Notice of Hearing—Decedent's Estate or Trust"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-120 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, shared: filer.name, required: true, help: "Give the name of the person or organization requesting relief." }
+      - { id: hearing_date, label: "Hearing date", type: date, help: "Use the hearing date set by the court." }
+      - { id: hearing_time, label: "Hearing time", type: text, help: "Use the time shown on the hearing notice." }
+      - { id: petition_subject, label: "Subject of petition", type: text, help: "Identify the petition that will be heard." }

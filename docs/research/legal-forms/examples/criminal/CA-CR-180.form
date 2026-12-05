@@ -1,0 +1,17 @@
+{
+  "name": "CA-CR-180",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-180",
+  "values": {
+    "case_number": "EX-2026-CR-204",
+    "petitioner": "Blair Sorrel",
+    "conviction_date": "2022-05-03",
+    "offense": "Theft",
+    "requested_relief": [
+      "dismissal"
+    ],
+    "probation_status": [
+      "completed"
+    ]
+  }
+}

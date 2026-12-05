@@ -1,0 +1,12 @@
+{
+  "name": "CA-CIV-170",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CIV-170",
+  "values": {
+    "case_number": "EX-2026-CIV-110",
+    "petitioner": "Blue Alder Trustee Services",
+    "sale_date": "2026-09-01",
+    "surplus_amount": "12500.00",
+    "claims_summary": "Two claimants assert competing interests in the remaining surplus."
+  }
+}

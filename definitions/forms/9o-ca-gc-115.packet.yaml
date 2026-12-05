@@ -1,0 +1,11 @@
+# Demo use case for CA-GC-115 (ADR 0034).
+packetSpec: 5
+code: CA-GC-115-DEMO-PACKET
+title: "GC-115 — Order on Ex Parte Application for Good Cause Exception to Notice of Hearing on Petition for Appointment of Temporary Conservator"
+description: "Order on Ex Parte Application for Good Cause Exception to Notice of Hearing on Petition for Appointment of Temporary Conservator"
+caption: "GC-115 — Order on Ex Parte Application for Good Cause Exception to Notice of Hearing on Petition for Appointment of Temporary Conservator"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-GC-115

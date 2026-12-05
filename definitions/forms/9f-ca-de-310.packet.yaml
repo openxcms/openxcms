@@ -1,0 +1,16 @@
+# Demo use case for CA-DE-310 (ADR 0034). The court signs CA-DE-315 separately.
+packetSpec: 3
+code: CA-DE-310-DEMO-PACKET
+title: "Petition to Determine Succession to Primary Residence"
+description: "Petition to Determine Succession to Primary Residence"
+caption: "Estate of {decedent.name}"
+filer: filer.name
+queue: intake
+caseNumberPrefix: PR
+caseType: "Succession to a primary residence"
+practice: probate
+parties:
+  - { role: "Decedent", name: decedent.name }
+  - { role: "Petitioner", name: filer.name }
+forms:
+  - form: CA-DE-310

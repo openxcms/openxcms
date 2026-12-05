@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form GC-350 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-350/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-350
+edition: 1
+revised: 2015-07-01
+title: "Letters of Conservatorship"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-350 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: conservatee.name, help: "Name the adult under conservatorship." }
+  caseNumber: court
+sections:
+  - heading: "Letters"
+    fields:
+      - { id: conservator, label: "Conservator", type: text, shared: conservator.name, help: "Name the conservator appointed by the court." }
+      - { id: letters_type, label: "Letters", type: checks, help: "The kind of letters issued.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }
+      - { id: issuance_date, label: "Date issued", type: date, shared: court.today, width: half, help: "The date the court issued this document." }
+      - { id: clerk_name, label: "Deputy clerk", type: text, shared: court.clerk, help: "The court fills in the clerk who issues the document." }

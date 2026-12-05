@@ -1,0 +1,13 @@
+{
+  "name": "CA-GC-020",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-020",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "proposed_guardian": "Tamsin Alder",
+    "minor_name": "Milo Alder",
+    "hearing_date": "2026-08-18",
+    "hearing_time": "9:00 AM",
+    "department": "4"
+  }
+}

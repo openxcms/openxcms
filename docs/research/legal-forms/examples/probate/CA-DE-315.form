@@ -1,0 +1,13 @@
+{
+  "name": "CA-DE-315",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-315",
+  "values": {
+    "case_number": "EX-2026-PR-604",
+    "decedent": "Inez Spruce",
+    "successor": "Casey Spruce",
+    "property_address": "72 Example Lane, Fictional County",
+    "interest_passed": "Decedent's full interest in the primary residence",
+    "order_date": "2026-11-13"
+  }
+}

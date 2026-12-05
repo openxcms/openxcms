@@ -1,0 +1,22 @@
+# Sue in small claims court: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-SC-PACKET
+title: "Sue in small claims court"
+description: "Plaintiff's claim, which the clerk issues with the trial date, and an optional request to waive fees."
+caption: "{plaintiff.name} v. {defendant.name}"
+filer: plaintiff.name
+queue: intake
+caseNumberPrefix: SC
+caseType: "Small claims"
+practice: civil
+parties:
+  - { role: "Plaintiff", name: plaintiff.name }
+  - { role: "Defendant", name: defendant.name }
+forms:
+  - form: CA-SC-100
+  - form: CA-FW-001
+    optional: true
+issues:
+  - form: CA-SC-100
+  - form: CA-FW-003
+    when: CA-FW-001

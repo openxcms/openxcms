@@ -1,0 +1,20 @@
+# Probate a will or an estate: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-DE-PROBATE-PACKET
+title: "Probate a will or an estate"
+description: "Petition for probate. The court issues the notice of petition, the order for probate, and letters."
+caption: "Estate of {decedent.name}"
+filer: representative.name
+queue: intake
+caseNumberPrefix: PR
+caseType: "Decedent's estate"
+practice: probate
+parties:
+  - { role: "Decedent", name: decedent.name }
+  - { role: "Petitioner", name: representative.name }
+forms:
+  - form: CA-DE-111
+issues:
+  - form: CA-DE-121
+  - form: CA-DE-140
+  - form: CA-DE-150

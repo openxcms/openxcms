@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form GC-210 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-210/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-210
+edition: 1
+revised: 2016-07-01
+title: "Petition for Appointment of Guardian of Minor"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-210 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: guardian.name, help: "Name the person who asks the court for an order on this form." }
+      - { id: relationship_to_minor, label: "Relationship to the minor", type: text, required: true, shared: guardian.relationship, help: "Say how this person is related to the minor, such as aunt or parent." }
+  - heading: "Minor"
+    fields:
+      - { id: minor_birth_date, label: "Minor's date of birth", type: date, required: true, width: half, help: "Give the minor's date of birth." }
+  - heading: "Guardianship requested"
+    fields:
+      - { id: guardianship_type, label: "Guardianship of", type: checks, required: true, help: "Choose whether the guardianship is of the person, the estate, or both.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }

@@ -1,0 +1,20 @@
+{
+  "name": "WA-GDN-C-602",
+  "version": 1,
+  "transactionId": "EXAMPLE-WA-GDN-C-602",
+  "values": {
+    "case_number": "EX-2026-WA-504",
+    "individual": "Micah Fern",
+    "guardian_conservator": "Rowan Fern",
+    "closing_reason": [
+      "capacity_returned"
+    ],
+    "final_report": [
+      "approved"
+    ],
+    "discharge": [
+      "granted"
+    ],
+    "order_date": "2026-11-20"
+  }
+}

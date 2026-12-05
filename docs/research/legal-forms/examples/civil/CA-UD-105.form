@@ -1,0 +1,15 @@
+{
+  "name": "CA-UD-105",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-UD-105",
+  "values": {
+    "case_number": "EX-2026-UD-103",
+    "plaintiff": "Finch Hollow Properties",
+    "defendant": "Indigo Shaw",
+    "denial_type": [
+      "specific_denial"
+    ],
+    "denied_allegations": "The claimed rent balance excludes a payment posted on August 31.",
+    "requested_relief": "Judgment in favor of defendant"
+  }
+}

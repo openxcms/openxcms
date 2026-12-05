@@ -1,0 +1,24 @@
+# A conservator's periodic account, filed in an open guardianship or
+# conservatorship case. It goes to the examiners' queue: an examiner reviews
+# it, and the clerk accepts it only after the examiner recommends approval
+# (GC-22, GC-23).
+packetSpec: 4
+code: GC-ACCOUNT-PACKET
+title: File a conservator's account
+description: The conservator's account of the estate for one period, reviewed by a probate examiner before the court settles it.
+caption: "Account for {respondent.name}"
+filer: filer.name
+queue: accountings
+existingCase: true
+reviewBeforeAccept: true
+# On the write path, accepting the account records it in the open case
+# with the case type's file_accounting event.
+files:
+  event: file_accounting
+  fields:
+    - { field: periodStart, shared: account.period_start }
+    - { field: periodEnd, shared: account.period_end }
+issues:
+  - form: GC-ACCOUNT-ORDER
+forms:
+  - form: GC-ACCOUNT

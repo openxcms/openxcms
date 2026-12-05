@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form EJ-130 from the research collection
+# (docs/research/legal-forms/civil/CA-EJ-130/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-EJ-130
+edition: 1
+revised: 2026-07-01
+title: "Writ of Execution"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form EJ-130 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: judgment_creditor, label: "Judgment creditor", type: text, required: true, shared: plaintiff.name, help: "Name the party who is owed money under the judgment." }
+    - { id: judgment_debtor, label: "Judgment debtor", type: text, required: true, shared: defendant.name, help: "Name the party who owes money under the judgment." }
+  caseNumber: filer
+sections:
+  - heading: "Writ"
+    fields:
+      - { id: writ_type, label: "Writ", type: checks, required: true, help: "The kind of writ issued.",
+        options: [{ value: execution_money_judgment, label: "Execution (money judgment)" }, { value: possession_personal_property, label: "Possession of personal property" }, { value: possession_real_property, label: "Possession of real property" }] }
+      - { id: judgment_date, label: "Date of judgment", type: date, required: true, width: half, help: "The date of the judgment." }
+      - { id: amount_due, label: "Amount due", type: money, required: true, width: half, help: "The amount due on the judgment." }
+  - heading: "Issued by the clerk"
+    fields:
+      - { id: issuance_date, label: "Date issued", type: date, courtUse: true, shared: court.today, width: half, help: "The date the court issued this document." }
+      - { id: clerk_name, label: "Deputy clerk", type: text, courtUse: true, shared: court.clerk, help: "The court fills in the clerk who issues the document." }

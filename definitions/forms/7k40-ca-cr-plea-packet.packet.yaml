@@ -1,0 +1,11 @@
+# Enter a felony plea: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-CR-PLEA-PACKET
+title: "Enter a felony plea"
+description: "The plea form with the rights the defendant gives up."
+caption: "Plea: People v. {defendant.name}"
+filer: defendant.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CR-101

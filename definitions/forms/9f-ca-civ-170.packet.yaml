@@ -1,0 +1,11 @@
+# Demo use case for CA-CIV-170 (ADR 0034).
+packetSpec: 3
+code: CA-CIV-170-DEMO-PACKET
+title: "CIV-170 — Petition and Declaration Regarding Unresolved Claims and Deposit of Undistributed Surplus Proceeds of Trustee's Sale"
+description: "Petition and Declaration Regarding Unresolved Claims and Deposit of Undistributed Surplus Proceeds of Trustee's Sale"
+caption: "CIV-170 — Petition and Declaration Regarding Unresolved Claims and Deposit of Undistributed Surplus Proceeds of Trustee's Sale"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CIV-170

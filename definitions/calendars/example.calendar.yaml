@@ -1,0 +1,35 @@
+# FICTIONAL EXAMPLE court calendar. Not the calendar of any real court.
+# Real calendars live in each state's configuration pack (ADR 0010).
+calendar: example
+versions:
+  - version: 1
+    timeZone: America/Los_Angeles
+    from: "2027-01-01"
+    to: "2028-01-01"
+    closedWeekdays: [Saturday, Sunday]
+    holidays:
+      - { date: "2027-01-01", name: New Year's Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-01-18", name: Martin Luther King Jr. Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-02-15", name: Presidents' Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-05-31", name: Memorial Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-07-05", name: Independence Day (observed), authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-09-06", name: Labor Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-11-11", name: Veterans Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-11-25", name: Thanksgiving Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-11-26", name: Day after Thanksgiving, authority: Fictional Gov. Code § 6700 }
+      - { date: "2027-12-24", name: Christmas Day (observed), authority: Fictional Gov. Code § 6700 }
+  - version: 2
+    timeZone: America/Los_Angeles
+    from: "2028-01-01"
+    to: "2029-01-01"
+    closedWeekdays: [Saturday, Sunday]
+    holidays:
+      - { date: "2028-01-17", name: Martin Luther King Jr. Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-02-21", name: Presidents' Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-05-29", name: Memorial Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-07-04", name: Independence Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-09-04", name: Labor Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-11-10", name: Veterans Day (observed), authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-11-23", name: Thanksgiving Day, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-11-24", name: Day after Thanksgiving, authority: Fictional Gov. Code § 6700 }
+      - { date: "2028-12-25", name: Christmas Day, authority: Fictional Gov. Code § 6700 }

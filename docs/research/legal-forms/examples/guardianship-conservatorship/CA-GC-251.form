@@ -1,0 +1,13 @@
+{
+  "name": "CA-GC-251",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-251",
+  "values": {
+    "case_number": "EX-2026-GC-402",
+    "minor_name": "Jo Birch",
+    "guardian_name": "Leslie Birch",
+    "report_date": "2026-10-15",
+    "school_grade": "8",
+    "living_arrangement": "Lives with the guardian throughout the school year."
+  }
+}

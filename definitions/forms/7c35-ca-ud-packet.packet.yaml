@@ -1,0 +1,17 @@
+# File an eviction case: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-UD-PACKET
+title: "File an eviction case"
+description: "Cover sheet and unlawful detainer complaint."
+caption: "{plaintiff.name} v. {defendant.name}"
+filer: plaintiff.name
+queue: intake
+caseNumberPrefix: UD
+caseType: "Unlawful detainer"
+practice: civil
+parties:
+  - { role: "Plaintiff (landlord)", name: plaintiff.name }
+  - { role: "Defendant (tenant)", name: defendant.name }
+forms:
+  - form: CA-CM-010
+  - form: CA-UD-100

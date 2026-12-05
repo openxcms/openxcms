@@ -1,0 +1,18 @@
+# Adopt a child: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-ADOPT-PACKET
+title: "Adopt a child"
+description: "Adoption request. The court issues the adoption order."
+caption: "Adoption of {child.name}"
+filer: adopting_parent.name
+queue: intake
+caseNumberPrefix: AD
+caseType: "Adoption"
+practice: family
+parties:
+  - { role: "Adopting parent", name: adopting_parent.name }
+  - { role: "Child", name: child.name }
+forms:
+  - form: CA-ADOPT-200
+issues:
+  - form: CA-ADOPT-215

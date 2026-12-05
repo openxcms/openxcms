@@ -1,0 +1,5 @@
+{
+  "env": {
+    "OPENXCMS_ENV": "DEV"
+  }
+}

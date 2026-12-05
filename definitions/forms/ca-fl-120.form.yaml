@@ -1,0 +1,22 @@
+# Demo rendition of California Judicial Council form FL-120 from the research collection
+# (docs/research/legal-forms/family/CA-FL-120/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-120
+edition: 1
+revised: 2020-01-01
+title: "Response—Marriage/Domestic Partnership (Family Law)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-120 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+    - { id: respondent, label: "Respondent", type: text, required: true, shared: respondent.name, help: "Name the other party, who may respond to the petition." }
+  caseNumber: filer
+sections:
+  - heading: "Response"
+    fields:
+      - { id: requested_relief, label: "Relief requested", type: checks, required: true, help: "Choose each thing you ask the court to do.",
+        options: [{ value: dissolution, label: "Dissolution" }, { value: legal_separation, label: "Legal separation" }, { value: joint_legal_custody, label: "Joint legal custody" }, { value: property_division, label: "Divide property" }] }
+      - { id: separation_date, label: "Date of separation", type: date, width: half, help: "Give the date the parties separated." }

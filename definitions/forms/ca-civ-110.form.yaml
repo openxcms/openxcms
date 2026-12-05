@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form CIV-110 from the research collection
+# (docs/research/legal-forms/civil/CA-CIV-110/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CIV-110
+edition: 1
+revised: 2025-01-01
+title: "Request for Dismissal"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CIV-110 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Dismissal"
+    fields:
+      - { id: dismissal_type, label: "Dismissal", type: checks, required: true, help: "Choose whether the case is dismissed with or without prejudice.",
+        options: [{ value: with_prejudice, label: "With prejudice" }, { value: without_prejudice, label: "Without prejudice" }] }
+      - { id: scope, label: "Scope", type: checks, required: true, help: "Choose what the request covers.",
+        options: [{ value: entire_action, label: "Entire action" }, { value: complaint_only, label: "Complaint only" }, { value: cross_complaint_only, label: "Cross-complaint only" }] }

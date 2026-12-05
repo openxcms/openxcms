@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form DV-730 (ADR 0034).
+formSpec: 4
+code: CA-DV-730
+edition: 1
+revised: 2024-01-01
+title: "Order to Renew Domestic Violence Restraining Order"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DV-730 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: protected_person, label: "Protected person", type: text, help: "Identify the person protected by the order being renewed." }
+    - { id: restrained_person, label: "Restrained person", type: text, help: "Identify the person subject to the restrictions in the prior order." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: prior_order_date, label: "Date of prior order", type: date, help: "Give the date the court entered the order being renewed." }
+      - { id: renewal_expiration_date, label: "Expiration date after renewal", type: date, help: "Enter the new expiration date stated in the renewal order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "Name the judge or other judicial officer who signs the order." }

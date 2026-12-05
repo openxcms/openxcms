@@ -1,0 +1,20 @@
+# Demo rendition of California Judicial Council form MC-040 (ADR 0034).
+formSpec: 4
+code: CA-MC-040
+edition: 1
+revised: 2013-01-01
+title: "Notice of Change of Address or Other Contact"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form MC-040 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: notifying_party, label: "Notifying party", type: text, shared: filer.name, required: true, help: "Identify the party updating their contact information." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: new_address, label: "New address", type: text, help: "Give the updated mailing address for this case." }
+      - { id: new_email, label: "New email address", type: text, help: "Give the updated email address for this case." }
+      - { id: effective_date, label: "Effective date", type: date, help: "Give the date the updated contact information takes effect." }

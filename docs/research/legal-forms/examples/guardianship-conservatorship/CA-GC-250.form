@@ -1,0 +1,14 @@
+{
+  "name": "CA-GC-250",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-250",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "minor_name": "Milo Alder",
+    "guardian_name": "Tamsin Alder",
+    "letters_type": [
+      "person"
+    ],
+    "issuance_date": "2026-08-18"
+  }
+}

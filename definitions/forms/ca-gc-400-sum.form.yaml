@@ -1,0 +1,34 @@
+# Demo rendition of California Judicial Council form GC-400(SUM) from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-400-SUM/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-400-SUM
+edition: 1
+revised: 2008-01-01
+title: "Summary of Account—Standard and Simplified Accounts"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-400(SUM) for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, required: true, shared: conservatee.name, help: "Name the adult under conservatorship." }
+  caseNumber: filer
+sections:
+  - heading: "Account period"
+    fields:
+      - { id: conservator, label: "Conservator", type: text, required: true, shared: conservator.name, help: "Name the conservator appointed by the court." }
+      - { id: account_period_start, label: "Account period begins", type: date, required: true, width: half, help: "Give the first day the account covers." }
+      - { id: account_period_end, label: "Account period ends", type: date, required: true, width: half, help: "Give the last day the account covers." }
+  - heading: "Summary"
+    fields:
+      - { id: opening_assets, label: "Property at the start of the period", type: money, required: true, width: half, help: "Give the value of the property on hand at the start of the period." }
+      - { id: receipts, label: "Receipts", type: money, required: true, width: half, help: "Give the total money received during the period." }
+      - { id: disbursements, label: "Disbursements", type: money, required: true, width: half, help: "Give the total money paid out during the period." }
+      - { id: ending_assets, label: "Property at the end of the period", type: money, required: true, width: half, help: "Give the value on hand at the end. It must equal the start plus receipts minus disbursements." }
+checks:
+  - id: balances
+    message: "The property at the end must equal the property at the start plus receipts minus disbursements."
+    add: [opening_assets, receipts]
+    subtract: [disbursements]
+    equals: ending_assets

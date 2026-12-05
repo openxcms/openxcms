@@ -1,0 +1,13 @@
+{
+  "name": "CA-DE-120",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-120",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "petitioner": "Drew Thistle",
+    "hearing_date": "2026-11-30",
+    "hearing_time": "9:00 AM",
+    "petition_subject": "Petition for approval of final distribution"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "CA-DE-161",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-161",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "attachment_number": "2",
+    "item_number": "1",
+    "item_description": "Workshop equipment and furnishings",
+    "appraised_value": "7600.00"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "CA-DV-110",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DV-110",
+  "values": {
+    "case_number": "EX-2026-DV-302",
+    "protected_person": "Hollis Lake",
+    "restrained_person": "Cameron Pine",
+    "orders": [
+      "no_contact",
+      "stay_away"
+    ],
+    "stay_away_yards": "100",
+    "hearing_date": "2026-10-20"
+  }
+}

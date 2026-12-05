@@ -1,0 +1,16 @@
+{
+  "name": "CA-CR-160",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-160",
+  "values": {
+    "case_number": "EX-2026-CR-203",
+    "restrained_person": "Taylor Birch",
+    "protected_person": "Dana Elm",
+    "orders": [
+      "no_contact",
+      "stay_away"
+    ],
+    "stay_away_yards": "100",
+    "expiration_date": "2027-10-22"
+  }
+}

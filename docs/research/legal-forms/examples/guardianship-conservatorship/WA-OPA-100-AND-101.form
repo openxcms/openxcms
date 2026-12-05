@@ -1,0 +1,16 @@
+{
+  "name": "WA-OPA-100-AND-101",
+  "version": 1,
+  "transactionId": "EXAMPLE-WA-OPA-100-AND-101",
+  "values": {
+    "case_number": "EX-2026-WA-503",
+    "individual": "Ember Coast",
+    "supporter": "Lane Coast",
+    "decision_areas": [
+      "housing",
+      "health_appointments"
+    ],
+    "requested_order": "Approve the supported decision-making agreement.",
+    "retained_authority": "Ember makes the final decisions."
+  }
+}

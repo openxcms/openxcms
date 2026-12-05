@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Daniel Whitfield (fictional development user)</title>
+  <rect width="64" height="64" fill="#2f6b5a"/>
+  <!-- jacket, shirt, and tie -->
+  <path d="M8 64c1-12 10-18 24-18s23 6 24 18Z" fill="#34465a"/>
+  <path d="M25 46h14l-7 18Z" fill="#ece7dc"/>
+  <path d="M30.5 50h3l1 9-2.5 3-2.5-3Z" fill="#9c3d3a"/>
+  <!-- neck and face -->
+  <rect x="28" y="37" width="8" height="10" rx="3" fill="#d9a983"/>
+  <ellipse cx="32" cy="29" rx="10.5" ry="12.5" fill="#e6bc98"/>
+  <!-- short hair -->
+  <path d="M21.4 27c-1-9 4.5-14.5 11-14.5 7 0 11.5 5 10.3 14.5-1.5-4-4.5-6.5-10.6-6.5-6.1 0-9.3 2.4-10.7 6.5Z" fill="#7a5230"/>
+  <!-- glasses -->
+  <g fill="none" stroke="#1f2a33" stroke-width="1.4">
+    <circle cx="27.5" cy="29" r="3.4"/>
+    <circle cx="36.5" cy="29" r="3.4"/>
+    <path d="M30.9 29h2.2"/>
+  </g>
+  <circle cx="27.5" cy="29" r="1.1" fill="#1f2a33"/>
+  <circle cx="36.5" cy="29" r="1.1" fill="#1f2a33"/>
+  <path d="M28.5 35.5q3.5 2 7 0" fill="none" stroke="#8a5a44" stroke-width="1.4" stroke-linecap="round"/>
+</svg>

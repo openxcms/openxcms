@@ -1,0 +1,19 @@
+{
+  "name": "CA-CM-010",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CM-010",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "plaintiff": "Avery Lark",
+    "defendant": "Northwind Cartworks",
+    "case_category": [
+      "personal_injury"
+    ],
+    "case_classification": [
+      "limited"
+    ],
+    "complex_case": [
+      "no"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "CA-GC-110",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-110",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "petitioner": "Tamsin Alder",
+    "minor_name": "Milo Alder",
+    "appointment_requested": [
+      "temporary_guardian_of_person"
+    ],
+    "urgency_facts": "The parent is hospitalized and the minor needs an adult to coordinate immediate care."
+  }
+}

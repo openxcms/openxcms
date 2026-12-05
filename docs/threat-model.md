@@ -1,0 +1,41 @@
+# Threat model
+
+This is the starting threat model. Review it before building authorization, before the pilot, and whenever a new integration or practice area is added.
+
+## What we protect
+
+| Asset | Why it matters |
+| --- | --- |
+| Integrity of the court record | Dockets, orders, and judgments have legal effect. Undetected alteration is the worst outcome. |
+| Sealed and confidential records | Juvenile, family, guardianship, protective-order, and sealed criminal records. Disclosure can endanger people. |
+| Protected addresses | Victims and protected parties whose location must stay secret. |
+| Money held for others | Restitution, bail, and trust funds. |
+| Availability | Courts have legal deadlines. An outage can affect people's rights. |
+| Each organization's own notes | Lawyers' notes and bookmarks are their work product, and staff notes may name sensitive concerns. They are kept in that organization's own annotation database ([ADR 0018](adr/0018-annotation-databases.md)). |
+
+## Threats
+
+| Threat | Main controls |
+| --- | --- |
+| **Insiders browsing records** (staff looking at sealed, high-profile, or acquaintances' cases) | Case-level authorization from assignments and roles, not office-wide access. Audit of every access to restricted material. "Break-glass" access that requires a stated reason, is limited in time, and is reviewed after the fact. Regular reports of unusual access patterns. |
+| **Alteration of the record** | Only the command processor writes to the primary. Append-only events and docket. Immutable document versions with digests and object lock. Database roles that cannot `UPDATE` or `DELETE` history tables. |
+| **Account takeover** | OIDC with MFA for all staff and attorneys. Short sessions for staff. Re-authentication for signing orders and disbursing money. |
+| **Leakage through side paths** (search, exports, notices, websocket events, person links, logs) | Access filtering in the query service on every path. Tests per restriction type and path. No case data in logs. |
+| **Malicious uploads** | Filed documents are stored as received but never rendered in staff browsers as active content. Malware scanning and content-type checks at intake. PDFs and SVGs from filers are converted for display in a sandbox. |
+| **Partner integrations** (e-filing providers, justice partners) | Mutual TLS or signed messages per partner. Each partner is authorized only for its agreed exchanges and data. |
+| **Annotations taken for the record, or read across organizations** (the annotation databases are written directly, without the command path) | An annotation database holds no court transaction: nothing official is read from it, and code review refuses any court transaction routed through one. The API checks before every write that the user may see the record, and for an annotation, may edit the field. Each organization has its own annotation database, with its own credentials. The API opens only the signed-in user's organization's, and court staff never read a law firm's. Rows are disclosed only to users who may see the record now. Rate limits per account. |
+| **Payment fraud** | Card data never reaches the system. Disbursements require separation of duties. |
+| **Denial of service** around deadlines | Rate limits per account and partner. Capacity tests at filing-deadline peaks. Closures recorded so outages do not cost filers their deadlines. |
+
+## Compliance anchors
+
+- **CJIS Security Policy** for any deployment that handles criminal justice information: personnel screening, MFA, encryption, audit, and incident response.
+- **WCAG 2.1 AA** under the DOJ ADA Title II rule.
+- **PCI DSS** for the payment integration, kept small by tokenization.
+- State records-retention schedules and court rules on confidentiality.
+
+## Open items
+
+- Choose the identity providers for staff, attorneys, and the public with the pilot court.
+- Define break-glass approval and review with the pilot court's administration.
+- Commission an independent penetration test before the pilot goes live.

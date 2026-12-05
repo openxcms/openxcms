@@ -1,0 +1,14 @@
+{
+  "name": "CA-CR-150",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-150",
+  "values": {
+    "case_number": "EX-2026-CR-207",
+    "petitioner": "Remy Clover",
+    "criminal_record_reference": "EX-RECORD-021",
+    "finding": [
+      "factual_innocence_due_to_identity_theft"
+    ],
+    "certificate_date": "2026-11-06"
+  }
+}

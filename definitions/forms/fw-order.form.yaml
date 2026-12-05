@@ -1,0 +1,32 @@
+# Fictional court form: the order on a request to waive court fees.
+formSpec: 4
+confidential: true
+code: FW-ORDER
+edition: 1
+revised: 2026-07-01
+issuer: court
+title: Order on Request to Waive Court Fees
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; it has no legal effect.
+caption:
+  style: matter
+  matter: Order on the request to waive fees filed by
+  parties:
+    - { id: applicant_name, label: Applicant, type: text, required: true, shared: filer.name, help: "Identify the person whose fee waiver request the court is deciding." }
+  caseNumber: court
+sections:
+  - heading: Decision
+    fields:
+      - id: decision
+        help: "Select how the court resolves the fee waiver request."
+        label: The request is
+        type: choice
+        options:
+          - { value: granted, label: Granted }
+          - { value: granted_partly, label: Granted in part }
+          - { value: denied, label: Denied }
+      - { id: reasons, label: Reasons, type: textarea, lines: 3, help: "Record the reasons for the decision and any terms the applicant needs to understand." }
+  - heading: Judicial officer
+    fields:
+      - { id: judge, label: Judicial officer, type: text, required: true, width: half, shared: court.judge, help: "Identify the judicial officer who decided the fee waiver request." }
+      - { id: ordered_on, label: Date, type: date, required: true, width: half, shared: court.today, help: "Enter the date the judicial officer makes the fee waiver order." }

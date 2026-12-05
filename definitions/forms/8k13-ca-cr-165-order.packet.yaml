@@ -1,0 +1,11 @@
+# End a criminal protective order: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-CR-165-ORDER-PACKET
+title: "End a criminal protective order"
+description: "Notice that a criminal protective order has ended."
+caption: "Termination: {protected.name} v. {restrained.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-CR-165

@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form GC-331 (ADR 0034).
+formSpec: 4
+code: CA-GC-331
+edition: 1
+revised: 2023-01-01
+title: "Order Appointing Court Investigator (Review and Successor Conservator Investigations)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-331 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: respondent.name, help: "Name the person the conservatorship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: investigator, label: "Court investigator", type: text, help: "Name the investigator designated by the court." }
+      - { id: investigation_type, label: "Type of investigation", type: checks, options: [{ value: review, label: "Review" }, { value: successor_conservator, label: "Successor conservator" }], help: "Select the reason the court appointed the investigator." }
+      - { id: report_due_date, label: "Report due date", type: date, help: "Enter the deadline for the investigator’s report." }
+      - { id: order_date, label: "Date of order", type: date, help: "Give the date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "Name the judge or other judicial officer who signs the order." }

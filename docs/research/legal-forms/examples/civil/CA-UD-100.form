@@ -1,0 +1,16 @@
+{
+  "name": "CA-UD-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-UD-100",
+  "values": {
+    "case_number": "EX-2026-UD-103",
+    "plaintiff": "Finch Hollow Properties",
+    "defendant": "Indigo Shaw",
+    "premises_address": "18 Example Lane, Unit B, Fictional County",
+    "notice_type": [
+      "pay_rent_or_quit"
+    ],
+    "rent_due": "1250.00",
+    "notice_service_date": "2026-09-01"
+  }
+}

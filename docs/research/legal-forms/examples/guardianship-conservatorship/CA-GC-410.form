@@ -1,0 +1,14 @@
+{
+  "name": "CA-GC-410",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-410",
+  "values": {
+    "case_number": "EX-2026-GC-406",
+    "conservatee": "Kit Hazel",
+    "conservator": "Teagan Hazel",
+    "requested_waiver": [
+      "accounting"
+    ],
+    "waiver_basis": "The estate receives only routine benefits used for basic monthly expenses."
+  }
+}

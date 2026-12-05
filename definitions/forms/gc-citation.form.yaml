@@ -1,0 +1,42 @@
+# Fictional test form: the citation (summons) served on the respondent.
+formSpec: 4
+code: GC-CITATION
+edition: 1
+revised: 2026-07-01
+title: Citation and Notice of Hearing to Respondent
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: matter
+  matter: In the matter of the guardianship or conservatorship of
+  parties:
+    - { id: respondent_name, label: Respondent, type: text, required: true, shared: respondent.name, help: "This identifies the person to whom the citation gives notice of the guardianship or conservatorship proceeding." }
+  caseNumber: court
+sections:
+  - heading: To the respondent
+    fields:
+      - { id: respondent_address, label: Respondent's address, type: text, required: true, shared: respondent.address, help: "Give the address where the citation can be delivered to the respondent." }
+    text:
+      - A petition has been filed asking the court to appoint someone to make decisions for you. A copy of the petition is attached. You must be personally served with this citation and the petition.
+  - heading: Hearing
+    text:
+      - The court will hear the petition on the date below. The clerk fills in the date, time, and place when the petition is accepted.
+    fields:
+      - { id: hearing_date, label: Date, type: date, courtUse: true, width: third, shared: court.hearing_date, help: "Court staff enter the calendar date on which the respondent can appear for the hearing." }
+      - { id: hearing_time, label: Time, type: text, courtUse: true, width: third, shared: court.hearing_time, help: "Court staff enter the scheduled start time so the respondent knows when to appear." }
+      - { id: hearing_room, label: Department or room, type: text, courtUse: true, width: third, shared: court.hearing_room, help: "Court staff identify the department or courtroom where the respondent should appear." }
+  - heading: Your rights
+    text:
+      - You have the right to attend the hearing and to oppose the petition. You have the right to a lawyer; if you cannot afford one, the court will appoint one for you.
+      - You have the right to ask for a jury, to present evidence, and to question witnesses. If you need an interpreter or an accommodation for a disability, tell the clerk before the hearing.
+      - If the court appoints a guardian or conservator, you may lose some rights, such as deciding where to live. You may ask the court at any time to restore them.
+  - heading: Petitioner
+    fields:
+      - { id: petitioner_name, label: Petitioner's name, type: text, required: true, shared: filer.name, help: "Name the person who filed the petition so the respondent knows who is requesting the appointment." }
+      - { id: petitioner_address, label: Petitioner's mailing address, type: text, required: true, shared: filer.address, help: "Give the petitioner’s mailing address as contact information for the recipient of the citation." }
+      - { id: petitioner_phone, label: Phone, type: tel, width: half, shared: filer.phone, help: "Give a telephone number where the recipient of the citation can reach the petitioner." }
+      - { id: petitioner_email, label: Email, type: email, width: half, shared: filer.email, help: "Give an email address where the recipient of the citation can reach the petitioner." }
+  - heading: Issued by the clerk
+    fields:
+      - { id: issued_on, label: Date issued, type: date, courtUse: true, width: half, shared: court.today, help: "Court staff record the date the citation is issued." }
+      - { id: deputy_clerk, label: Deputy clerk, type: text, courtUse: true, width: half, shared: court.clerk, help: "Court staff identify the deputy clerk issuing the citation." }

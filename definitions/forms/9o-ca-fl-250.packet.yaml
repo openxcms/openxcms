@@ -1,0 +1,11 @@
+# Demo use case for CA-FL-250 (ADR 0034).
+packetSpec: 5
+code: CA-FL-250-DEMO-PACKET
+title: "FL-250 — Judgment (Uniform Parentage—Custody and Support)"
+description: "Judgment (Uniform Parentage—Custody and Support)"
+caption: "FL-250 — Judgment (Uniform Parentage—Custody and Support)"
+filer: court.judge
+queue: case_clerk
+order: {}
+forms:
+  - form: CA-FL-250

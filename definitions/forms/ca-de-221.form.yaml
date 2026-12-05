@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form DE-221 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-221/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-221
+edition: 1
+revised: 2014-01-01
+title: "Spousal or Domestic Partner Property Petition (Probate—Decedents Estates)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-221 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: court
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+      - { id: relationship, label: "Petitioner is", type: checks, required: true, help: "Choose the petitioner's relationship to the decedent.",
+        options: [{ value: surviving_spouse, label: "Surviving spouse" }, { value: surviving_partner, label: "Surviving domestic partner" }, { value: personal_representative, label: "Personal representative" }] }
+  - heading: "Property"
+    fields:
+      - { id: property_description, label: "Property", type: text, required: true, shared: estate.property, help: "Describe the property." }
+      - { id: requested_determination, label: "Determination requested", type: textarea, required: true, help: "Say what you ask the court to determine about the property." }

@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form FL-190 from the research collection
+# (docs/research/legal-forms/family/CA-FL-190/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-190
+edition: 1
+revised: 2026-07-01
+title: "Notice of Entry of Judgment (Family Law—Parentage—Custody and Support)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-190 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+    - { id: respondent, label: "Respondent", type: text, required: true, shared: respondent.name, help: "Name the other party, who may respond to the petition." }
+  caseNumber: filer
+sections:
+  - heading: "Judgment"
+    fields:
+      - { id: judgment_type, label: "Kind of judgment", type: checks, required: true, help: "The kind of judgment entered.",
+        options: [{ value: dissolution, label: "Dissolution" }, { value: legal_separation, label: "Legal separation" }, { value: nullity, label: "Nullity" }] }
+      - { id: judgment_entry_date, label: "Date judgment entered", type: date, required: true, width: half, help: "The date the clerk entered the judgment." }
+      - { id: marital_status_termination_date, label: "Date marital status ends", type: date, width: half, help: "The date the parties' marital or partnership status ends." }

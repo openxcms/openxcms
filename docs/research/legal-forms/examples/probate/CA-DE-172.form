@@ -1,0 +1,12 @@
+{
+  "name": "CA-DE-172",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-172",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "claimant": "Maple Lantern Services",
+    "claim_amount": "385.00",
+    "basis": "Unpaid invoice for pre-death garden maintenance."
+  }
+}

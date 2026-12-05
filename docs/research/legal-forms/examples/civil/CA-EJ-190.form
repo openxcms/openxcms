@@ -1,0 +1,12 @@
+{
+  "name": "CA-EJ-190",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-EJ-190",
+  "values": {
+    "case_number": "EX-2026-CIV-109",
+    "judgment_creditor": "Mist Finch Mill",
+    "judgment_debtor": "Lantern Oak Supply",
+    "judgment_date": "2018-11-08",
+    "renewal_amount": "6200.00"
+  }
+}

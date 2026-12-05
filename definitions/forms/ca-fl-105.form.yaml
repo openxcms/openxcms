@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form FL-105 from the research collection
+# (docs/research/legal-forms/family/CA-FL-105/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-105
+edition: 1
+revised: 2025-01-01
+title: "Declaration Under Uniform Child Custody Jurisdiction and Enforcement Act (UCCJEA)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-105 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Declaration of"
+  parties:
+    - { id: declarant, label: "Declarant", type: text, required: true, shared: filer.name, help: "Name the person who states the facts in this declaration under penalty of perjury." }
+  caseNumber: filer
+sections:
+  - heading: "Child"
+    fields:
+      - { id: child_name, label: "Child", type: text, required: true, shared: child.name, help: "Give the full name of the child this form concerns." }
+      - { id: child_birth_date, label: "Child's date of birth", type: date, required: true, width: half, help: "Give the child's date of birth." }
+  - heading: "Residence and other cases"
+    fields:
+      - { id: residence_history, label: "Where the child has lived", type: textarea, required: true, help: "List where and with whom the child has lived in the last five years." }
+      - { id: other_custody_proceedings, label: "Other custody cases", type: checks, required: true, help: "Say whether you know of other cases about the child's custody.",
+        options: [{ value: none, label: "None" }, { value: known, label: "Yes, listed below" }] }

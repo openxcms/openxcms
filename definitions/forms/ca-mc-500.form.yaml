@@ -1,0 +1,24 @@
+# Demo rendition of California Judicial Council form MC-500 from the research collection
+# (docs/research/legal-forms/shared/CA-MC-500/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-MC-500
+edition: 1
+revised: 2007-01-01
+title: "Media Request to Photograph, Record, or Broadcast"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form MC-500 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Request of"
+  parties:
+    - { id: requester, label: "Person making the request", type: text, required: true, shared: filer.name, help: "Name the person asking the court for this request." }
+  caseNumber: filer
+sections:
+  - heading: "Request"
+    fields:
+      - { id: media_outlet, label: "News organization", type: text, required: true, help: "Name the news organization that will cover the proceeding." }
+      - { id: coverage_type, label: "Coverage", type: checks, required: true, help: "Choose the kind of coverage requested.",
+        options: [{ value: still_photography, label: "Still photography" }, { value: video_recording, label: "Video recording" }, { value: audio_recording, label: "Audio recording" }] }
+      - { id: proceeding_date, label: "Date of proceeding", type: date, required: true, width: half, help: "Give the date of the hearing or proceeding." }
+      - { id: equipment, label: "Equipment", type: text, help: "Describe the cameras or recording equipment." }

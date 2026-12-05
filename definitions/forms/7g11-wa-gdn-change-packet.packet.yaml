@@ -1,0 +1,11 @@
+# Report a substantial change: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: WA-GDN-CHANGE-PACKET
+title: "Report a substantial change"
+description: "Tell the court about a substantial change in the individual's circumstances."
+caption: "Substantial change: {individual.name}"
+filer: fiduciary.name
+queue: intake
+existingCase: true
+forms:
+  - form: WA-GDN-R-207

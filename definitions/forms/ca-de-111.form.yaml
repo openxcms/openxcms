@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form DE-111 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-111/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-111
+edition: 1
+revised: 2017-07-01
+title: "Petition for Probate"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-111 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: court
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: representative.name, help: "Name the person who asks the court for an order on this form." }
+      - { id: petition_type, label: "Petition for", type: checks, required: true, help: "Choose what you petition for.",
+        options: [{ value: probate_of_will, label: "Probate of will" }, { value: letters_testamentary, label: "Letters testamentary" }, { value: letters_of_administration, label: "Letters of administration" }] }
+  - heading: "Decedent"
+    fields:
+      - { id: date_of_death, label: "Date of death", type: date, required: true, width: half, help: "Give the date the decedent died." }
+      - { id: will_date, label: "Date of will", type: date, width: half, help: "Give the date of the will offered for probate." }

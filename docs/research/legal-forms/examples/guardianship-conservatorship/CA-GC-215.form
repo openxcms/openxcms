@@ -1,0 +1,13 @@
+{
+  "name": "CA-GC-215",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-215",
+  "values": {
+    "case_number": "EX-2026-GC-407",
+    "objector": "Nova Ash",
+    "relationship_to_minor": "Parent",
+    "minor_name": "Jules Ash",
+    "proposed_guardian": "Brooke Fen",
+    "objection": "The proposed appointment would disrupt the minor's current placement with a parent."
+  }
+}

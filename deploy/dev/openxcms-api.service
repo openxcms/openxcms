@@ -1,0 +1,29 @@
+# The API (cmd/api) behind nginx at openxcms.org/workspace/api/: it answers what
+# the write path covers and passes the rest to the development server
+# (-fallback, ADR 0024). It never connects to the primary. Development only.
+[Unit]
+Description=OPEN x CMS development API (fictional data)
+Requires=openxcms-dev-db.service
+After=openxcms-dev-db.service openxcms-devserver.service
+Wants=openxcms-devserver.service openxcms-processor.service openxcms-delivery.service
+
+[Service]
+Environment=OPENXCMS_ENV=DEV
+EnvironmentFile=/var/lib/openxcms/dev-db.env
+WorkingDirectory=/root/openxcms
+ExecStart=/root/openxcms/bin/api -base /workspace -addr 127.0.0.1:8095 -metrics 127.0.0.1:9195 -fallback http://127.0.0.1:9095 -clock-shift 2472h
+Restart=on-failure
+RestartSec=2
+ReadWritePaths=/var/lib/openxcms/objects
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

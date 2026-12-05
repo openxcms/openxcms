@@ -1,0 +1,11 @@
+# Report on a minor's guardianship: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-STATUS-PACKET
+title: "Report on a minor's guardianship"
+description: "The guardian's confidential status report on the minor."
+caption: "Status report: guardianship of {minor.name}"
+filer: guardian.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-GC-251

@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form ADOPT-215 from the research collection
+# (docs/research/legal-forms/family/CA-ADOPT-215/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-ADOPT-215
+edition: 1
+revised: 2025-07-01
+title: "Adoption Order"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form ADOPT-215 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Adoption of"
+  parties:
+    - { id: child_name_before_adoption, label: "Child's name before adoption", type: text, shared: child.name, help: "Give the child's name before the adoption." }
+  caseNumber: court
+sections:
+  - heading: "Adoption"
+    fields:
+      - { id: adopting_parent, label: "Adopting parent", type: text, shared: adopting_parent.name, help: "Name the person who adopts the child." }
+      - { id: child_name_after_adoption, label: "Child's name after adoption", type: text, shared: child.new_name, help: "Give the name the child has after the adoption." }
+      - { id: adoption_type, label: "Kind of adoption", type: checks, shared: adoption.type, help: "Choose the kind of adoption.",
+        options: [{ value: stepparent, label: "Stepparent" }, { value: independent, label: "Independent" }, { value: agency, label: "Agency" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

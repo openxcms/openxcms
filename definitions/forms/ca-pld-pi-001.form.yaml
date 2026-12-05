@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form PLD-PI-001 from the research collection
+# (docs/research/legal-forms/civil/CA-PLD-PI-001/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-PLD-PI-001
+edition: 1
+revised: 2024-01-01
+title: "COMPLAINT—Personal Injury, Property Damage, Wrongful Death"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form PLD-PI-001 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Claim"
+    fields:
+      - { id: incident_date, label: "Date of incident", type: date, required: true, width: half, help: "Give the date the injury or damage happened." }
+      - { id: cause_of_action, label: "Causes of action", type: checks, required: true, help: "Choose each cause of action you allege.",
+        options: [{ value: general_negligence, label: "General negligence" }, { value: motor_vehicle, label: "Motor vehicle" }, { value: premises_liability, label: "Premises liability" }, { value: products_liability, label: "Products liability" }] }
+      - { id: damages_requested, label: "Damages claimed", type: text, required: true, help: "Describe the kinds of damages claimed." }

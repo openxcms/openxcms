@@ -1,0 +1,13 @@
+# File an inventory and appraisal: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-DE-INVENTORY-PACKET
+title: "File an inventory and appraisal"
+description: "The estate's inventory and appraisal, with an attachment listing items."
+caption: "Inventory: estate of {decedent.name}"
+filer: representative.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-DE-160
+  - form: CA-DE-161
+    optional: true

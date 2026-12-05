@@ -1,0 +1,16 @@
+{
+  "name": "CA-JUD-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-JUD-100",
+  "values": {
+    "case_number": "EX-2026-CIV-104",
+    "plaintiff": "Juniper Loom Studio",
+    "defendant": "Cedar Finch Displays",
+    "judgment_type": [
+      "default"
+    ],
+    "damages": "4500.00",
+    "costs": "300.00",
+    "total_judgment": "4800.00"
+  }
+}

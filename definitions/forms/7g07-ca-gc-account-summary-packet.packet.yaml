@@ -1,0 +1,12 @@
+# File a summary of account: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-ACCOUNT-SUMMARY-PACKET
+title: "File a summary of account"
+description: "The conservator's summary of account. An examiner reviews it before the clerk accepts it."
+caption: "Account: conservatorship of {conservatee.name}"
+filer: conservator.name
+queue: accountings
+existingCase: true
+reviewBeforeAccept: true
+forms:
+  - form: CA-GC-400-SUM

@@ -1,0 +1,20 @@
+{
+  "name": "CA-CR-101",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-101",
+  "values": {
+    "case_number": "EX-2026-CR-201",
+    "defendant": "Ellis Morrow",
+    "count_number": "1",
+    "plea": [
+      "guilty"
+    ],
+    "charge": "Theft",
+    "rights_waived": [
+      "jury_trial",
+      "confrontation",
+      "self_incrimination"
+    ],
+    "plea_date": "2026-08-04"
+  }
+}

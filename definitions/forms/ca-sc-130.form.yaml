@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form SC-130 from the research collection
+# (docs/research/legal-forms/civil/CA-SC-130/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-SC-130
+edition: 1
+revised: 2025-01-01
+title: "Notice of Entry of Judgment (Small Claims)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form SC-130 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Judgment"
+    fields:
+      - { id: judgment_for, label: "Judgment for", type: checks, help: "The party the judgment favors.",
+        options: [{ value: plaintiff, label: "Plaintiff" }, { value: defendant, label: "Defendant" }] }
+      - { id: principal_amount, label: "Principal amount", type: money, width: half, help: "The amount awarded on the claim." }
+      - { id: costs, label: "Costs", type: money, width: half, help: "The court costs awarded." }
+      - { id: judgment_entry_date, label: "Date judgment entered", type: date, shared: court.today, width: half, help: "The date the clerk entered the judgment." }
+  - heading: "Order"
+    fields:
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

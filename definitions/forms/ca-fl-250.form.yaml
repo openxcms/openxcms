@@ -1,0 +1,22 @@
+# Demo rendition of California Judicial Council form FL-250 (ADR 0034).
+formSpec: 4
+code: CA-FL-250
+edition: 1
+revised: 2026-07-01
+title: "Judgment (Uniform Parentage—Custody and Support)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-250 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, help: "Give the name of the person or organization requesting relief." }
+    - { id: respondent, label: "Respondent", type: text, help: "Name the opposing party as shown in the case caption." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: child_name, label: "Child's name", type: text, help: "Give the child’s name as it appears in the case." }
+      - { id: determination, label: "Parentage determination", type: textarea, help: "Record the court’s determination of legal parentage." }
+      - { id: judgment_date, label: "Date of judgment", type: date, help: "Use the date entered on the judgment in the case record." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "Name the judge or other judicial officer who signs the order." }

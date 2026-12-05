@@ -1,0 +1,34 @@
+# Fictional test form: the civil summons. The plaintiff fills in the parties;
+# the clerk issues it.
+formSpec: 4
+code: CV-SUMMONS
+edition: 1
+revised: 2026-07-01
+title: Summons
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff_name, label: Plaintiff, type: text, required: true, shared: filer.name, help: "Identify who brought the case so the recipient can recognize the complaint that goes with the summons." }
+    - { id: defendant_name, label: Defendant, type: text, required: true, shared: defendant.name, help: "Identify the person or business directed to respond to the lawsuit." }
+  caseNumber: court
+sections:
+  - heading: Notice to the defendant
+    text:
+      - You are being sued. The plaintiff's complaint is attached. You have 30 calendar days after this summons is served on you to file a written response with this court and serve a copy on the plaintiff.
+      - If you do not respond on time, you may lose the case by default, and your wages, money, and property may be taken without further warning from the court.
+      - You may want to call a lawyer right away. If you cannot afford one, you may be eligible for free legal services. The court's self-help center can help you respond.
+  - heading: Defendant
+    fields:
+      - { id: defendant_address, label: Address for service, type: text, required: true, shared: defendant.address, help: "Give the address where the summons can be delivered to the defendant." }
+  - heading: Plaintiff or plaintiff's lawyer
+    fields:
+      - { id: plaintiff_address, label: Mailing address, type: text, required: true, shared: filer.address, help: "Give the mailing address of the plaintiff or their lawyer for communications about the case." }
+      - { id: plaintiff_phone, label: Phone, type: tel, width: half, shared: filer.phone, help: "Give the contact number of the plaintiff or their lawyer as listed on the summons." }
+      - { id: plaintiff_email, label: Email, type: email, width: half, shared: filer.email, help: "Give an email address for the plaintiff or their lawyer as listed on the summons." }
+      - { id: attorney_bar_number, label: Lawyer's bar number (if represented), type: text, width: half, help: "If a lawyer represents the plaintiff, enter the lawyer’s bar registration number to identify them on the summons." }
+  - heading: Issued by the clerk
+    fields:
+      - { id: issued_on, label: Date issued, type: date, courtUse: true, width: half, shared: court.today, help: "Court staff record when the court issued the summons." }
+      - { id: deputy_clerk, label: Deputy clerk, type: text, courtUse: true, width: half, shared: court.clerk, help: "Court staff identify the deputy clerk issuing the summons." }

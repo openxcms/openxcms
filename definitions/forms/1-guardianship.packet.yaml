@@ -1,0 +1,52 @@
+# Petition packet for a new guardianship or conservatorship case.
+packetSpec: 6
+code: GC-PETITION-PACKET
+title: Ask for a guardian or conservator
+description: Petition for appointment, the citation to serve on the respondent, and, if you cannot pay the filing fee, a request to waive it.
+caption: "Guardianship of {respondent.name}"
+filer: filer.name
+queue: intake
+caseNumberPrefix: GC
+# Accepting the filing opens this case, with these participants. The
+# respondent is the subject of the case, not an opposing party (GC-03).
+caseType: Guardianship and conservatorship
+practice: guardianship_conservatorship
+parties:
+  - { role: Respondent (protected person), name: respondent.name }
+  - { role: Petitioner, name: filer.name }
+  - { role: Proposed conservator, name: appointee.name }
+# On the write path, accepting the filing runs the opening event of the
+# published case type selected by the filed appointment request.
+opens:
+  caseType: GC-CONS-ESTATE
+  select:
+    shared: appointment.type
+    choices:
+      - values: [guardian_person]
+        caseType: GC-GUARD-PERSON
+        title: Guardianship of the person
+        roles: { appointee: proposed_guardian }
+      - values: [conservator_estate]
+        caseType: GC-CONS-ESTATE
+        title: Conservatorship of the estate
+      - values: [guardian_person, conservator_estate]
+        caseType: GC-PERSON-ESTATE
+        title: Guardianship of the person and conservatorship of the estate
+        roles: { appointee: proposed_guardian_conservator }
+  event: open_on_acceptance
+  fields:
+    - { field: estate_value_estimate, shared: estate.value, currency: USD }
+  participants:
+    - { id: respondent, role: protected_person, name: respondent.name, address: respondent.address }
+    - { id: petitioner, role: petitioner, name: filer.name, address: filer.address }
+    - { id: appointee, role: proposed_conservator, name: appointee.name, address: appointee.address }
+issues:
+  - form: GC-CITATION
+  - form: GC-ORDER
+  - form: FW-ORDER
+    when: FW-WAIVER
+forms:
+  - form: GC-PETITION
+  - form: GC-CITATION
+  - form: FW-WAIVER
+    optional: true

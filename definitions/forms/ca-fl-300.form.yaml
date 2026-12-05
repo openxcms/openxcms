@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form FL-300 from the research collection
+# (docs/research/legal-forms/family/CA-FL-300/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-300
+edition: 1
+revised: 2025-07-01
+title: "Request for Order"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-300 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+    - { id: respondent, label: "Respondent", type: text, required: true, shared: respondent.name, help: "Name the other party, who may respond to the petition." }
+  caseNumber: filer
+sections:
+  - heading: "Request"
+    fields:
+      - { id: requesting_party, label: "Party asking for the order", type: text, required: true, shared: filer.name, help: "Name the party who asks the court for these orders." }
+      - { id: requested_orders, label: "Orders requested", type: checks, required: true, help: "Choose each order you ask for.",
+        options: [{ value: child_custody, label: "Child custody" }, { value: parenting_time, label: "Parenting time" }, { value: child_support, label: "Child support" }, { value: spousal_support, label: "Spousal support" }] }
+      - { id: facts, label: "Facts in support", type: textarea, required: true, help: "Explain the facts that support your request." }
+  - heading: "Hearing"
+    fields:
+      - { id: hearing_date, label: "Hearing date", type: date, courtUse: true, shared: court.hearing_date, width: half, help: "The date of the court hearing." }

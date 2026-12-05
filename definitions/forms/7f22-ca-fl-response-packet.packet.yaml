@@ -1,0 +1,13 @@
+# Respond to a divorce petition: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-FL-RESPONSE-PACKET
+title: "Respond to a divorce petition"
+description: "Response, with the child custody jurisdiction declaration if there are children."
+caption: "Response: {petitioner.name} and {respondent.name}"
+filer: respondent.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-FL-120
+  - form: CA-FL-105
+    optional: true

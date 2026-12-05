@@ -1,0 +1,11 @@
+# Allow or reject a creditor's claim: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-DE-CLAIM-DECISION-PACKET
+title: "Allow or reject a creditor's claim"
+description: "The personal representative's decision on a creditor's claim."
+caption: "Claim decision: estate of {decedent.name}"
+filer: representative.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-DE-174

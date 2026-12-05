@@ -1,0 +1,12 @@
+{
+  "name": "CA-SUBP-002",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-SUBP-002",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "person_commanded": "Records Custodian, Northwind Cartworks",
+    "appearance_date": "2026-10-14",
+    "appearance_time": "9:30 AM",
+    "production_requested": "Maintenance logs for the display cart for May and June 2026."
+  }
+}

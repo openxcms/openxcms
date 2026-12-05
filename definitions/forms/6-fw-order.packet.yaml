@@ -1,0 +1,14 @@
+# Court order packet (packetSpec 5, ADR 0032): the order on a request to
+# waive court fees. It has no case type event: entering it records the
+# order on the docket, and the clerk then waives the fees it covers
+# (fee.waive), each waiver referencing this order (ADR 0031).
+packetSpec: 5
+code: FW-ORDER-PACKET
+title: Sign an order on a request to waive court fees
+description: Decide a request to waive court fees. The clerk enters the signed order and adjusts the fees it waives.
+caption: "Fee waiver order for {filer.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: FW-ORDER

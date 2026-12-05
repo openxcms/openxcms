@@ -1,0 +1,234 @@
+openapi: 3.1.0
+info:
+  title: Workspace command API
+  version: 1.13.0
+paths:
+  /api/v1/commands:
+    post:
+      operationId: submitCommand
+      description: >-
+        If acceptance is uncertain, retry with the same requestId and identical content under the same submitting authority. The retry recovers the original result. Reusing the ID with different content produces a conflict outcome.
+        Since 1.13 a clerk designates the active presiding judge with filing.assignJudge (opening filing before issuance)
+        or case.assignJudge (open case). Both take input { judgeId } and target.list identifying the filing task or case.
+        Since 1.5, the API routes these case commands to the processor (ADR 0023):
+        case.open, target { court, caseType }, input { event, caption, filingId?, input };
+        the API derives the case ID from the user and requestId, and the outcome carries caseId,
+        caseNumber, and revision. case.event, target { caseId }, input { event, expectedRevision?, input }.
+        caseType.publish, target { court, caseType }, input { definition }, for configuration managers.
+        Since 1.6 (ADR 0024): task.assign, filing.return { reason }, and filing.accept on a filing task,
+        target { list: "filing-<filingId>" }. A committed filing.accept carries the opened case's caseId,
+        caseNumber, and revision.
+        Since 1.7 (ADR 0025): filing.issue, review.question { text }, and review.recommend { text } on a filing
+        task; docket.addEntry { text } and hearing.set with target { list: <caseId> } or the opening filing's task.
+        filing.accept also accepts a filing into the open case its packet names.
+        Since 1.8 (ADR 0027): hearing.vacate, hearing.continue { reason, date? }, and hearing.outcome
+        { outcome: held | decided, note? } on a hearing, target { list: <hearingId> } (the API adds its caseId);
+        deadline.satisfy { deadline } and deadline.extend { deadline, reason, due } with target { list: <caseId> }.
+        Reasons and notes are limited to 1,000 characters; dates are YYYY-MM-DD court days.
+        Since 1.9 (ADR 0028): case.seal, case.unseal, and case.expunge { authority } with target { list: <caseId> },
+        for the case type's staff and judicial officers; access.breakGlass { caseNumber, reason } (reason at least 10
+        characters) for any staff user, whose outcome carries caseId and caseNumber. audit.read is the API's own and
+        is refused (400). Reads of sealed or confidential material answer 503 when their audit cannot be queued.
+        note.add and note.flag { table, text, recipients? }, annotation.set { table, changes: [{ column, value }] },
+        and bookmark.set { table, on } on a record of the write path (court_case, party, task, hearing) are written
+        to the court's annotation database by the API, with no queue (ADR 0018); their outcome follows at once on
+        the websocket, and a repeat with the same requestId recovers it.
+        Since 1.10 (ADR 0029): with OIDC sign-in, every path but the public API and /api/v1/auth/ needs a session;
+        without one it answers 401 with a signIn body. A state-changing request must come from the workspace's own
+        origin (Sec-Fetch-Site same-origin, or a matching Origin), or it answers 403. access.breakGlass on a sign-in
+        older than the step-up window answers 401 with stepUp true.
+        Since 1.11 (ADR 0030): appearance.enter { userId, participantKey } and appearance.withdraw { userId } with
+        target { list: <caseId> }, for the case type's staff and judicial officers, enter and withdraw an external
+        account's appearance as counsel for a participant. account.create { kind: staff | external, displayName,
+        initials, roleTitle, email?, issuer, subject } with no target (the API derives the new account's userId, which
+        the outcome carries), account.link { issuer, subject }, account.disable { reason }, and account.enable { reason }
+        with target { userId }, for account managers. The issuer is an https URL; one sign-in links one account.
+        Since 1.12 (ADR 0031, ADR 0032): money, service, and orders. payment.record { amount, method: cash | check |
+        money_order | card, checkNumber?, payerName?, and for card only processor, processorTransactionId, cardToken?,
+        cardLast4? } and fee.waive { orderDocument, amount? } on an obligation, target { list: <obligationId> } (the API
+        adds its caseId); a committed payment.record carries its receipt. Card numbers are refused: card payments carry
+        only the payment processor's result. fee.assess { fee, payerKey?, payerName? }, ledger.reverse { transactionId,
+        reason } (also on an obligation), service.record { participantKey, method: personal | substituted | mail,
+        servedOn, servedBy } and order.enter { orderId } with target { list: <caseId> }. order.sign { packet, lang,
+        forms } with target { caseId }, for the case type's judicial officers, needs a fresh sign-in like
+        access.breakGlass; its outcome carries orderId, caseNumber, and the order's title as filing (events 1.7).
+        Amounts are decimal strings in the court's currency, such as "435.00"; the ledger keeps integer cents.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './command.v1.3.schema.json' }
+      responses:
+        '202':
+          description: Accepted for processing
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commandId]
+                properties:
+                  commandId: { type: string, minLength: 1 }
+        '400':
+          description: Invalid command
+        '401':
+          description: No authenticated session, or (stepUp) break-glass needs a fresh sign-in; the command was not accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/signIn' }
+        '403':
+          description: Since 1.10, with OIDC sign-in, a request from another origin (CSRF)
+  /api/v1/auth/signin:
+    get:
+      operationId: signIn
+      description: >-
+        Since 1.10 (ADR 0029). Starts an OIDC sign-in (authorization code flow with PKCE) and redirects to the
+        court's identity provider. With stepUp=1 and a session, asks the provider for a fresh sign-in of the same user.
+      parameters:
+        - { in: query, name: return, schema: { type: string }, description: 'A path in the workspace to come back to; anything else returns to the workspace home' }
+        - { in: query, name: stepUp, schema: { type: string, enum: ['1'] } }
+      responses:
+        '302': { description: To the identity provider }
+        '401': { description: stepUp without a session }
+  /api/v1/auth/callback:
+    get:
+      operationId: signInCallback
+      description: >-
+        Since 1.10. The registered redirect URI. Checks state against the browser that began the sign-in, exchanges
+        the code, verifies the ID token and its assurance (acr or amr), finds the court account by issuer and subject,
+        and sets the session cookie (HttpOnly, Secure, SameSite=Lax). Failures answer a short page in English or Spanish.
+      responses:
+        '303': { description: Signed in; back to the return path }
+        '400': { description: Unknown, expired, used, or another browser's sign-in }
+        '401': { description: The provider did not sign the user in }
+        '403': { description: The sign-in lacks the required assurance, or no active court account is linked to it }
+  /api/v1/auth/signout:
+    post:
+      operationId: signOut
+      description: Since 1.10. Ends the session, as when handing a shared workstation to the next user.
+      responses:
+        '200':
+          description: Signed out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  signedOut: { type: string, enum: ['true'] }
+                  endSession: { type: string, description: "The provider's end_session_endpoint, if it has one" }
+        '403': { description: From another origin }
+  /api/v1/me:
+    get:
+      operationId: getCurrentUser
+      description: Since 1.10, served by the API when it has no development stand-in. The signed-in user and their workspace roles.
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, displayName, initials, roleTitle, roles, permissions]
+                properties:
+                  userId: { type: string, format: uuid }
+                  displayName: { type: string }
+                  initials: { type: string }
+                  roleTitle: { type: string }
+                  avatarUrl: { type: string }
+                  role: { type: string }
+                  roles: { type: array, items: { type: string } }
+                  permissions: { type: array, items: { type: string } }
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/signIn' }
+  /api/v1/uploads:
+    post:
+      operationId: stageUpload
+      description: >-
+        Since 1.3 (ADR 0020). Stages one attachment before the filing that uses it. The body is the
+        file's bytes. The court accepts what its policy allows, judged by content, not name or type
+        (the pilot: PDF, up to 25 MiB). The answer carries the court's SHA-256 of what it received; the
+        filing page treats the file as verified only when that digest and size equal its own.
+        An upload belongs to its uploader and expires after 24 hours unless a filing uses it.
+      parameters:
+        - in: query
+          name: name
+          description: The file's name, as shown to the filer and the clerk.
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Staged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/upload' }
+        '400':
+          description: The file is empty
+        '401':
+          description: No authenticated session
+        '413':
+          description: The file is larger than the policy allows
+        '415':
+          description: The court does not accept this kind of file
+        '507':
+          description: Staging is full
+  /api/v1/uploads/{uploadId}:
+    get:
+      operationId: getOwnUpload
+      description: Since 1.3. Whether the caller's upload is still staged, for a draft restored later.
+      parameters:
+        - in: path
+          name: uploadId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Still staged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/upload' }
+        '404':
+          description: Not staged, expired, used by a filing, or another user's
+  /api/v1/commands/{commandId}:
+    get:
+      operationId: getOwnCommandResult
+      parameters:
+        - in: path
+          name: commandId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The submitting user's final result, as sent over the websocket
+          content:
+            application/json:
+              schema: { $ref: './events.v1.7.schema.json#/$defs/commandOutcome' }
+        '202':
+          description: Accepted and still processing
+        '404':
+          description: Unknown, expired or outside the caller's authority
+components:
+  schemas:
+    signIn:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        signIn: { type: string, description: 'Since 1.10: the sign-in path; add ?return=<workspace path>' }
+        stepUp: { type: boolean, description: 'Since 1.10: prove who you are again (add stepUp=1)' }
+    upload:
+      type: object
+      required: [uploadId, name, mediaType, size, sha256]
+      properties:
+        uploadId: { type: string, minLength: 1 }
+        name: { type: string }
+        mediaType: { type: string }
+        size: { type: integer, minimum: 1 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }

@@ -1,0 +1,11 @@
+# File a guardian's or conservator's plan: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: WA-GDN-PLAN-PACKET
+title: "File a guardian's or conservator's plan"
+description: "The plan for the individual's care and services, and a motion to approve it."
+caption: "Plan: {individual.name}"
+filer: fiduciary.name
+queue: intake
+existingCase: true
+forms:
+  - form: WA-GDN-R-202

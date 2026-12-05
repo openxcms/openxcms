@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-260",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-260",
+  "values": {
+    "case_number": "EX-2026-GC-403",
+    "minor_name": "Oak Rowan",
+    "guardian_name": "Lee Rowan",
+    "finding": "The parent has resumed providing daily care.",
+    "order_date": "2026-11-03",
+    "disposition": [
+      "guardianship_terminated"
+    ]
+  }
+}

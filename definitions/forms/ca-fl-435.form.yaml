@@ -1,0 +1,29 @@
+# Demo rendition of California Judicial Council form FL-435 from the research collection
+# (docs/research/legal-forms/family/CA-FL-435/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-435
+edition: 1
+revised: 2005-01-01
+title: "Earnings Assignment Order for Spousal or Partner Support"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-435 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: support_obligor, label: "Person who owes support", type: text, help: "Name the person whose earnings are assigned to pay support." }
+    - { id: support_recipient, label: "Person who receives support", type: text, help: "Name the person to whom the support is paid." }
+  caseNumber: court
+sections:
+  - heading: "Employer"
+    fields:
+      - { id: employer, label: "Employer", type: text, help: "Name the current employer." }
+  - heading: "Support"
+    fields:
+      - { id: monthly_spousal_support, label: "Monthly spousal support", type: money, width: half, help: "The spousal or partner support due each month." }
+      - { id: arrears_payment, label: "Monthly payment on past-due support", type: money, width: half, help: "The monthly amount paid toward past-due support." }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

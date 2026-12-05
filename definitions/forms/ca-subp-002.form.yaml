@@ -1,0 +1,29 @@
+# Demo rendition of California Judicial Council form SUBP-002 from the research collection
+# (docs/research/legal-forms/shared/CA-SUBP-002/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-SUBP-002
+edition: 1
+revised: 2012-01-01
+title: "Civil Subpoena (Duces Tecum) for Personal Appearance and Production of Documents, Electronically Stored Information, and Things at Trial or Hearing and Declaration"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form SUBP-002 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Person ordered to appear"
+    fields:
+      - { id: person_commanded, label: "Person ordered to appear", type: text, required: true, help: "Name the witness or records custodian the subpoena commands." }
+      - { id: appearance_date, label: "Date to appear", type: date, required: true, width: half, help: "Give the date the person must appear." }
+      - { id: appearance_time, label: "Time to appear", type: text, required: true, width: half, help: "Give the time the person must appear." }
+  - heading: "Items to produce"
+    fields:
+      - { id: production_requested, label: "Items to produce", type: textarea, required: true, help: "Describe the documents or things to produce." }
+  - heading: "Issued by the clerk"
+    fields:
+      - { id: issuance_date, label: "Date issued", type: date, courtUse: true, shared: court.today, width: half, help: "The date the court issued this document." }
+      - { id: clerk_name, label: "Deputy clerk", type: text, courtUse: true, shared: court.clerk, help: "The court fills in the clerk who issues the document." }

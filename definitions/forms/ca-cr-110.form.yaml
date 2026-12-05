@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form CR-110 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-110/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-110
+edition: 1
+revised: 2025-07-01
+title: "Order for Victim Restitution"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-110 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "The People of the State of California v."
+  parties:
+    - { id: defendant, label: "Defendant", type: text, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Restitution"
+    fields:
+      - { id: victim_name, label: "Victim", type: text, help: "Name the person or business owed restitution." }
+      - { id: restitution_amount, label: "Restitution amount", type: money, width: half, help: "The amount the defendant must pay the victim." }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

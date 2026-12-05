@@ -1,0 +1,45 @@
+# Fictional test form: request to waive court fees. Shared by several packets,
+# so its caption names a party generically.
+formSpec: 4
+confidential: true
+code: FW-WAIVER
+edition: 1
+revised: 2026-07-01
+title: Request to Waive Court Fees
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: matter
+  matter: Request to waive fees, filed by
+  parties:
+    - { id: applicant_name, label: Your full name, type: text, required: true, shared: filer.name, help: "Enter the full name of the person asking the court to waive fees." }
+  caseNumber: filer
+intro: If you cannot pay court fees, you can ask the court to waive them. Your answers are confidential.
+sections:
+  - heading: About you
+    fields:
+      - { id: applicant_address, label: Mailing address, type: text, required: true, shared: filer.address, help: "Give the address where the applicant can receive mail about the fee waiver request." }
+      - { id: applicant_phone, label: Phone, type: tel, width: half, shared: filer.phone, help: "Give a number where the court can reach the applicant about the request." }
+      - { id: household_size, label: People in your household, type: number, required: true, width: half, help: "Enter the number of people in your household so the court can review the income and expenses in context." }
+  - heading: Public benefits
+    fields:
+      - id: benefits
+        help: "Mark the listed public benefits you receive so the court can consider them when reviewing the request."
+        label: I receive
+        type: checks
+        options:
+          - { value: snap, label: Food assistance (SNAP) }
+          - { value: ssi, label: SSI }
+          - { value: medicaid, label: Medicaid }
+          - { value: tanf, label: TANF }
+          - { value: general_assistance, label: General assistance }
+  - heading: Income
+    fields:
+      - { id: monthly_income, label: Total monthly household income before taxes, type: money, required: true, width: half, help: "Enter the combined income your household receives in a month before taxes. The court uses it to assess your request." }
+      - { id: monthly_expenses, label: Total monthly expenses, type: money, width: half, help: "Enter the combined amount your household spends in a month so the court can compare expenses with income." }
+      - { id: hardship, label: Anything else the court should know about your finances, type: textarea, lines: 3, help: "Describe financial circumstances the totals alone do not show, such as unusual expenses that affect your ability to pay court fees." }
+  - heading: Declaration
+    text:
+      - I declare under penalty of perjury under the laws of this state that the information on this form is true and correct.
+    fields:
+      - { id: declared_on, label: Date, type: date, required: true, width: third, help: "Enter the date you make the declaration about the information in the fee waiver request." }

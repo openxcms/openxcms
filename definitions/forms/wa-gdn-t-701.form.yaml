@@ -1,0 +1,26 @@
+# Demo rendition of Washington Courts form GDN T 701 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-GDN-T-701/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-GDN-T-701
+edition: 1
+revised: 2024-06-01
+title: "Petition to Transfer Guardianship/ Conservatorship from Washington State to the Receiving State"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form GDN T 701 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, required: true, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: filer
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+  - heading: "Transfer"
+    fields:
+      - { id: receiving_state, label: "State receiving the case", type: text, required: true, shared: transfer.state, help: "Name the state the case would transfer to." }
+      - { id: appointment_scope, label: "Appointment of", type: checks, required: true, help: "Choose what the appointment covers.",
+        options: [{ value: guardianship, label: "Guardianship" }, { value: conservatorship, label: "Conservatorship" }] }
+      - { id: transfer_reason, label: "Why the case should transfer", type: textarea, required: true, help: "Explain why the case should move to the other state." }

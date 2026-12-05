@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-310",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-310",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "petitioner": "Finley Moss",
+    "proposed_conservatee": "Arden Moss",
+    "appointment_scope": [
+      "estate"
+    ],
+    "relationship_to_conservatee": "Nephew",
+    "reason_for_appointment": "Recurring unpaid bills place housing and utilities at risk."
+  }
+}

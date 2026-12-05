@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form UD-105 from the research collection
+# (docs/research/legal-forms/civil/CA-UD-105/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-UD-105
+edition: 1
+revised: 2026-01-01
+title: "Answer—Unlawful Detainer"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form UD-105 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Answer"
+    fields:
+      - { id: denial_type, label: "Denial", type: checks, required: true, help: "Choose how you respond to the complaint.",
+        options: [{ value: general_denial, label: "General denial" }, { value: specific_denial, label: "Specific denial" }] }
+      - { id: denied_allegations, label: "Allegations denied", type: textarea, required: true, help: "Say which statements in the complaint are not true and why." }
+      - { id: requested_relief, label: "Relief requested", type: text, required: true, help: "Say what you ask the court to do." }

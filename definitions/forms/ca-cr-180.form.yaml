@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form CR-180 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-180/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-180
+edition: 1
+revised: 2024-01-01
+title: "Petition for Dismissal"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-180 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "The People of the State of California v."
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, required: true, shared: defendant.name, help: "Name the person who asks the court for an order on this form." }
+  caseNumber: filer
+sections:
+  - heading: "Conviction"
+    fields:
+      - { id: conviction_date, label: "Date of conviction", type: date, required: true, width: half, help: "Give the date of the conviction you ask to dismiss." }
+      - { id: offense, label: "Offense", type: text, required: true, help: "Give the offense of conviction." }
+  - heading: "Relief requested"
+    fields:
+      - { id: requested_relief, label: "Relief requested", type: checks, required: true, help: "Choose each thing you ask the court to do.",
+        options: [{ value: dismissal, label: "Dismissal" }, { value: reduction_to_misdemeanor, label: "Reduce to a misdemeanor" }] }
+      - { id: probation_status, label: "Probation", type: checks, required: true, help: "Choose the status of probation.",
+        options: [{ value: completed, label: "Completed" }, { value: terminated_early, label: "Ended early" }, { value: not_granted, label: "Not granted" }] }

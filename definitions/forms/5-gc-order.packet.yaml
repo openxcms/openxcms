@@ -1,0 +1,23 @@
+# Court order packet (packetSpec 5, ADR 0032): the judicial officer
+# completes and signs the order appointing a guardian or conservator in
+# the workspace, from the draft the court issued with the citation. The
+# clerk then enters it, which runs the case type's event.
+packetSpec: 5
+code: GC-ORDER-PACKET
+title: Sign the order appointing a guardian or conservator
+description: Complete and sign the order on the petition. The clerk enters the signed order, which appoints the conservator and sets the first annual accounting.
+caption: "Order: guardianship of {respondent.name}"
+filer: court.judge
+queue: probate_clerk
+order:
+  event: enter_appointment_order
+  fields:
+    - { field: appointees, participants: [appointee] }
+    - field: powers
+      answer: powers
+      map: { finances: manage_bank_accounts, real_property: sell_real_property, residence: "", medical: "" }
+    - field: personalPowers
+      answer: powers
+      map: { finances: "", real_property: "", residence: choose_residence, medical: consent_medical }
+forms:
+  - form: GC-ORDER

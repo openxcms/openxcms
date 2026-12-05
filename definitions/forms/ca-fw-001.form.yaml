@@ -1,0 +1,24 @@
+# Demo rendition of California Judicial Council form FW-001 from the research collection
+# (docs/research/legal-forms/shared/CA-FW-001/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FW-001
+edition: 1
+revised: 2026-03-01
+title: "Request to Waive Court Fees"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FW-001 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Request to waive court fees of"
+  parties:
+    - { id: applicant, label: "Applicant", type: text, required: true, shared: filer.name, help: "Name the person asking the court to waive fees." }
+  caseNumber: filer
+sections:
+  - heading: "Why you qualify"
+    fields:
+      - { id: basis, label: "Why you qualify", type: checks, required: true, help: "Choose the reason you qualify for a fee waiver.",
+        options: [{ value: public_benefits, label: "Public benefits" }, { value: household_income, label: "Low household income" }, { value: cannot_pay, label: "Cannot pay basic needs and fees" }] }
+      - { id: household_size, label: "People in the household", type: number, required: true, width: half, help: "Give the number of people in the household, including you." }
+      - { id: gross_monthly_household_income, label: "Gross monthly household income", type: money, required: true, width: half, help: "Give the household's total monthly income before taxes." }

@@ -1,0 +1,11 @@
+# Enter a small claims judgment: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-SC-130-ORDER-PACKET
+title: "Enter a small claims judgment"
+description: "Notice of entry of judgment in small claims."
+caption: "Judgment: {plaintiff.name} v. {defendant.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-SC-130

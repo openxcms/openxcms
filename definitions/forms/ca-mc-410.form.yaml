@@ -1,0 +1,22 @@
+# Demo rendition of California Judicial Council form MC-410 from the research collection
+# (docs/research/legal-forms/shared/CA-MC-410/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-MC-410
+edition: 1
+revised: 2021-01-01
+title: "Disability Accommodation Request"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form MC-410 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Request of"
+  parties:
+    - { id: requester, label: "Person making the request", type: text, required: true, shared: filer.name, help: "Name the person asking the court for this request." }
+  caseNumber: filer
+sections:
+  - heading: "Request"
+    fields:
+      - { id: proceeding_date, label: "Date of proceeding", type: date, required: true, width: half, help: "Give the date of the hearing or proceeding." }
+      - { id: accommodation_requested, label: "Accommodation requested", type: textarea, required: true, help: "Describe the accommodation you need." }

@@ -1,0 +1,26 @@
+# Fictional opening and appointment in the pilot court.
+name: Guardianship of the person and conservatorship of the estate
+definition: guardianship-conservatorship.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: open_on_acceptance
+    actor: clerk
+    at: "2027-03-01T09:00:00-08:00"
+    input:
+      estate_value_estimate: "100.00 USD"
+      participants:
+        - { id: subject, role: protected_person, name: Fictional Respondent }
+        - { id: appointee, role: proposed_guardian_conservator, name: Fictional Appointee }
+      filing: { items: [{ lead: true, review: accepted, document: dv-petition }] }
+  - event: enter_appointment_order
+    actor: clerk
+    at: "2027-03-02T09:00:00-08:00"
+    input:
+      order: { signed: true, entryDate: "2027-03-02", document: dv-order }
+      appointees: [appointee]
+      personalPowers: [choose_residence]
+      powers: [manage_bank_accounts]
+expect:
+  state: under_supervision
+  revision: 2
+  records: { guardianship.appointment: 1 }

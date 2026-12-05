@@ -1,0 +1,179 @@
+# FICTIONAL EXAMPLE. Not the procedure of any real court or state.
+schemaVersion: 1
+celEnvironment: 1
+
+caseType:
+  code: GC-PERSON-ESTATE
+  practiceArea: guardianship_conservatorship
+  title: Guardianship of the person and conservatorship of the estate
+
+version:
+  number: 1
+  effective:
+    from: "2027-01-01"
+  initialState: pending
+  changeNote: Initial fictional pilot definition.
+
+roles:
+  - code: clerk
+    kind: staff
+  - code: judge
+    kind: judicial_officer
+  - code: petitioner
+    kind: participant
+  - code: proposed_guardian_conservator
+    kind: participant
+  - code: protected_person
+    kind: participant
+  - code: counsel
+    kind: appearance
+
+codeLists:
+  - code: personal_powers
+    values:
+      - { code: choose_residence, label: Choose residence }
+      - { code: consent_medical, label: Consent to medical care }
+  - code: estate_powers
+    values:
+      - code: manage_bank_accounts
+        label: Manage bank accounts
+      - code: sell_real_property
+        label: Sell real property
+      - code: make_gifts
+        label: Make gifts
+
+fields:
+  - code: estate_value_estimate
+    type: money
+    label: Estimated value of the estate
+  - code: care_plan_document
+    type: documentRef
+    label: Care plan
+
+states:
+  - code: pending
+    name: Pending
+    meaning: Petition accepted. No appointment in effect.
+  - code: under_supervision
+    name: Under supervision
+    meaning: An appointment is in effect and the court monitors it.
+  - code: closed
+    name: Closed
+    meaning: All appointments have ended and the court has discharged the appointee.
+    terminal: true
+
+events:
+  - code: open_on_acceptance
+    name: Open case on acceptance of petition
+    from: []
+    to: pending
+    actors: [clerk]
+    form: { code: GC-PETITION, edition: 2 }
+    fieldBindings:
+      - field: estate_value_estimate
+        access: required
+        roles: [clerk]
+      - field: care_plan_document
+        access: write
+        roles: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted')
+    effects:
+      - type: docketEntry
+        text: Petition for guardianship of the person and conservatorship of the estate filed.
+        documents: lead
+      - type: applyRule
+        rule: care_plan_confidential
+      - type: openTask
+        queue: probate_clerk
+        title: Set hearing on petition
+
+  - code: enter_appointment_order
+    name: Enter appointment order
+    from: [pending]
+    to: under_supervision
+    actors: [clerk]
+    form: { code: GC-APPOINTMENT-ORDER, edition: 1 }
+    guard: >-
+      input.order.signed && size(input.appointees) > 0 &&
+      input.personalPowers.all(p, p in codeList('personal_powers')) &&
+      input.powers.all(p, p in codeList('estate_powers'))
+    effects:
+      - type: docketEntry
+        text: Appointment order entered for guardianship of the person and conservatorship of the estate.
+        documents: order
+      - type: invoke
+        useCase: guardianship.CreateAppointment
+        useCaseVersion: 2
+      - type: deadline
+        rule: annual_accounting_due
+        responsible: proposed_guardian_conservator
+      - type: notice
+        purpose: order_entered
+        audience: [petitioner, proposed_guardian_conservator, counsel]
+
+  - code: file_accounting
+    name: File accounting
+    from: [under_supervision]
+    to: keep
+    actors: [clerk]
+    form: { code: GC-ACCOUNTING, edition: 1 }
+    guard: >-
+      input.periodEnd > input.periodStart
+    effects:
+      - type: invoke
+        useCase: guardianship.CheckAccountingPeriodWithinTerm
+        useCaseVersion: 1
+      - type: docketEntry
+        text: Accounting filed.
+        documents: lead
+      - type: openTask
+        queue: probate_examiner
+        title: Review accounting
+
+  - code: discharge
+    name: Discharge appointee and close case
+    from: [under_supervision]
+    to: closed
+    actors: [clerk]
+    guard: >-
+      input.order.signed
+    effects:
+      - type: docketEntry
+        text: Discharge order entered.
+        documents: order
+
+rules:
+  - code: annual_accounting_due
+    authority: Fictional Probate Code § 2620
+    result:
+      type: dueDate
+      from: input.order.entryDate
+      add: { months: 12 }
+      calendar: court
+      roll: next_court_day
+
+  - code: care_plan_confidential
+    authority: Fictional Rule of Court 7.1050
+    condition: has(input.care_plan_document)
+    result:
+      type: restrictDisclosure
+      target: care_plan_document
+      audience: [judge, clerk, protected_person, counsel]
+
+forms:
+  - code: GC-PETITION
+    edition: 2
+    title: Petition for appointment
+    template: forms/gc-petition.e2.svg
+    fields: [estate_value_estimate, care_plan_document]
+  - code: GC-APPOINTMENT-ORDER
+    edition: 1
+    title: Appointment order
+    template: forms/gc-appointment-order.e1.svg
+    fields: []
+  - code: GC-ACCOUNTING
+    edition: 1
+    title: Accounting
+    template: forms/gc-accounting.e1.svg
+    fields: []

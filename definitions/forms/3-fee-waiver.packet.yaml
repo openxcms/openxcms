@@ -1,0 +1,13 @@
+# A single form filed on its own.
+packetSpec: 2
+code: FW-WAIVER-PACKET
+title: Ask to waive court fees
+description: Request to waive court fees in a case that is already open.
+caption: "Fee waiver request from {filer.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+issues:
+  - form: FW-ORDER
+forms:
+  - form: FW-WAIVER

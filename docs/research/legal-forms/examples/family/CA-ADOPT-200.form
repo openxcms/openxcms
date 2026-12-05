@@ -1,0 +1,14 @@
+{
+  "name": "CA-ADOPT-200",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-ADOPT-200",
+  "values": {
+    "case_number": "EX-2026-AD-301",
+    "petitioner": "Rory Finch",
+    "child_current_name": "Sky Meadow",
+    "requested_child_name": "Sky Finch",
+    "adoption_type": [
+      "stepparent"
+    ]
+  }
+}

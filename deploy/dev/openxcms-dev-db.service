@@ -1,0 +1,17 @@
+# The development PostgreSQL clusters (scripts/dev-db.sh, ADR 0021): the
+# primary, its replica, the queue database, and the court's annotation
+# database. Installed by scripts/install-dev-service.sh. Fictional data only.
+[Unit]
+Description=OPEN x CMS development databases (fictional data)
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/root/openxcms
+ExecStart=/root/openxcms/scripts/dev-db.sh start
+ExecStop=/root/openxcms/scripts/dev-db.sh stop
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

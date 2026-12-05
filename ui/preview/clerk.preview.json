@@ -1,0 +1,212 @@
+{
+  "_comment": "FICTIONAL preview data for ui/specs/clerk.ui.yaml. Keys are resolved API paths.",
+  "/api/v1/me": { "userId": "7b0c2a8e-4f1d-4c39-9b7e-2d1f0a6c5e11", "displayName": "Rosa Okafor", "initials": "RO", "roleTitle": "Probate clerk", "role": "clerk", "avatarUrl": "assets/avatars/rosa-okafor.svg", "permissions": ["annotate"] },
+  "/api/v1/dev/users": [
+    { "userId": "7b0c2a8e-4f1d-4c39-9b7e-2d1f0a6c5e11", "displayName": "Rosa Okafor", "initials": "RO", "roleTitle": "Probate clerk", "role": "clerk", "avatarUrl": "assets/avatars/rosa-okafor.svg", "permissions": ["annotate"] },
+    { "userId": "c4e9d1f2-8a3b-4e6c-a1d5-6f2b9c0e7a22", "displayName": "Daniel Whitfield", "initials": "DW", "roleTitle": "Probate examiner", "role": "examiner", "roles": ["examiner", "hearing_coordinator"], "avatarUrl": "assets/avatars/daniel-whitfield.svg", "permissions": ["annotate"] },
+    { "userId": "5e8a1c3d-7b2f-4d9e-b4a6-3c1e9f7d2b33", "displayName": "Celia Moreno", "initials": "CM", "roleTitle": "Probate judge", "role": "judge", "avatarUrl": "assets/avatars/celia-moreno.svg" },
+    { "userId": "9a4c7e21-3b5d-4f68-8c1a-2e7f4b9d0c44", "displayName": "Grace Mwangi", "initials": "GM", "roleTitle": "Court investigator", "role": "court_investigator", "avatarUrl": "assets/avatars/grace-mwangi.svg" },
+    { "userId": "e2b8d4f6-6c1a-4d3e-9f5b-7a0c3e8d1b55", "displayName": "Amir Haddad", "initials": "AH", "roleTitle": "Family courtroom clerk", "role": "courtroom_clerk", "avatarUrl": "assets/avatars/amir-haddad.svg" },
+    { "userId": "4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "displayName": "Lucia Fernandes", "initials": "LF", "roleTitle": "Fiscal clerk", "role": "fiscal_clerk", "avatarUrl": "assets/avatars/lucia-fernandes.svg" },
+    { "userId": "b1e5c9a7-2d4f-4e8b-b3a6-5c9f1d7e3a77", "displayName": "Kenji Nakamura", "initials": "KN", "roleTitle": "Civil clerk", "role": "clerk", "avatarUrl": "assets/avatars/kenji-nakamura.svg" },
+    { "userId": "6f2a8d4c-9b3e-4c7a-8d1f-3b6e0a5c2d88", "displayName": "Valentina Cruz", "initials": "VC", "roleTitle": "Criminal clerk", "role": "clerk", "avatarUrl": "assets/avatars/valentina-cruz.svg" },
+    { "userId": "0c9e3b7d-5a1f-4e2c-9b8d-6e4a2f8c1b99", "displayName": "Samuel Osei", "initials": "SO", "roleTitle": "Family law judge", "role": "judge", "avatarUrl": "assets/avatars/samuel-osei.svg" },
+    { "userId": "a8d2f6b4-1c7e-4a5d-8e3b-9f1c5a7d4eaa", "displayName": "Naomi Turner", "initials": "NT", "roleTitle": "Criminal judge", "role": "judge", "avatarUrl": "assets/avatars/naomi-turner.svg" }
+  ],
+  "/api/v1/status": { "connection": "Connected", "replicaLagMs": 42, "court": "Riverbend County Superior Court (fictional) · Probate" },
+
+  "/api/v1/conversations": [
+    { "id": "g-3f1a9c2e-5b7d-4e8f-a6c1-0d2e4f6a8b31", "label": "Probate team", "kind": "Groups", "icon": "people", "unread": 1 },
+    { "id": "g-8d2b4e6f-1a3c-4b5d-9e7f-2c4a6e8b0d42", "label": "Intake desk", "kind": "Groups", "icon": "people", "unread": 0 },
+    { "id": "u-c4e9d1f2-8a3b-4e6c-a1d5-6f2b9c0e7a22", "label": "Daniel Whitfield", "kind": "People", "icon": "person", "unread": 1 }
+  ],
+  "/api/v1/conversations/g-3f1a9c2e-5b7d-4e8f-a6c1-0d2e4f6a8b31": {
+    "title": "Probate team", "subtitle": "Rosa Okafor, Daniel Whitfield",
+    "messages": [
+      { "author": "Daniel Whitfield", "text": "Reminder: accountings for the March calendar are due to examiners by Friday.", "sentAt": "2027-03-15T16:05:00-07:00", "mine": false, "references": [] }
+    ]
+  },
+
+  "/api/v1/dashboard/messages": [
+    { "conv": "u-c4e9d1f2-8a3b-4e6c-a1d5-6f2b9c0e7a22", "title": "Daniel Whitfield", "author": "Daniel Whitfield", "text": "Can you check whether the Byrne inventory came in with the appraisal attachment?", "at": "2027-03-16T08:40:00-07:00", "icon": "person", "unread": true },
+    { "conv": "g-3f1a9c2e-5b7d-4e8f-a6c1-0d2e4f6a8b31", "title": "Probate team", "author": "Daniel Whitfield", "text": "Reminder: accountings for the March calendar are due to examiners by Friday.", "at": "2027-03-15T16:05:00-07:00", "icon": "people" }
+  ],
+  "/api/v1/dashboard/flags": [
+    { "kind": "task", "id": "t-103", "title": "Conservatorship of Harold Byrne · Inventory and appraisal", "by": "Daniel Whitfield", "text": "Appraisal attachment is missing a page.", "at": "2027-03-16T09:12:00-07:00", "icon": "flag", "unseen": true }
+  ],
+  "/api/v1/dashboard/changes": [
+    { "kind": "case", "id": "c-31", "caseId": "c-31", "title": "GC-2026-000881 · Conservatorship of Harold Byrne", "what": "State: Pending → Under supervision", "user": "Rosa Okafor", "at": "2026-02-24T10:02:00-08:00", "icon": "folder" }
+  ],
+  "/api/v1/dashboard/annotations": [],
+  "/api/v1/bookmarks": [
+    { "table": "court_case", "row": "c-31", "group": "Case", "kind": "case", "id": "c-31", "caseId": "c-31", "title": "GC-2026-000881 · Conservatorship of Harold Byrne", "icon": "folder", "at": "2027-03-12T11:20:00-07:00" },
+    { "table": "party", "row": "p-1", "group": "Party", "kind": "party", "id": "p-1", "title": "Harold Byrne", "icon": "person", "at": "2027-03-12T11:21:00-07:00" },
+    { "table": "hearing", "row": "h-7", "group": "Hearing", "kind": "hearing", "id": "h-7", "title": "Conservatorship of Ines Vartanian · Petition for appointment", "icon": "calendar", "at": "2027-03-14T15:02:00-07:00" },
+    { "table": "account", "row": "a-3", "group": "Account", "kind": "account", "id": "a-3", "title": "Lena Byrne · GC-2026-000881", "icon": "cash", "at": "2027-03-15T09:40:00-07:00" }
+  ],
+
+  "/api/v1/queues": [
+    { "id": "intake", "label": "Intake review", "count": 6, "icon": "inbox", "group": "My queues" },
+    { "id": "accountings", "label": "Accountings to examine", "count": 3, "icon": "doc", "group": "My queues" },
+    { "id": "hearing-prep", "label": "Hearing preparation", "count": 2, "icon": "calendar", "group": "My queues" },
+    { "id": "returned", "label": "Returned filings", "count": 0, "icon": "return", "group": "My queues" },
+    { "id": "overdue-reports", "label": "Overdue reports", "count": 4, "icon": "alert", "group": "Team" },
+    { "id": "interpreters", "label": "Interpreter requests", "count": 1, "icon": "people", "group": "Team" }
+  ],
+
+  "/api/v1/queues/intake/tasks": [
+    { "id": "t-101", "caseId": "c-42", "caseCaption": "Conservatorship of Mara Ellison", "title": "Petition for appointment of conservator", "summary": "Electronic filing, 3 items. Fee paid. Care plan marked confidential.", "due": "2027-03-16", "dueGroup": "Due today", "caseNumber": "GC-2027-000142", "isNew": true, "overdue": false, "confidential": true, "status": "awaiting_review" },
+    { "id": "t-102", "caseCaption": "Guardianship of Tomas Reyes-Lind", "title": "Petition for temporary guardianship", "summary": "Paper filing received at the counter. Fee waiver requested.", "due": "2027-03-16", "dueGroup": "Due today", "caseNumber": "GC-2027-000143", "isNew": true, "overdue": false, "confidential": false, "status": "awaiting_review" },
+    { "id": "t-103", "caseId": "c-31", "caseCaption": "Conservatorship of Harold Byrne", "title": "Inventory and appraisal", "summary": "Filed by the conservator. 2 items, 14 pages.", "due": "2027-03-12", "dueGroup": "Overdue", "caseNumber": "GC-2026-000881", "isNew": false, "overdue": true, "confidential": false, "status": "awaiting_review" },
+    { "id": "t-104", "caseId": "c-27", "caseCaption": "Conservatorship of Ines Vartanian", "title": "Proof of service of notice of hearing", "summary": "Mailed service on 4 relatives.", "due": "2027-03-18", "dueGroup": "This week", "caseNumber": "GC-2026-000917", "isNew": false, "overdue": false, "confidential": false, "status": "awaiting_review" },
+    { "id": "t-105", "caseCaption": "Guardianship of Ada Kowalczyk", "title": "Status report of guardian", "summary": "Annual status report. Accepted, docketing pending.", "due": "2027-03-19", "dueGroup": "This week", "caseNumber": "GC-2025-000310", "isNew": false, "overdue": false, "confidential": true, "status": "docketing" },
+    { "id": "t-106", "caseId": "c-09", "caseCaption": "Conservatorship of Walter Achebe", "title": "Request for special notice", "summary": "Filed by counsel for an interested person.", "due": "2027-03-22", "dueGroup": "Later", "caseNumber": "GC-2026-000702", "isNew": false, "overdue": false, "confidential": false, "status": "awaiting_review" }
+  ],
+  "/api/v1/queues/accountings/tasks": [
+    { "id": "t-201", "caseId": "c-31", "caseCaption": "Conservatorship of Harold Byrne", "title": "First account and report", "summary": "Period 2026-01-15 to 2027-01-14.", "due": "2027-03-30", "dueGroup": "Later", "caseNumber": "GC-2026-000881", "isNew": false, "overdue": false, "confidential": false, "status": "examining" }
+  ],
+
+  "/api/v1/tasks/t-101": {
+    "caseId": "c-42", "caseCaption": "Conservatorship of Mara Ellison", "caseNumber": "GC-2027-000142", "caseType": "Conservatorship of the estate",
+    "statusLabel": "Awaiting review", "status": "awaiting_review", "confidential": true,
+    "receipt": "F18-2027-0316-0042", "receivedAt": "2027-03-16T08:14:00-07:00", "channel": "Electronic filing", "filer": "J. Whitcombe, attorney for petitioner", "assignee": "Unassigned", "reviewLabel": "Not required", "due": "2027-03-16",
+    "fee": { "amount": 43500, "currency": "USD" },
+    "items": [
+      { "position": 1, "title": "Petition for appointment of conservator (GC-PETITION, edition 2)", "fileName": "GC-PETITION.form", "pages": 9, "review": "Not reviewed" },
+      { "position": 2, "title": "Care plan (confidential)", "pages": 4, "review": "Not reviewed" },
+      { "position": 3, "title": "Notice of hearing", "pages": 2, "review": "Not reviewed" }
+    ],
+    "history": [
+      { "at": "2027-03-16T08:14:00-07:00", "text": "Filing received through the e-filing provider. Receipt issued." },
+      { "at": "2027-03-16T08:14:05-07:00", "text": "Fee of $435.00 settled." },
+      { "at": "2027-03-16T08:15:00-07:00", "text": "Review task opened in Intake review." }
+    ],
+    "notes": "Petitioner is the protected person's daughter. Proposed conservator is a licensed professional fiduciary."
+  },
+  "/api/v1/tasks/t-103": {
+    "caseId": "c-31", "caseCaption": "Conservatorship of Harold Byrne", "caseNumber": "GC-2026-000881", "caseType": "Conservatorship of the estate",
+    "statusLabel": "Awaiting review · overdue", "status": "awaiting_review", "confidential": false,
+    "receipt": "F18-2027-0309-0007", "receivedAt": "2027-03-09T15:51:00-08:00", "channel": "Counter (paper)", "filer": "L. Byrne, conservator", "assignee": "Daniel Whitfield", "reviewLabel": "Waiting for an examiner", "due": "2027-03-12",
+    "fee": { "amount": 0, "currency": "USD" },
+    "items": [
+      { "position": 1, "title": "Inventory and appraisal", "pages": 11, "review": "Not reviewed" },
+      { "position": 2, "title": "Attachment: appraisal of real property", "fileName": "appraisal.pdf", "pages": 3, "review": "Not reviewed" }
+    ],
+    "history": [ { "at": "2027-03-09T15:51:00-08:00", "text": "Paper filing received at the counter." } ],
+    "notes": ""
+  },
+
+  "/api/v1/case-lists": [
+    { "id": "mine", "label": "Assigned to my department", "count": 5, "icon": "folder", "group": "Lists" },
+    { "id": "recent", "label": "Recently viewed", "count": 3, "icon": "clock", "group": "Lists" },
+    { "id": "reports-overdue", "label": "Reports overdue", "count": 1, "icon": "alert", "group": "Monitoring" },
+    { "id": "confidential", "label": "Confidential", "count": 2, "icon": "lock", "group": "Monitoring" }
+  ],
+  "/api/v1/case-filter-options": { "judge": ["Hon. L. Vega", "Hon. P. Lindqvist"], "county": ["Alder", "Juniper", "Riverbend"], "stateLabel": ["Pending", "Under supervision"] },
+  "/api/v1/case-lists/mine/cases": [
+    { "id": "c-42", "caption": "Conservatorship of Mara Ellison", "caseNumber": "GC-2027-000142", "stateLabel": "Pending", "opened": "2027-03-16", "confidential": true, "reportOverdue": false, "filed": "2027-03-16", "county": "Riverbend", "judge": "Hon. P. Lindqvist" },
+    { "id": "c-31", "caption": "Conservatorship of Harold Byrne", "caseNumber": "GC-2026-000881", "stateLabel": "Under supervision", "opened": "2026-01-15", "confidential": false, "reportOverdue": true, "filed": "2026-01-15", "county": "Alder", "judge": "Hon. P. Lindqvist" },
+    { "id": "c-27", "caption": "Conservatorship of Ines Vartanian", "caseNumber": "GC-2026-000917", "stateLabel": "Pending", "opened": "2026-02-02", "confidential": false, "reportOverdue": false, "filed": "2026-02-02", "county": "Juniper", "judge": "Hon. P. Lindqvist" },
+    { "id": "c-12", "caption": "Guardianship of Ada Kowalczyk", "caseNumber": "GC-2025-000310", "stateLabel": "Under supervision", "opened": "2025-05-20", "confidential": true, "reportOverdue": false, "filed": "2025-05-20", "county": "Riverbend", "judge": "Hon. L. Vega" },
+    { "id": "c-09", "caption": "Conservatorship of Walter Achebe", "caseNumber": "GC-2026-000702", "stateLabel": "Under supervision", "opened": "2026-08-11", "confidential": false, "reportOverdue": false, "filed": "2026-08-11", "county": "Alder", "judge": "Hon. P. Lindqvist" }
+  ],
+  "/api/v1/case-lists/recent/cases": [
+    { "id": "c-42", "caption": "Conservatorship of Mara Ellison", "caseNumber": "GC-2027-000142", "stateLabel": "Pending", "opened": "2027-03-16", "confidential": true, "reportOverdue": false, "filed": "2027-03-16", "county": "Riverbend", "judge": "Hon. P. Lindqvist" },
+    { "id": "c-27", "caption": "Conservatorship of Ines Vartanian", "caseNumber": "GC-2026-000917", "stateLabel": "Pending", "opened": "2026-02-02", "confidential": false, "reportOverdue": false, "filed": "2026-02-02", "county": "Juniper", "judge": "Hon. P. Lindqvist" },
+    { "id": "c-09", "caption": "Conservatorship of Walter Achebe", "caseNumber": "GC-2026-000702", "stateLabel": "Under supervision", "opened": "2026-08-11", "confidential": false, "reportOverdue": false, "filed": "2026-08-11", "county": "Alder", "judge": "Hon. P. Lindqvist" }
+  ],
+  "/api/v1/case-lists/reports-overdue/cases": [
+    { "id": "c-31", "caption": "Conservatorship of Harold Byrne", "caseNumber": "GC-2026-000881", "stateLabel": "Under supervision", "opened": "2026-01-15", "confidential": false, "reportOverdue": true, "filed": "2026-01-15", "county": "Alder", "judge": "Hon. P. Lindqvist" }
+  ],
+  "/api/v1/case-lists/confidential/cases": [
+    { "id": "c-42", "caption": "Conservatorship of Mara Ellison", "caseNumber": "GC-2027-000142", "stateLabel": "Pending", "opened": "2027-03-16", "confidential": true, "reportOverdue": false, "filed": "2027-03-16", "county": "Riverbend", "judge": "Hon. P. Lindqvist" },
+    { "id": "c-12", "caption": "Guardianship of Ada Kowalczyk", "caseNumber": "GC-2025-000310", "stateLabel": "Under supervision", "opened": "2025-05-20", "confidential": true, "reportOverdue": false, "filed": "2025-05-20", "county": "Riverbend", "judge": "Hon. L. Vega" }
+  ],
+  "/api/v1/cases/c-12": { "caption": "Guardianship of Ada Kowalczyk", "caseNumber": "GC-2025-000310", "stateLabel": "Under supervision", "opened": "2025-05-20", "filed": "2025-05-20", "county": "Riverbend", "judge": "Hon. L. Vega", "caseType": "Guardianship of the person", "definitionVersion": 3, "parties": [{"name": "Ada Kowalczyk", "role": "Protected person", "cases": 1}], "hearings": [], "docket": [] },
+  "/api/v1/cases/c-31": {
+    "caption": "Conservatorship of Harold Byrne", "caseNumber": "GC-2026-000881", "caseType": "Conservatorship of the estate", "definitionVersion": 3,
+    "stateLabel": "Under supervision", "opened": "2026-01-15", "judge": "Hon. P. Lindqvist", "filed": "2026-01-15", "county": "Alder",
+    "parties": [ { "name": "Harold Byrne", "role": "Protected person", "cases": 1 }, { "name": "Lena Byrne", "role": "Conservator", "cases": 1 } ],
+    "hearings": [ { "id": "h-10", "start": "2027-03-16T14:00:00-07:00", "hearingType": "Order to show cause re: accounting", "courtroom": "Dept. 9", "statusLabel": "Scheduled" } ],
+    "docket": [
+      { "number": 1, "entered": "2026-01-15", "text": "Petition for appointment of conservator of the estate filed." },
+      { "number": 2, "entered": "2026-01-16", "text": "Notice of hearing issued. Hearing set 2026-02-20, Dept. 9." },
+      { "number": 3, "entered": "2026-02-20", "text": "Minute order: petition granted. Order to be submitted." },
+      { "number": 4, "entered": "2026-02-24", "text": "Order appointing conservator of the estate entered. Powers: manage bank accounts." },
+      { "number": 5, "entered": "2026-02-24", "text": "Letters of conservatorship issued." },
+      { "number": 6, "entered": "2027-03-09", "text": "Inventory and appraisal received (pending review)." }
+    ]
+  },
+
+  "/api/v1/cases/c-42": {
+    "caption": "Conservatorship of Mara Ellison", "caseNumber": "GC-2027-000142", "caseType": "Conservatorship of the estate", "definitionVersion": 3,
+    "stateLabel": "Pending", "opened": "2027-03-16", "judge": "Hon. P. Lindqvist", "filed": "2027-03-16", "county": "Riverbend",
+    "parties": [ { "name": "Mara Ellison", "role": "Proposed conservatee", "cases": 1 }, { "name": "J. Whitcombe", "role": "Petitioner", "cases": 1 } ],
+    "hearings": [],
+    "docket": [ { "number": 1, "entered": "2027-03-16", "text": "Petition for appointment of conservator of the estate filed." } ]
+  },
+  "/api/v1/cases/c-27": {
+    "caption": "Conservatorship of Ines Vartanian", "caseNumber": "GC-2026-000917", "caseType": "Conservatorship of the person and estate", "definitionVersion": 3,
+    "stateLabel": "Pending", "opened": "2026-02-02", "judge": "Hon. P. Lindqvist", "filed": "2026-02-02", "county": "Juniper",
+    "parties": [ { "name": "Ines Vartanian", "role": "Proposed conservatee", "cases": 1 }, { "name": "Aram Vartanian", "role": "Petitioner", "cases": 1 } ],
+    "hearings": [ { "id": "h-7", "start": "2027-03-16T09:00:00-07:00", "hearingType": "Petition for appointment", "courtroom": "Dept. 9", "statusLabel": "Scheduled" } ],
+    "docket": [
+      { "number": 1, "entered": "2026-02-02", "text": "Petition for appointment of conservator of the person and estate filed." },
+      { "number": 2, "entered": "2026-02-03", "text": "Notice of hearing issued. Hearing set 2027-03-16, Dept. 9." }
+    ]
+  },
+  "/api/v1/cases/c-09": {
+    "caption": "Conservatorship of Walter Achebe", "caseNumber": "GC-2026-000702", "caseType": "Conservatorship of the estate", "definitionVersion": 3,
+    "stateLabel": "Under supervision", "opened": "2026-08-11", "judge": "Hon. P. Lindqvist", "filed": "2026-08-11", "county": "Alder",
+    "parties": [ { "name": "Walter Achebe", "role": "Protected person", "cases": 1 }, { "name": "Grace Achebe", "role": "Conservator", "cases": 1 } ],
+    "hearings": [ { "id": "h-9", "start": "2027-03-16T13:30:00-07:00", "hearingType": "Petition for instructions", "courtroom": "Dept. 9", "statusLabel": "Scheduled" } ],
+    "docket": [
+      { "number": 1, "entered": "2026-08-11", "text": "Petition for appointment of conservator of the estate filed." },
+      { "number": 2, "entered": "2026-09-14", "text": "Order appointing conservator of the estate entered." }
+    ]
+  },
+
+  "/api/v1/party-lists": [
+    { "id": "recent", "label": "In recent cases", "icon": "clock", "count": 2 }
+  ],
+  "/api/v1/party-lists/recent/parties": [
+    { "id": "p-1", "name": "Harold Byrne", "birthYear": 1941, "caseCount": 1, "latestCase": "GC-2026-000881" },
+    { "id": "p-2", "name": "Lena Byrne", "birthYear": 1968, "caseCount": 1, "latestCase": "GC-2026-000881" }
+  ],
+  "/api/v1/notices": { "count": 2 },
+
+  "/api/v1/calendars": [
+    { "id": "dept9-0316", "label": "Dept. 9 · Tue 16 Mar", "count": 4, "icon": "calendar" },
+    { "id": "dept9-0317", "label": "Dept. 9 · Wed 17 Mar", "count": 2, "icon": "calendar" },
+    { "id": "dept12-0316", "label": "Dept. 12 · Tue 16 Mar", "count": 1, "icon": "calendar" }
+  ],
+  "/api/v1/calendars/dept9-0316/settings": [
+    { "id": "h-7", "caseId": "c-27", "caseCaption": "Conservatorship of Ines Vartanian", "hearingType": "Petition for appointment", "courtroom": "Dept. 9", "start": "2027-03-16T09:00:00-07:00", "day": "Morning", "interpreterNeeded": true, "status": "scheduled" },
+    { "id": "h-8", "caseCaption": "Guardianship of Ada Kowalczyk", "hearingType": "Review hearing", "courtroom": "Dept. 9", "start": "2027-03-16T09:30:00-07:00", "day": "Morning", "interpreterNeeded": false, "status": "scheduled" },
+    { "id": "h-9", "caseId": "c-09", "caseCaption": "Conservatorship of Walter Achebe", "hearingType": "Petition for instructions", "courtroom": "Dept. 9", "start": "2027-03-16T13:30:00-07:00", "day": "Afternoon", "interpreterNeeded": false, "status": "scheduled" },
+    { "id": "h-10", "caseId": "c-31", "caseCaption": "Conservatorship of Harold Byrne", "hearingType": "Order to show cause re: accounting", "courtroom": "Dept. 9", "start": "2027-03-16T14:00:00-07:00", "day": "Afternoon", "interpreterNeeded": false, "status": "scheduled" }
+  ],
+  "/api/v1/hearings/h-7": {
+    "caseId": "c-27", "caseCaption": "Conservatorship of Ines Vartanian", "hearingType": "Petition for appointment", "start": "2027-03-16T09:00:00-07:00",
+    "statusLabel": "Scheduled", "interpreterNeeded": true, "courtroom": "Dept. 9", "officer": "Hon. P. Lindqvist", "interpreter": "Armenian, requested, not yet booked", "remote": "Remote appearance permitted",
+    "matters": [ { "title": "Petition for appointment of conservator of the person and estate", "filed": "2026-02-02" } ]
+  },
+
+  "/api/v1/ledgers": [
+    { "id": "fees", "label": "Fees and costs", "count": 3, "icon": "cash" },
+    { "id": "trust", "label": "Funds held in trust", "count": 1, "icon": "lock" }
+  ],
+  "/api/v1/ledgers/fees/accounts": [
+    { "id": "a-1", "caseId": "c-42", "payer": "J. Whitcombe for M. Ellison", "caseNumber": "GC-2027-000142", "description": "First paper fee", "balanceDue": { "amount": 0, "currency": "USD" } },
+    { "id": "a-2", "payer": "Tomas Reyes-Lind (guardian ad litem)", "caseNumber": "GC-2027-000143", "description": "Fee waiver pending", "balanceDue": { "amount": 43500, "currency": "USD" } },
+    { "id": "a-3", "caseId": "c-31", "payer": "Lena Byrne", "caseNumber": "GC-2026-000881", "description": "Accounting filing fee", "balanceDue": { "amount": 9000, "currency": "USD" } }
+  ],
+  "/api/v1/accounts/a-3": {
+    "caseId": "c-31", "payer": "Lena Byrne", "caseNumber": "GC-2026-000881", "description": "Accounting filing fee",
+    "balanceDue": { "amount": 9000, "currency": "USD" },
+    "transactions": [
+      { "date": "2027-03-09", "text": "Fee assessed: accounting filing", "amount": { "amount": 9000, "currency": "USD" } }
+    ]
+  },
+  "/api/v1/hearing-week": {"week": "2027-03-15", "items": [{"id": "h-7", "caseId": "c-27", "caseCaption": "Conservatorship of Ines Vartanian", "hearingType": "Petition for appointment", "courtroom": "Dept. 9", "start": "2027-03-16T09:00:00-07:00", "day": "Morning", "interpreterNeeded": true, "status": "scheduled"}, {"id": "h-8", "caseCaption": "Guardianship of Ada Kowalczyk", "hearingType": "Review hearing", "courtroom": "Dept. 9", "start": "2027-03-16T09:30:00-07:00", "day": "Morning", "interpreterNeeded": false, "status": "scheduled"}, {"id": "h-9", "caseId": "c-09", "caseCaption": "Conservatorship of Walter Achebe", "hearingType": "Petition for instructions", "courtroom": "Dept. 9", "start": "2027-03-16T13:30:00-07:00", "day": "Afternoon", "interpreterNeeded": false, "status": "scheduled"}, {"id": "h-10", "caseId": "c-31", "caseCaption": "Conservatorship of Harold Byrne", "hearingType": "Order to show cause re: accounting", "courtroom": "Dept. 9", "start": "2027-03-16T14:00:00-07:00", "day": "Afternoon", "interpreterNeeded": false, "status": "scheduled"}]}
+}

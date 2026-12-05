@@ -1,0 +1,13 @@
+{
+  "name": "CA-CR-106",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-106",
+  "values": {
+    "case_number": "EX-2026-CR-204",
+    "defendant": "Blair Sorrel",
+    "server_name": "Orin Ash",
+    "service_date": "2026-10-06",
+    "recipient": "Fictional County District Attorney",
+    "served_document": "Petition for Dismissal"
+  }
+}

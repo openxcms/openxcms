@@ -1,0 +1,55 @@
+# FICTIONAL scenario from docs/database-model.md, "Validate the design":
+# one conservatorship changes fiduciaries while an annual report is overdue.
+# The overdue accounting stays owed by the conservator role, which the
+# substitute now holds; the first appointment is ended, not erased; and an
+# accounting that starts before any appointment is refused.
+name: substitution while the annual accounting is overdue
+definition: conservatorship-estate.v3.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: open_on_acceptance
+    actor: clerk
+    at: "2027-02-01T09:00:00-08:00"
+    input:
+      estate_value_estimate: "90000.00 USD"
+      participants:
+        - { id: p1, role: petitioner }
+        - { id: p2, role: proposed_conservator }
+        - { id: p3, role: protected_person }
+      filing: { items: [{ lead: true, review: accepted, document: dv-petition }] }
+  - event: enter_appointment_order
+    actor: clerk
+    at: "2027-03-15T14:30:00-07:00"
+    input: { order: { signed: true, entryDate: "2027-03-15", document: dv-order-1 }, appointees: [p2], powers: [manage_bank_accounts, sell_real_property] }
+  # A year and a month later no accounting has been filed.
+  - event: substitute_conservator
+    actor: clerk
+    at: "2028-04-20T10:00:00-07:00"
+    input:
+      participants: [{ id: p4, role: proposed_conservator }]
+      order: { signed: true, entryDate: "2028-04-20", document: dv-order-2 }
+      appointees: [p4]
+    expect:
+      state: under_supervision
+      records: { guardianship.appointment: 2 }
+      overdue: [annual_accounting_due]
+  - event: substitute_conservator
+    actor: clerk
+    at: "2028-04-21T10:00:00-07:00"
+    input: { order: { signed: true, entryDate: "2028-04-21" }, appointees: [p4] }
+    rejected: use_case
+  - event: file_accounting
+    actor: clerk
+    at: "2028-05-01T10:00:00-07:00"
+    input: { periodStart: "2027-01-01", periodEnd: "2028-03-15" }
+    rejected: use_case
+  - event: file_accounting
+    actor: clerk
+    at: "2028-05-01T10:30:00-07:00"
+    input: { periodStart: "2027-03-15", periodEnd: "2028-03-15", filing: { items: [{ lead: true, review: accepted, document: dv-accounting }] } }
+expect:
+  state: under_supervision
+  revision: 4
+  docketEntries: 4
+  openTasks: 2
+  records: { guardianship.appointment: 2 }

@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form DE-315 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-315/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-315
+edition: 1
+revised: 2025-04-28
+title: "Order Determining Succession to Primary Residence"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-315 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: court
+sections:
+  - heading: "Succession"
+    fields:
+      - { id: successor, label: "Successor", type: text, help: "Name the person who takes the decedent's interest in the property." }
+      - { id: property_address, label: "Address of the property", type: text, help: "Give the address of the real property." }
+      - { id: interest_passed, label: "Interest that passes", type: text, help: "Describe the decedent's interest in the property that passes." }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

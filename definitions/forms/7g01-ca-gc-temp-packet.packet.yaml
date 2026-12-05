@@ -1,0 +1,24 @@
+# Ask for a temporary guardian of a minor now: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-TEMP-PACKET
+title: "Ask for a temporary guardian of a minor now"
+description: "The guardianship petition with a petition for a temporary guardian until the hearing. The court issues the temporary order and letters."
+caption: "Guardianship of {minor.name}"
+filer: guardian.name
+queue: intake
+caseNumberPrefix: GC
+caseType: "Guardianship of a minor"
+practice: guardianship_conservatorship
+parties:
+  - { role: "Minor", name: minor.name }
+  - { role: "Petitioner (proposed guardian)", name: guardian.name }
+forms:
+  - form: CA-GC-110
+  - form: CA-GC-210
+  - form: CA-GC-212
+  - form: CA-GC-211
+    optional: true
+issues:
+  - form: CA-GC-020
+  - form: CA-GC-140
+  - form: CA-GC-150

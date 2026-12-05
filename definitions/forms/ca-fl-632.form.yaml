@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form FL-632 (ADR 0034).
+formSpec: 4
+code: CA-FL-632
+edition: 1
+revised: 2024-09-01
+title: "Notice Regarding Payment of Support"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-632 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: obligor, label: "Person ordered to pay support", type: text, help: "Name the person whose support payments are due." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: support_recipient, label: "Support recipient", type: text, help: "Name the person entitled to receive the support payment." }
+      - { id: payment_start_date, label: "First payment date", type: date, help: "Give the date the first payment is due under the notice." }
+      - { id: payment_destination, label: "Payment destination", type: text, help: "Identify the office or unit that receives the payments." }

@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form DE-295 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-295/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-295
+edition: 1
+revised: 2006-01-01
+title: "Ex Parte Petition for Final Discharge and Order"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-295 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Personal representative"
+    fields:
+      - { id: personal_representative, label: "Personal representative", type: text, required: true, shared: representative.name, help: "Name the executor or administrator of the estate." }
+      - { id: distribution_completed_date, label: "Date distribution completed", type: date, required: true, width: half, help: "Give the date the estate was fully distributed." }
+      - { id: requested_relief, label: "Relief requested", type: checks, required: true, help: "Choose each thing you ask the court to do.",
+        options: [{ value: final_discharge, label: "Final discharge" }] }

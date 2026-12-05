@@ -1,0 +1,44 @@
+# Fictional test form: a conservator's accounting of the estate for one
+# period, filed in an open case. The amounts must balance (GC-22).
+formSpec: 4
+code: GC-ACCOUNT
+edition: 1
+revised: 2026-12-01
+title: Conservator's Account of the Estate
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: matter
+  matter: In the matter of the conservatorship of
+  parties:
+    - { id: protected_person, label: Full name of the protected person, type: text, required: true, shared: respondent.name, help: "Identify the person whose assets and transactions this accounting covers." }
+  caseNumber: filer
+intro: Account for everything the estate received and paid during the period. The ending balance must equal the beginning balance plus receipts minus disbursements.
+sections:
+  - heading: Conservator
+    fields:
+      - { id: conservator_name, label: Your full name, type: text, required: true, shared: filer.name, help: "Enter your full name as the conservator responsible for this accounting." }
+      - { id: conservator_address, label: Mailing address, type: text, required: true, shared: filer.address, help: "Give the address where the court can mail questions or notices about this accounting." }
+      - { id: conservator_phone, label: Phone, type: tel, width: half, shared: filer.phone, help: "Give a number where the court can reach you about the accounting." }
+  - heading: Period
+    fields:
+      - { id: period_start, label: First day of the period, type: date, required: true, width: half, shared: account.period_start, help: "Enter the first date covered by the balances and transactions in this account." }
+      - { id: period_end, label: Last day of the period, type: date, required: true, width: half, shared: account.period_end, help: "Enter the last date included in this account. The ending balance and asset list are measured as of this date." }
+  - heading: Summary of the account
+    fields:
+      - { id: beginning_balance, label: Beginning balance, type: money, required: true, width: half, help: "Enter the amount on hand when the period began. It is the starting point for reconciling the account." }
+      - { id: receipts, label: Receipts (income received), type: money, required: true, width: half, help: "Add up amounts received during the reporting period and enter their total here." }
+      - { id: disbursements, label: Disbursements (payments made), type: money, required: true, width: half, help: "Add up payments made during the reporting period and enter their total here." }
+      - { id: ending_balance, label: Ending balance, type: money, required: true, width: half, shared: account.ending_balance, help: "Enter the beginning balance plus receipts minus disbursements. The form checks that these amounts reconcile." }
+      - { id: assets, label: Assets on hand at the end of the period, type: textarea, lines: 3, help: "Describe the assets still held at the end of the reporting period so the court can review what remains under management." }
+  - heading: Declaration
+    text:
+      - I declare under penalty of perjury under the laws of this state that this account is true and correct.
+    fields:
+      - { id: declared_on, label: Date, type: date, required: true, width: third, help: "Enter the date you make the declaration confirming the accounting." }
+checks:
+  - id: balances
+    message: The ending balance must equal the beginning balance plus receipts minus disbursements.
+    add: [beginning_balance, receipts]
+    subtract: [disbursements]
+    equals: ending_balance

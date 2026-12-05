@@ -1,0 +1,23 @@
+# End a marriage or domestic partnership: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-FL-DISSOLUTION-PACKET
+title: "End a marriage or domestic partnership"
+description: "Petition, with the child custody jurisdiction declaration and a fee waiver request if needed."
+caption: "Marriage of {petitioner.name} and {respondent.name}"
+filer: petitioner.name
+queue: intake
+caseNumberPrefix: FL
+caseType: "Dissolution"
+practice: family
+parties:
+  - { role: "Petitioner", name: petitioner.name }
+  - { role: "Respondent", name: respondent.name }
+forms:
+  - form: CA-FL-100
+  - form: CA-FL-105
+    optional: true
+  - form: CA-FW-001
+    optional: true
+issues:
+  - form: CA-FW-003
+    when: CA-FW-001

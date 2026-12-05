@@ -1,0 +1,15 @@
+{
+  "name": "CA-FL-300",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-300",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "requesting_party": "Sage Willow",
+    "requested_orders": [
+      "child_custody",
+      "parenting_time"
+    ],
+    "hearing_date": "2026-09-24",
+    "facts": "The parties need a school-week schedule and a predictable exchange time."
+  }
+}

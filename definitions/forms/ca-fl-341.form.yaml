@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form FL-341 from the research collection
+# (docs/research/legal-forms/family/CA-FL-341/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-341
+edition: 1
+revised: 2026-07-01
+title: "Child Custody and Visitation (Parenting Time) Order Attachment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-341 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Concerning the child"
+  parties:
+    - { id: child_name, label: "Child", type: text, shared: child.name, help: "Give the full name of the child this form concerns." }
+  caseNumber: court
+sections:
+  - heading: "Custody"
+    fields:
+      - { id: legal_custody_order, label: "Legal custody", type: checks, help: "Who makes decisions about the child.",
+        options: [{ value: joint, label: "Joint" }, { value: sole_petitioner, label: "Sole to petitioner" }, { value: sole_respondent, label: "Sole to respondent" }] }
+      - { id: parenting_time_order, label: "Parenting time ordered", type: textarea, help: "The parenting schedule the court orders." }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

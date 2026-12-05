@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://natcms.example/schemas/form-packet.v3.schema.json",
+  "title": "Form packet, version 3 (*.packet.yaml)",
+  "description": "Forms filed together as one filing, and the documents the court issues from it. See docs/forms.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "packetSpec",
+    "code",
+    "title",
+    "description",
+    "forms",
+    "caption",
+    "filer",
+    "queue"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "caseNumberPrefix",
+        "caseType",
+        "practice",
+        "parties"
+      ],
+      "not": {
+        "required": [
+          "existingCase"
+        ]
+      }
+    },
+    {
+      "required": [
+        "existingCase"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "caseNumberPrefix"
+            ]
+          },
+          {
+            "required": [
+              "caseType"
+            ]
+          },
+          {
+            "required": [
+              "practice"
+            ]
+          },
+          {
+            "required": [
+              "parties"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "properties": {
+    "existingCase": {
+      "const": true
+    },
+    "packetSpec": {
+      "const": 3
+    },
+    "code": {
+      "$ref": "#/$defs/formCode"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "filer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "queue": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "caseNumberPrefix": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9-]*$"
+    },
+    "forms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form"
+        ],
+        "properties": {
+          "form": {
+            "$ref": "#/$defs/formCode"
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form"
+        ],
+        "properties": {
+          "form": {
+            "$ref": "#/$defs/formCode"
+          },
+          "when": {
+            "$ref": "#/$defs/formCode"
+          }
+        }
+      }
+    },
+    "caseType": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The type of the case that accepting the filing opens."
+    },
+    "practice": {
+      "enum": [
+        "guardianship_conservatorship",
+        "probate",
+        "family",
+        "civil",
+        "criminal"
+      ],
+      "description": "The practice area of that case."
+    },
+    "parties": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The case's participants: a role and the shared key that holds each one's name.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "name"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+          }
+        }
+      }
+    },
+    "reviewBeforeAccept": {
+      "type": "boolean",
+      "description": "An examiner must recommend approval before the clerk accepts the filing."
+    }
+  },
+  "$defs": {
+    "formCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9-]*$"
+    }
+  }
+}

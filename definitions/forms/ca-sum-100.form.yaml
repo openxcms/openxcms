@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form SUM-100 from the research collection
+# (docs/research/legal-forms/civil/CA-SUM-100/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-SUM-100
+edition: 1
+revised: 2009-07-01
+title: "Summons"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form SUM-100 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Issued by the clerk"
+    fields:
+      - { id: filing_date, label: "Date filed", type: date, courtUse: true, shared: court.today, width: half, help: "The date the complaint was filed." }
+      - { id: clerk_name, label: "Deputy clerk", type: text, courtUse: true, shared: court.clerk, help: "The court fills in the clerk who issues the document." }

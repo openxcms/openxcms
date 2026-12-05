@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form PLD-C-010 from the research collection
+# (docs/research/legal-forms/civil/CA-PLD-C-010/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-PLD-C-010
+edition: 1
+revised: 2007-01-01
+title: "Answer—Contract"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form PLD-C-010 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Answer"
+    fields:
+      - { id: specific_denial, label: "Allegations denied", type: textarea, required: true, help: "Say which allegations of the complaint you deny." }
+      - { id: defense, label: "Affirmative defense", type: textarea, help: "State the facts of each affirmative defense." }

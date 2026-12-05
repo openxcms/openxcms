@@ -1,0 +1,11 @@
+# Demo use case for CA-GC-360 (ADR 0034).
+packetSpec: 3
+code: CA-GC-360-DEMO-PACKET
+title: "GC-360 — Conservatorship Registration Cover Sheet and Attestation of Conservatee's Non-Residence in California"
+description: "Conservatorship Registration Cover Sheet and Attestation of Conservatee's Non-Residence in California"
+caption: "GC-360 — Conservatorship Registration Cover Sheet and Attestation of Conservatee's Non-Residence in California"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-GC-360

@@ -1,0 +1,13 @@
+{
+  "name": "CA-FL-342",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-342",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "paying_parent": "Robin Willow",
+    "receiving_parent": "Sage Willow",
+    "child_name": "Parker Willow",
+    "monthly_child_support": "425.00",
+    "support_start_date": "2026-10-01"
+  }
+}

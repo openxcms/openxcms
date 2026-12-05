@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form CR-181 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-181/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-181
+edition: 1
+revised: 2024-01-01
+title: "Order for Dismissal"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-181 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "The People of the State of California v."
+  parties:
+    - { id: defendant, label: "Defendant", type: text, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Decision"
+    fields:
+      - { id: count_number, label: "Count", type: number, width: half, help: "Give the number of the count in the complaint." }
+      - { id: decision, label: "Decision", type: checks, help: "The decision on the request.",
+        options: [{ value: petition_granted, label: "Petition granted" }, { value: petition_denied, label: "Petition denied" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

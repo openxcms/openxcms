@@ -1,0 +1,25 @@
+# Packet that starts a general civil case.
+packetSpec: 3
+code: CV-COMPLAINT-PACKET
+title: Start a civil lawsuit
+description: Cover sheet, complaint, and the summons for the clerk to issue, with an optional request to waive fees.
+caption: "{filer.name} v. {defendant.name}"
+filer: filer.name
+queue: intake
+caseNumberPrefix: CV
+# Accepting the filing opens this case, with these participants.
+caseType: Civil, general
+practice: civil
+parties:
+  - { role: Plaintiff, name: filer.name }
+  - { role: Defendant, name: defendant.name }
+issues:
+  - form: CV-SUMMONS
+  - form: FW-ORDER
+    when: FW-WAIVER
+forms:
+  - form: CV-COVER
+  - form: CV-COMPLAINT
+  - form: CV-SUMMONS
+  - form: FW-WAIVER
+    optional: true

@@ -1,0 +1,13 @@
+# Clear a conviction: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-CR-DISMISSAL-PACKET
+title: "Clear a conviction"
+description: "Petition for dismissal after probation. The court issues the order."
+caption: "Dismissal: People v. {defendant.name}"
+filer: defendant.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CR-180
+issues:
+  - form: CA-CR-181

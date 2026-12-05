@@ -1,0 +1,11 @@
+# Close a guardianship or conservatorship: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: WA-GDN-C-602-ORDER-PACKET
+title: "Close a guardianship or conservatorship"
+description: "Order closing the case and discharging the guardian or conservator."
+caption: "Closing order: {individual.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: WA-GDN-C-602

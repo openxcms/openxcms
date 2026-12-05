@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://natcms.example/schemas/case-type-definition.v1.schema.json",
+  "title": "Case type version definition",
+  "description": "One immutable case type version. See docs/case-type-definitions.md. Structural checks only; cross-references and CEL are checked by the definition validator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "celEnvironment", "caseType", "version", "roles", "states", "events"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "celEnvironment": { "type": "integer", "minimum": 1 },
+    "caseType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "practiceArea", "title"],
+      "properties": {
+        "code": { "$ref": "#/$defs/caseTypeCode" },
+        "practiceArea": {
+          "enum": ["criminal", "civil", "family", "probate", "guardianship_conservatorship"]
+        },
+        "title": { "type": "string", "minLength": 1 }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "effective", "initialState"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "effective": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from"],
+          "properties": {
+            "from": { "type": "string", "format": "date" },
+            "to": { "type": "string", "format": "date" }
+          }
+        },
+        "initialState": { "$ref": "#/$defs/code" },
+        "basedOn": {
+          "description": "A base definition this version adopts with local variations. The publisher resolves it into one complete version.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["caseType", "version"],
+          "properties": {
+            "caseType": { "$ref": "#/$defs/caseTypeCode" },
+            "version": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "changeNote": { "type": "string" }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "kind"],
+        "properties": {
+          "code": { "$ref": "#/$defs/code" },
+          "kind": { "enum": ["staff", "judicial_officer", "participant", "appearance", "system"] }
+        }
+      }
+    },
+    "codeLists": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "values"],
+        "properties": {
+          "code": { "$ref": "#/$defs/code" },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "label"],
+              "properties": {
+                "code": { "$ref": "#/$defs/code" },
+                "label": { "type": "string", "minLength": 1 },
+                "reportingCode": { "type": "string", "description": "Statewide or national reporting category this value maps to." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "type", "label"],
+        "properties": {
+          "code": { "$ref": "#/$defs/code" },
+          "type": {
+            "enum": ["string", "text", "integer", "boolean", "date", "instant", "money", "code", "participantRef", "documentRef", "list"]
+          },
+          "codeList": { "$ref": "#/$defs/code" },
+          "items": { "enum": ["string", "integer", "date", "money", "code", "participantRef", "documentRef"] },
+          "label": { "type": "string", "minLength": 1 },
+          "validation": { "$ref": "#/$defs/cel" }
+        }
+      }
+    },
+    "states": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "name", "meaning"],
+        "properties": {
+          "code": { "$ref": "#/$defs/code" },
+          "name": { "type": "string", "minLength": 1 },
+          "meaning": { "type": "string", "minLength": 1 },
+          "terminal": { "type": "boolean" }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "forms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "edition", "title", "template", "fields"],
+        "properties": {
+          "code": { "$ref": "#/$defs/formCode" },
+          "edition": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "template": { "type": "string", "pattern": "\\.svg$" },
+          "fields": { "type": "array", "items": { "$ref": "#/$defs/code" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "caseTypeCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]*$" },
+    "formCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]*$" },
+    "cel": { "type": "string", "minLength": 1, "description": "A CEL expression, type-checked against the declared CEL environment." },
+    "roleList": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/code" } },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "name", "from", "to", "actors", "effects"],
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "name": { "type": "string", "minLength": 1 },
+        "from": {
+          "description": "Allowed source states. Empty means the event creates the case.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/code" }
+        },
+        "to": {
+          "description": "Resulting state, or 'keep' to leave the case state unchanged.",
+          "$ref": "#/$defs/code"
+        },
+        "actors": { "$ref": "#/$defs/roleList" },
+        "form": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "edition"],
+          "properties": {
+            "code": { "$ref": "#/$defs/formCode" },
+            "edition": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "fieldBindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "access", "roles"],
+            "properties": {
+              "field": { "$ref": "#/$defs/code" },
+              "access": { "enum": ["read", "write", "required"] },
+              "roles": { "$ref": "#/$defs/roleList" }
+            }
+          }
+        },
+        "guard": { "$ref": "#/$defs/cel" },
+        "effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/effect" }
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "docketEntry" },
+            "text": { "type": "string", "minLength": 1 },
+            "documents": { "enum": ["none", "lead", "all", "order"] }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "queue", "title"],
+          "properties": {
+            "type": { "const": "openTask" },
+            "queue": { "$ref": "#/$defs/code" },
+            "title": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "queue"],
+          "properties": {
+            "type": { "const": "completeTasks" },
+            "queue": { "$ref": "#/$defs/code" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "rule", "responsible"],
+          "properties": {
+            "type": { "const": "deadline" },
+            "rule": { "$ref": "#/$defs/code" },
+            "responsible": { "$ref": "#/$defs/code" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "purpose", "audience"],
+          "properties": {
+            "type": { "const": "notice" },
+            "purpose": { "$ref": "#/$defs/code" },
+            "audience": { "$ref": "#/$defs/roleList" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "rule"],
+          "properties": {
+            "type": { "const": "applyRule" },
+            "rule": { "$ref": "#/$defs/code" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "useCase", "useCaseVersion"],
+          "properties": {
+            "type": { "const": "invoke" },
+            "useCase": { "type": "string", "pattern": "^[a-z]+\\.[A-Z][A-Za-z0-9]*$" },
+            "useCaseVersion": { "type": "integer", "minimum": 1 }
+          }
+        }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "authority", "result"],
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "authority": { "type": "string", "minLength": 1 },
+        "condition": { "$ref": "#/$defs/cel" },
+        "result": {
+          "type": "object",
+          "required": ["type"],
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "required": ["type", "from", "add", "calendar", "roll"],
+              "properties": {
+                "type": { "const": "dueDate" },
+                "from": { "$ref": "#/$defs/cel" },
+                "add": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "properties": {
+                    "days": { "type": "integer" },
+                    "courtDays": { "type": "integer" },
+                    "months": { "type": "integer" },
+                    "years": { "type": "integer" }
+                  }
+                },
+                "calendar": { "enum": ["court", "calendar_days"] },
+                "roll": { "enum": ["none", "next_court_day", "previous_court_day"] }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["type", "target", "audience"],
+              "properties": {
+                "type": { "const": "restrictDisclosure" },
+                "target": { "$ref": "#/$defs/code" },
+                "audience": { "$ref": "#/$defs/roleList" }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["type", "document"],
+              "properties": {
+                "type": { "const": "requireDocument" },
+                "document": { "$ref": "#/$defs/code" }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["type", "queue"],
+              "properties": {
+                "type": { "const": "routeWork" },
+                "queue": { "$ref": "#/$defs/code" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

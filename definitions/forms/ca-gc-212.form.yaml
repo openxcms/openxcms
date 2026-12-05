@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form GC-212 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-212/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-212
+edition: 1
+revised: 2009-07-01
+title: "Confidential Guardian Screening Form"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-212 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Proposed guardian"
+    fields:
+      - { id: proposed_guardian, label: "Proposed guardian", type: text, required: true, shared: guardian.name, help: "Name the adult who asks to be appointed guardian." }
+      - { id: relationship_to_minor, label: "Relationship to the minor", type: text, required: true, shared: guardian.relationship, help: "Say how this person is related to the minor, such as aunt or parent." }
+  - heading: "Background"
+    fields:
+      - { id: previous_guardianship, label: "Earlier guardianship", type: checks, required: true, help: "Say whether you were ever a guardian or conservator before.",
+        options: [{ value: yes, label: "Yes" }, { value: no, label: "No" }] }
+      - { id: criminal_conviction, label: "Criminal conviction", type: checks, required: true, help: "Say whether you have been convicted of a crime.",
+        options: [{ value: yes, label: "Yes" }, { value: no, label: "No" }] }

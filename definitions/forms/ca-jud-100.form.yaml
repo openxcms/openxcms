@@ -1,0 +1,33 @@
+# Demo rendition of California Judicial Council form JUD-100 from the research collection
+# (docs/research/legal-forms/civil/CA-JUD-100/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-JUD-100
+edition: 1
+revised: 2025-01-01
+title: "Judgment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form JUD-100 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Judgment"
+    fields:
+      - { id: judgment_type, label: "Kind of judgment", type: checks, help: "The kind of judgment entered.",
+        options: [{ value: default, label: "Default" }, { value: after_trial, label: "After trial" }, { value: stipulation, label: "By agreement" }] }
+      - { id: damages, label: "Damages", type: money, width: half, help: "The damages awarded." }
+      - { id: costs, label: "Costs", type: money, width: half, help: "The court costs awarded." }
+      - { id: total_judgment, label: "Total judgment", type: money, width: half, help: "Damages plus costs." }
+  - heading: "Order"
+    fields:
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }
+checks:
+  - id: totals
+    message: "The total judgment must equal damages plus costs."
+    add: [damages, costs]
+    equals: total_judgment

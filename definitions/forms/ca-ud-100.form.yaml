@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form UD-100 from the research collection
+# (docs/research/legal-forms/civil/CA-UD-100/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-UD-100
+edition: 1
+revised: 2026-07-01
+title: "Complaint—Unlawful Detainer"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form UD-100 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Premises"
+    fields:
+      - { id: premises_address, label: "Address of the premises", type: text, required: true, help: "Give the address of the rental unit." }
+  - heading: "Notice"
+    fields:
+      - { id: notice_type, label: "Notice served", type: checks, required: true, help: "Choose the notice served on the tenant.",
+        options: [{ value: pay_rent_or_quit, label: "3-day notice to pay rent or quit" }, { value: perform_or_quit, label: "3-day notice to perform covenants or quit" }, { value: thirty_day, label: "30-day notice to quit" }] }
+      - { id: rent_due, label: "Rent due", type: money, width: half, help: "Give the past-due rent stated in the notice." }
+      - { id: notice_service_date, label: "Date notice served", type: date, required: true, width: half, help: "The date the notice was served." }

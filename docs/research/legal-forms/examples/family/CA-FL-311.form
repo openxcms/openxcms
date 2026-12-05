@@ -1,0 +1,14 @@
+{
+  "name": "CA-FL-311",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-311",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "child_name": "Parker Willow",
+    "requested_legal_custody": [
+      "joint"
+    ],
+    "requested_parenting_schedule": "Alternating weekends from Friday after school to Sunday at 5:00 p.m.",
+    "exchange_location": "School on Friday and the library on Sunday"
+  }
+}

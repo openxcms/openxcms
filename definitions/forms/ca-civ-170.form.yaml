@@ -1,0 +1,20 @@
+# Demo rendition of California Judicial Council form CIV-170 (ADR 0034).
+formSpec: 4
+code: CA-CIV-170
+edition: 1
+revised: 2024-01-01
+title: "Petition and Declaration Regarding Unresolved Claims and Deposit of Undistributed Surplus Proceeds of Trustee's Sale"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CIV-170 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, shared: filer.name, required: true, help: "Give the name of the person or organization requesting relief." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: sale_date, label: "Date of sale", type: date, help: "Give the date of the trustee’s sale." }
+      - { id: surplus_amount, label: "Surplus proceeds", type: money, help: "Enter the undistributed proceeds from the sale, in dollars." }
+      - { id: claims_summary, label: "Summary of competing claims", type: textarea, help: "Describe the competing claims to the undistributed proceeds." }

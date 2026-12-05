@@ -1,0 +1,29 @@
+# Go
+/bin/
+*.test
+*.out
+coverage.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local environment
+.env
+.env.*
+*.local
+.claude/settings.local.json
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Generated front end
+/web/dist/
+
+# Binaries built at the repository root (go build ./cmd/...)
+/api
+/formgen
+/processor

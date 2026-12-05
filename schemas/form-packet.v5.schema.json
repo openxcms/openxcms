@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://natcms.example/schemas/form-packet.v5.schema.json",
+  "title": "Form packet, version 5 (*.packet.yaml)",
+  "description": "Forms filed together as one filing, the documents the court issues from it, or (with order) a court order a judicial officer signs in an open case. Version 5 adds participant addresses to opens and order packets. See docs/forms.md and ADR 0032.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "packetSpec",
+    "code",
+    "title",
+    "description",
+    "forms",
+    "caption",
+    "filer",
+    "queue"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "caseNumberPrefix",
+        "caseType",
+        "practice",
+        "parties"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "existingCase"
+            ]
+          },
+          {
+            "required": [
+              "order"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "required": [
+        "existingCase"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "caseNumberPrefix"
+            ]
+          },
+          {
+            "required": [
+              "caseType"
+            ]
+          },
+          {
+            "required": [
+              "practice"
+            ]
+          },
+          {
+            "required": [
+              "parties"
+            ]
+          },
+          {
+            "required": [
+              "order"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "required": [
+        "order"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "existingCase"
+            ]
+          },
+          {
+            "required": [
+              "caseNumberPrefix"
+            ]
+          },
+          {
+            "required": [
+              "caseType"
+            ]
+          },
+          {
+            "required": [
+              "practice"
+            ]
+          },
+          {
+            "required": [
+              "parties"
+            ]
+          },
+          {
+            "required": [
+              "opens"
+            ]
+          },
+          {
+            "required": [
+              "files"
+            ]
+          },
+          {
+            "required": [
+              "issues"
+            ]
+          },
+          {
+            "required": [
+              "reviewBeforeAccept"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "properties": {
+    "existingCase": {
+      "const": true
+    },
+    "packetSpec": {
+      "const": 5
+    },
+    "code": {
+      "$ref": "#/$defs/formCode"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "filer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "queue": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "caseNumberPrefix": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9-]*$"
+    },
+    "forms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form"
+        ],
+        "properties": {
+          "form": {
+            "$ref": "#/$defs/formCode"
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form"
+        ],
+        "properties": {
+          "form": {
+            "$ref": "#/$defs/formCode"
+          },
+          "when": {
+            "$ref": "#/$defs/formCode"
+          }
+        }
+      }
+    },
+    "caseType": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The type of the case that accepting the filing opens."
+    },
+    "practice": {
+      "enum": [
+        "guardianship_conservatorship",
+        "probate",
+        "family",
+        "civil",
+        "criminal"
+      ],
+      "description": "The practice area of that case."
+    },
+    "parties": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The case's participants: a role and the shared key that holds each one's name.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "name"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+          }
+        }
+      }
+    },
+    "reviewBeforeAccept": {
+      "type": "boolean",
+      "description": "An examiner must recommend approval before the clerk accepts the filing."
+    },
+    "opens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caseType",
+        "event",
+        "participants"
+      ],
+      "description": "Since 4: how accepting the filing opens its case on the write path: the case type definition's code and creating event, and the event input from shared answers.",
+      "properties": {
+        "caseType": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9-]*$"
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "shared"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9_]*$"
+              },
+              "shared": {
+                "type": "string",
+                "minLength": 1
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "role",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "role": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "address": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+                "description": "Shared key of the participant's mailing address (version 5)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event"
+      ],
+      "description": "Since 4: how accepting a filing into an open case (existingCase) records it there: the case type's event, and its input fields from shared answers.",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "shared"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9_]*$"
+              },
+              "shared": {
+                "type": "string",
+                "minLength": 1
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "order": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A court order packet: the case type event the clerk's entry runs (none records a docket entry only), and its input from the order's answers.",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "answer"
+                ]
+              },
+              {
+                "required": [
+                  "participants"
+                ]
+              }
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9_]*$"
+              },
+              "answer": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "map": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*)?$"
+                }
+              },
+              "participants": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "formCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9-]*$"
+    }
+  }
+}

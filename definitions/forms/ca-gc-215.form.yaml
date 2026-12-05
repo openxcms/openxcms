@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form GC-215 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-215/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-215
+edition: 1
+revised: 2023-01-01
+title: "Objection to Petition for Appointment of Guardian"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-215 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: filer
+sections:
+  - heading: "Person objecting"
+    fields:
+      - { id: objector, label: "Person objecting", type: text, required: true, shared: filer.name, help: "Name the person who objects to the petition." }
+      - { id: relationship_to_minor, label: "Relationship to the minor", type: text, required: true, help: "Say how this person is related to the minor, such as aunt or parent." }
+  - heading: "Objection"
+    fields:
+      - { id: proposed_guardian, label: "Proposed guardian", type: text, required: true, shared: guardian.name, help: "Name the adult who asks to be appointed guardian." }
+      - { id: objection, label: "Objection", type: textarea, required: true, help: "Explain why you object to the petition." }

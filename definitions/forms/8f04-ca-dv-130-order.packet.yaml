@@ -1,0 +1,11 @@
+# Sign a restraining order after hearing: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-DV-130-ORDER-PACKET
+title: "Sign a restraining order after hearing"
+description: "Domestic violence restraining order after hearing."
+caption: "Restraining order: {protected.name} v. {restrained.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-DV-130

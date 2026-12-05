@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form GC-020 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-020/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-020
+edition: 1
+revised: 2005-07-01
+title: "Notice of Hearing—Guardianship or Conservatorship"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-020 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, required: true, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Petition"
+    fields:
+      - { id: proposed_guardian, label: "Proposed guardian", type: text, required: true, shared: guardian.name, help: "Name the adult who asks to be appointed guardian." }
+  - heading: "Hearing"
+    fields:
+      - { id: hearing_date, label: "Hearing date", type: date, courtUse: true, shared: court.hearing_date, width: half, help: "The date of the court hearing." }
+      - { id: hearing_time, label: "Hearing time", type: text, courtUse: true, shared: court.hearing_time, width: half, help: "The time of the hearing." }
+      - { id: department, label: "Department", type: text, courtUse: true, shared: court.hearing_room, width: half, help: "The courtroom or department of the hearing." }

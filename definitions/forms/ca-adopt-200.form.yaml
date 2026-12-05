@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form ADOPT-200 from the research collection
+# (docs/research/legal-forms/family/CA-ADOPT-200/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-ADOPT-200
+edition: 1
+revised: 2025-07-01
+title: "Adoption Request"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form ADOPT-200 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Adoption of"
+  parties:
+    - { id: child_current_name, label: "Child's current name", type: text, required: true, shared: child.name, help: "Give the child's name before the adoption." }
+  caseNumber: court
+sections:
+  - heading: "Adopting parent"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: adopting_parent.name, help: "Name the person who asks the court for an order on this form." }
+      - { id: adoption_type, label: "Kind of adoption", type: checks, required: true, shared: adoption.type, help: "Choose the kind of adoption.",
+        options: [{ value: stepparent, label: "Stepparent" }, { value: independent, label: "Independent" }, { value: agency, label: "Agency" }] }
+  - heading: "Child's new name"
+    fields:
+      - { id: requested_child_name, label: "Child's name after adoption", type: text, required: true, shared: child.new_name, help: "Give the name the child will have after the adoption." }

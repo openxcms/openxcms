@@ -1,0 +1,1717 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://natcms.example/schemas/ui-spec.v1.schema.json",
+  "title": "UI specification, format version 1",
+  "description": "Structure of a *.ui.yaml file. See docs/ui-specification.md. Cross-references (commands, views, panes, icons) are checked by uigen -check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "uiSpec",
+    "app",
+    "theme",
+    "shell",
+    "commands",
+    "views"
+  ],
+  "properties": {
+    "uiSpec": {
+      "const": 1
+    },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "productName",
+        "title",
+        "lang",
+        "timeZone",
+        "currency"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lang": {
+          "type": "string",
+          "minLength": 2
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "IANA time zone of the court calendar."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "homeHref": {
+          "type": "string",
+          "pattern": "^(/|https://)"
+        },
+        "logo": {
+          "type": "string",
+          "pattern": "^assets/[^\"'<>?# ]+$"
+        }
+      }
+    },
+    "theme": {
+      "enum": [
+        "dark",
+        "light"
+      ],
+      "description": "The theme users see first; each user may switch with the toggleTheme action."
+    },
+    "tokens": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "chrome",
+          "commandBar",
+          "navBg",
+          "listBg",
+          "readingBg",
+          "card",
+          "border",
+          "hover",
+          "selected",
+          "input",
+          "text",
+          "textMuted",
+          "accent",
+          "accentText",
+          "focus",
+          "success",
+          "warning",
+          "danger"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+      }
+    },
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "menuBar",
+        "rail"
+      ],
+      "properties": {
+        "menuBar": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "items"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "command"
+                      ],
+                      "properties": {
+                        "command": {
+                          "$ref": "#/$defs/commandId"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "separator"
+                      ],
+                      "properties": {
+                        "separator": {
+                          "const": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "search": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "placeholder"
+          ],
+          "properties": {
+            "placeholder": {
+              "type": "string"
+            },
+            "command": {
+              "$ref": "#/$defs/commandId"
+            },
+            "lookup": {
+              "$ref": "#/$defs/lookup"
+            },
+            "open": {
+              "$ref": "#/$defs/openList"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "command"
+              ]
+            },
+            {
+              "required": [
+                "lookup",
+                "open"
+              ]
+            }
+          ]
+        },
+        "user": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "label",
+            "initials"
+          ],
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/apiPath"
+            },
+            "label": {
+              "$ref": "#/$defs/template"
+            },
+            "initials": {
+              "$ref": "#/$defs/template"
+            },
+            "avatar": {
+              "$ref": "#/$defs/template"
+            },
+            "devSwitch": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "session",
+                "id"
+              ],
+              "properties": {
+                "source": {
+                  "$ref": "#/$defs/apiPath"
+                },
+                "session": {
+                  "$ref": "#/$defs/apiPath"
+                },
+                "id": {
+                  "$ref": "#/$defs/template"
+                },
+                "detail": {
+                  "$ref": "#/$defs/template"
+                }
+              },
+              "description": "Generated only in development builds (OPENXCMS_ENV=DEV)."
+            }
+          }
+        },
+        "rail": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/railItem"
+          }
+        },
+        "railBottom": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/railItem"
+          }
+        },
+        "statusBar": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/apiPath"
+            },
+            "left": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/statusItem"
+              }
+            },
+            "right": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/statusItem"
+              }
+            }
+          }
+        },
+        "bookmarks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "command"
+          ],
+          "description": "The user's bookmarks: the list (an array of { table, row, ... }) and the api command that sets one, sent with { table, row, on }.",
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/apiPath"
+            },
+            "command": {
+              "$ref": "#/$defs/commandId"
+            }
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/commandId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/command"
+      }
+    },
+    "views": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/view"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*$"
+    },
+    "commandId": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)+$"
+    },
+    "fieldPath": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "template": {
+      "type": "string",
+      "description": "Text with {field} or {field|formatter} bindings. Formatters: date, datetime, time, money, number."
+    },
+    "apiPath": {
+      "type": "string",
+      "pattern": "^/api/",
+      "description": "May contain {pane.selected.field} placeholders naming an earlier pane."
+    },
+    "tone": {
+      "enum": [
+        "neutral",
+        "accent",
+        "success",
+        "warning",
+        "danger"
+      ]
+    },
+    "icon": {
+      "type": "string",
+      "description": "A name from the built-in icon set (internal/uigen/icons.go)."
+    },
+    "railItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "icon",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "view": {
+          "$ref": "#/$defs/id"
+        },
+        "command": {
+          "$ref": "#/$defs/commandId"
+        },
+        "badge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "value"
+          ],
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/apiPath"
+            },
+            "value": {
+              "$ref": "#/$defs/template"
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "view"
+          ]
+        },
+        {
+          "required": [
+            "command"
+          ]
+        }
+      ]
+    },
+    "statusItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "text": {
+          "$ref": "#/$defs/template"
+        },
+        "tone": {
+          "$ref": "#/$defs/tone"
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "shortcut": {
+          "type": "string",
+          "pattern": "^(Ctrl\\+)?(Alt\\+)?(Shift\\+)?([A-Z0-9?/]|F[0-9]{1,2}|Enter|Delete|Escape)$"
+        },
+        "view": {
+          "$ref": "#/$defs/id"
+        },
+        "action": {
+          "enum": [
+            "focusSearch",
+            "refresh",
+            "print",
+            "signOut",
+            "settings",
+            "shortcuts",
+            "about",
+            "history",
+            "toggleTheme"
+          ]
+        },
+        "api": {
+          "$ref": "#/$defs/commandId"
+        },
+        "href": {
+          "type": "string",
+          "pattern": "^([a-z0-9][^\"'<>\\s:]*|/([^/\"'<>\\s][^\"'<>\\s]*)?|https://[^\"'<>\\s]+)$"
+        },
+        "confirm": {
+          "type": "string"
+        },
+        "enabledWhen": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pane"
+          ],
+          "properties": {
+            "pane": {
+              "$ref": "#/$defs/id"
+            },
+            "field": {
+              "$ref": "#/$defs/fieldPath"
+            },
+            "in": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "truthy": {
+              "type": "boolean"
+            },
+            "permission": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "input": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Fixed values sent with the command."
+        },
+        "dialog": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "submit",
+            "fields"
+          ],
+          "description": "A form shown before an api command is sent; field values are added to the command input.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "submit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "type",
+                  "label"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "type": {
+                    "enum": [
+                      "text",
+                      "textarea",
+                      "recipients",
+                      "date",
+                      "choice"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "placeholder": {
+                    "type": "string"
+                  },
+                  "hint": {
+                    "type": "string"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "lookup": {
+                    "$ref": "#/$defs/lookup"
+                  },
+                  "options": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "A choice field's fixed options.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "value",
+                        "label"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "optionsFrom": {
+                    "type": "object",
+                    "description": "A choice field's options from the record a detail pane of the view shows: one per element of rows.",
+                    "additionalProperties": false,
+                    "required": [
+                      "pane",
+                      "rows",
+                      "value",
+                      "label",
+                      "empty"
+                    ],
+                    "properties": {
+                      "pane": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "rows": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "empty": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "recipients"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "lookup"
+                      ]
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "lookup"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "choice"
+                        }
+                      }
+                    },
+                    "then": {
+                      "oneOf": [
+                        {
+                          "required": [
+                            "options"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "optionsFrom"
+                          ]
+                        }
+                      ]
+                    },
+                    "else": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "options"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "optionsFrom"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "annotate": {
+          "type": "boolean",
+          "description": "Open a form of the detail pane's fields and send the changed ones as annotations."
+        },
+        "effect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "object",
+            "action"
+          ],
+          "description": "What the command does to records, so roles can allow it (docs/roles.md).",
+          "properties": {
+            "object": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "action": {
+              "enum": [
+                "create",
+                "delete",
+                "edit"
+              ]
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+              }
+            }
+          }
+        },
+        "form": {
+          "type": "object",
+          "description": "Opens a court packet on the forms page in a new tab, with shared answers filled in from the selected item.",
+          "additionalProperties": false,
+          "required": [
+            "href",
+            "packet"
+          ],
+          "properties": {
+            "href": {
+              "type": "string",
+              "minLength": 1
+            },
+            "packet": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9-]{0,63}$"
+            },
+            "values": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "view"
+          ]
+        },
+        {
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "required": [
+            "api"
+          ]
+        },
+        {
+          "required": [
+            "href"
+          ]
+        },
+        {
+          "required": [
+            "form"
+          ]
+        }
+      ]
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "panes"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commandBar": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/commandId"
+          }
+        },
+        "search": {
+          "description": "A search box for the view's own kind of record, in the bar above its panes.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "placeholder",
+            "lookup",
+            "open"
+          ],
+          "properties": {
+            "placeholder": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lookup": {
+              "$ref": "#/$defs/lookup"
+            },
+            "open": {
+              "$ref": "#/$defs/openList"
+            }
+          }
+        },
+        "panes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pane"
+          }
+        }
+      }
+    },
+    "badge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/template"
+        },
+        "tone": {
+          "$ref": "#/$defs/tone"
+        },
+        "when": {
+          "$ref": "#/$defs/fieldPath"
+        }
+      }
+    },
+    "pane": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "nav",
+            "list",
+            "calendar",
+            "detail",
+            "tiles"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 640
+        },
+        "source": {
+          "$ref": "#/$defs/apiPath"
+        },
+        "groupBy": {
+          "$ref": "#/$defs/fieldPath"
+        },
+        "empty": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "id": true,
+            "type": {
+              "const": "nav"
+            },
+            "filters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "optionsSource",
+                "fields"
+              ],
+              "properties": {
+                "optionsSource": {
+                  "$ref": "#/$defs/apiPath"
+                },
+                "fields": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "field",
+                      "label",
+                      "type"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "field": {
+                        "$ref": "#/$defs/fieldPath"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "type": {
+                        "enum": [
+                          "from",
+                          "to",
+                          "select"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "label": true,
+            "width": true,
+            "source": true,
+            "groupBy": true,
+            "empty": true,
+            "item": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/template"
+                },
+                "label": {
+                  "$ref": "#/$defs/template"
+                },
+                "count": {
+                  "$ref": "#/$defs/template"
+                },
+                "icon": {
+                  "$ref": "#/$defs/template"
+                }
+              }
+            }
+          },
+          "required": [
+            "item",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": true,
+            "type": {
+              "const": "list"
+            },
+            "label": true,
+            "width": true,
+            "source": true,
+            "groupBy": true,
+            "empty": true,
+            "row": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "primary"
+              ],
+              "properties": {
+                "primary": {
+                  "$ref": "#/$defs/template"
+                },
+                "secondary": {
+                  "$ref": "#/$defs/template"
+                },
+                "preview": {
+                  "$ref": "#/$defs/template"
+                },
+                "meta": {
+                  "$ref": "#/$defs/template"
+                },
+                "bold": {
+                  "$ref": "#/$defs/fieldPath"
+                },
+                "flags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "when",
+                      "icon",
+                      "label"
+                    ],
+                    "properties": {
+                      "when": {
+                        "$ref": "#/$defs/fieldPath"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/icon"
+                      },
+                      "tone": {
+                        "$ref": "#/$defs/tone"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "badges": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/badge"
+                  }
+                }
+              }
+            },
+            "object": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "The record type a detail or list pane shows, such as court_case; roles' field rules apply to it."
+            }
+          },
+          "required": [
+            "row",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": true,
+            "type": {
+              "const": "calendar"
+            },
+            "label": true,
+            "width": true,
+            "source": true,
+            "empty": true,
+            "calendar": {
+              "type": "object",
+              "description": "A calendar pane's week grid: items placed at their start, a column per day and a row per hour. The source answers { week, items } for ?week=YYYY-MM-DD.",
+              "additionalProperties": false,
+              "required": [
+                "start",
+                "days",
+                "firstHour",
+                "lastHour",
+                "minutes"
+              ],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "days": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "firstHour": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23
+                },
+                "lastHour": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 24
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 480
+                }
+              }
+            },
+            "row": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "primary"
+              ],
+              "properties": {
+                "primary": {
+                  "$ref": "#/$defs/template"
+                },
+                "secondary": {
+                  "$ref": "#/$defs/template"
+                }
+              }
+            }
+          },
+          "required": [
+            "calendar",
+            "row",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": true,
+            "type": {
+              "const": "detail"
+            },
+            "label": true,
+            "source": true,
+            "empty": true,
+            "header": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title"
+              ],
+              "properties": {
+                "title": {
+                  "$ref": "#/$defs/template"
+                },
+                "subtitle": {
+                  "$ref": "#/$defs/template"
+                },
+                "chips": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/badge"
+                  }
+                }
+              }
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/commandId"
+              }
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/section"
+              }
+            },
+            "compose": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "placeholder",
+                "command"
+              ],
+              "properties": {
+                "placeholder": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "command": {
+                  "$ref": "#/$defs/commandId"
+                },
+                "input": {
+                  "type": "object",
+                  "propertyNames": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "attach": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "label",
+                    "lookup"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lookup": {
+                      "$ref": "#/$defs/lookup"
+                    }
+                  }
+                }
+              }
+            },
+            "history": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "entry"
+              ],
+              "description": "The record's change list; choosing a change reloads the source with ?asOf=<instant>.",
+              "properties": {
+                "source": {
+                  "$ref": "#/$defs/apiPath"
+                },
+                "entry": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "what",
+                    "at"
+                  ],
+                  "properties": {
+                    "when": {
+                      "$ref": "#/$defs/template"
+                    },
+                    "who": {
+                      "$ref": "#/$defs/template"
+                    },
+                    "what": {
+                      "$ref": "#/$defs/template"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/fieldPath"
+                    }
+                  }
+                }
+              }
+            },
+            "annotations": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "table"
+              ],
+              "description": "Where the record's annotations are ({ field: { value, by, at } }) and the table they are stored against.",
+              "properties": {
+                "field": {
+                  "$ref": "#/$defs/fieldPath"
+                },
+                "table": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z_]*$"
+                }
+              }
+            },
+            "object": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "The record type a detail or list pane shows, such as court_case; roles' field rules apply to it."
+            },
+            "bookmark": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "table",
+                "id"
+              ],
+              "description": "A toggle in the header that bookmarks the record: the table it is stored against and the record's id, such as {list.selected.id}.",
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^\\{\\w+\\.selected\\.[\\w.]+\\}$"
+                }
+              }
+            }
+          },
+          "required": [
+            "header",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": true,
+            "type": {
+              "const": "tiles"
+            },
+            "label": true,
+            "width": true,
+            "empty": true,
+            "tiles": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "icon": {
+                    "$ref": "#/$defs/icon"
+                  },
+                  "view": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "source": {
+                    "$ref": "#/$defs/apiPath"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "empty": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "primary"
+                    ],
+                    "properties": {
+                      "primary": {
+                        "$ref": "#/$defs/template"
+                      },
+                      "secondary": {
+                        "$ref": "#/$defs/template"
+                      },
+                      "meta": {
+                        "$ref": "#/$defs/template"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/template"
+                      },
+                      "bold": {
+                        "$ref": "#/$defs/fieldPath"
+                      }
+                    }
+                  },
+                  "open": {
+                    "$ref": "#/$defs/openList"
+                  },
+                  "groupBy": {
+                    "$ref": "#/$defs/fieldPath",
+                    "description": "Show items under a heading for each value of this field, indented."
+                  },
+                  "commands": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/commandId"
+                    },
+                    "description": "A card of buttons for everyday processes, in place of a list. Each command needs no selected record."
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "source",
+                      "item"
+                    ],
+                    "not": {
+                      "required": [
+                        "commands"
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "commands"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "source"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "item"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "tiles"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "required": [
+        "type",
+        "title"
+      ],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": [
+            "fields"
+          ],
+          "properties": {
+            "type": {
+              "const": "fields"
+            },
+            "title": {
+              "type": "string"
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/template"
+                  },
+                  "open": {
+                    "$ref": "#/$defs/openList"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "rows",
+            "columns"
+          ],
+          "properties": {
+            "type": {
+              "const": "table"
+            },
+            "title": {
+              "type": "string"
+            },
+            "rows": {
+              "$ref": "#/$defs/fieldPath"
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/template"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 24,
+                    "maximum": 400
+                  },
+                  "align": {
+                    "enum": [
+                      "start",
+                      "end"
+                    ]
+                  },
+                  "href": {
+                    "$ref": "#/$defs/template"
+                  },
+                  "open": {
+                    "$ref": "#/$defs/openList"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "items",
+            "entry"
+          ],
+          "properties": {
+            "type": {
+              "const": "timeline"
+            },
+            "title": {
+              "type": "string"
+            },
+            "items": {
+              "$ref": "#/$defs/fieldPath"
+            },
+            "entry": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "when",
+                "text"
+              ],
+              "properties": {
+                "when": {
+                  "$ref": "#/$defs/template"
+                },
+                "text": {
+                  "$ref": "#/$defs/template"
+                }
+              }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "title": {
+              "type": "string"
+            },
+            "text": {
+              "$ref": "#/$defs/template"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "items",
+            "entry"
+          ],
+          "properties": {
+            "type": {
+              "const": "thread"
+            },
+            "title": {
+              "type": "string"
+            },
+            "items": {
+              "$ref": "#/$defs/fieldPath"
+            },
+            "empty": {
+              "type": "string"
+            },
+            "entry": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "when": {
+                  "$ref": "#/$defs/template"
+                },
+                "text": {
+                  "$ref": "#/$defs/template"
+                },
+                "author": {
+                  "$ref": "#/$defs/template"
+                },
+                "mine": {
+                  "$ref": "#/$defs/fieldPath"
+                },
+                "refs": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "label"
+                  ],
+                  "properties": {
+                    "items": {
+                      "$ref": "#/$defs/fieldPath"
+                    },
+                    "label": {
+                      "$ref": "#/$defs/template"
+                    },
+                    "icon": {
+                      "$ref": "#/$defs/template"
+                    },
+                    "open": {
+                      "$ref": "#/$defs/openList"
+                    }
+                  }
+                },
+                "tag": {
+                  "$ref": "#/$defs/template"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "open": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "pane",
+        "id"
+      ],
+      "properties": {
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "equals"
+          ],
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/fieldPath"
+            },
+            "equals": {
+              "type": "string"
+            }
+          }
+        },
+        "view": {
+          "$ref": "#/$defs/id"
+        },
+        "pane": {
+          "$ref": "#/$defs/id"
+        },
+        "id": {
+          "$ref": "#/$defs/template"
+        }
+      }
+    },
+    "openList": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/open"
+      },
+      "description": "The first target whose when matches the item is used; only the last may omit when."
+    },
+    "lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "title"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "pattern": "^/api/[^{}]*\\{query\\}[^{}]*$"
+        },
+        "title": {
+          "$ref": "#/$defs/template"
+        },
+        "subtitle": {
+          "$ref": "#/$defs/template"
+        },
+        "kind": {
+          "$ref": "#/$defs/template"
+        },
+        "icon": {
+          "$ref": "#/$defs/template"
+        },
+        "empty": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

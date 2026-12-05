@@ -1,0 +1,20 @@
+# Demo rendition of California Judicial Council form DE-310 (ADR 0034).
+formSpec: 4
+code: CA-DE-310
+edition: 1
+revised: 2025-04-28
+title: "Petition to Determine Succession to Primary Residence"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-310 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, shared: filer.name, required: true, help: "Give the name of the person or organization requesting relief." }
+      - { id: property_address, label: "Property address", type: text, help: "Give the street address of the decedent’s primary residence." }
+      - { id: requested_interest, label: "Interest requested", type: text, help: "Describe the ownership interest the petitioner asks to receive." }

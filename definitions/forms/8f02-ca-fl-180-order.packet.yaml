@@ -1,0 +1,11 @@
+# Sign a family law judgment: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-FL-180-ORDER-PACKET
+title: "Sign a family law judgment"
+description: "Judgment of dissolution, legal separation, or nullity."
+caption: "Judgment: {petitioner.name} and {respondent.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-FL-180

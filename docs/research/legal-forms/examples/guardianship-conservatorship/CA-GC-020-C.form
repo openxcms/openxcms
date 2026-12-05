@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-020-C",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-020-C",
+  "values": {
+    "case_number": "EX-2026-GC-408",
+    "minor_name": "Oriole Kent",
+    "clerk_name": "Emery Reed",
+    "posting_date": "2026-11-02",
+    "hearing_date": "2026-11-24"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "CA-CR-165",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-165",
+  "values": {
+    "case_number": "EX-2026-CR-203",
+    "restrained_person": "Taylor Birch",
+    "protected_person": "Dana Elm",
+    "prior_order_date": "2026-10-22",
+    "termination_date": "2026-11-30"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "CA-DE-160",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-160",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "inventory_type": [
+      "initial"
+    ],
+    "cash_assets": "24800.00",
+    "other_assets": "7600.00",
+    "total_appraised_value": "32400.00"
+  }
+}

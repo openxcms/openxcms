@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form FW-003 from the research collection
+# (docs/research/legal-forms/shared/CA-FW-003/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FW-003
+edition: 1
+revised: 2019-09-01
+title: "Order on Court Fee Waiver (Superior Court)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FW-003 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Request to waive court fees of"
+  parties:
+    - { id: applicant, label: "Applicant", type: text, shared: filer.name, help: "Name the person asking the court to waive fees." }
+  caseNumber: court
+sections:
+  - heading: "Decision"
+    fields:
+      - { id: decision, label: "Decision", type: checks, help: "The decision on the request.",
+        options: [{ value: granted, label: "Granted" }, { value: denied, label: "Denied" }] }
+      - { id: waived_fees, label: "Fees waived", type: checks, help: "The fees the court waives.",
+        options: [{ value: initial_filing, label: "Filing fees" }, { value: certified_copies, label: "Certified copies" }, { value: hearing_fees, label: "Hearing fees" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

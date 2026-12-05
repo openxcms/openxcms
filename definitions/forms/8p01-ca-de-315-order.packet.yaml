@@ -1,0 +1,11 @@
+# Order succession to a primary residence: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-DE-315-ORDER-PACKET
+title: "Order succession to a primary residence"
+description: "Order determining who succeeds to the decedent's primary residence."
+caption: "Succession: estate of {decedent.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-DE-315

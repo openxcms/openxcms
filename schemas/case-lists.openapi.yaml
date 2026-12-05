@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: Workspace case list queries
+  version: 1.2.0
+paths:
+  /api/v1/case-lists:
+    get:
+      operationId: getCaseLists
+      parameters: &filters
+        - { in: query, name: filedFrom, description: Inclusive initial filing date in the court calendar, schema: { type: string, format: date } }
+        - { in: query, name: filedTo, description: Inclusive initial filing date in the court calendar, schema: { type: string, format: date } }
+        - { in: query, name: judge, schema: { type: string } }
+        - { in: query, name: county, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+      responses:
+        '200':
+          description: Each navigation list with its full count of visible cases matching all supplied criteria.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, label, group, icon, count]
+                  properties:
+                    id: { type: string }
+                    label: { type: string }
+                    group: { type: string }
+                    icon: { type: string }
+                    count: { type: integer, minimum: 0 }
+        '400': { description: Malformed filing date }
+        '403': { description: View or requested filter field outside the caller's role }
+  /api/v1/case-lists/{id}/cases:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      operationId: getCasesInList
+      parameters: *filters
+      responses:
+        '200':
+          description: The newest 200 visible matches in the selected list. Record fields follow the caller's field rights.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 200
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id: { type: string }
+                    caption: { type: string }
+                    caseNumber: { type: string }
+                    opened: { type: string, format: date }
+                    filed: { type: string, format: date, description: Initial filing day in the court calendar }
+                    judge: { type: string, description: Current presiding judge }
+                    assignmentState: { type: string, enum: [ready], description: Clerk may assign a judge to this case }
+                    stateLabel: { type: string }
+                    confidential: { type: boolean }
+        '400': { description: Malformed filing date }
+        '403': { description: View or requested filter field outside the caller's role }
+        '404': { description: Unknown case list }
+  /api/v1/case-filter-options:
+    get:
+      operationId: getCaseFilterOptions
+      responses:
+        '200':
+          description: Distinct choices across visible cases, keyed by visible record field.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  judge: &choices { type: array, uniqueItems: true, items: { type: string } }
+                  county: *choices
+                  stateLabel: *choices
+        '403': { description: Cases view outside the caller's role }

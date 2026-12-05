@@ -1,0 +1,32 @@
+# Demo rendition of California Judicial Council form DE-160 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-160/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-160
+edition: 1
+revised: 2007-01-01
+title: "Inventory And Appraisal"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-160 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Inventory"
+    fields:
+      - { id: personal_representative, label: "Personal representative", type: text, required: true, shared: representative.name, help: "Name the executor or administrator of the estate." }
+      - { id: inventory_type, label: "Inventory", type: checks, required: true, help: "Choose the kind of inventory.",
+        options: [{ value: initial, label: "Initial" }, { value: partial, label: "Partial" }, { value: final, label: "Final" }, { value: supplemental, label: "Supplemental" }] }
+  - heading: "Values"
+    fields:
+      - { id: cash_assets, label: "Cash and accounts", type: money, required: true, width: half, help: "Give the value of cash and bank accounts." }
+      - { id: other_assets, label: "Other assets", type: money, required: true, width: half, help: "Give the appraised value of assets other than cash." }
+      - { id: total_appraised_value, label: "Total value", type: money, required: true, width: half, help: "Give the total. It must equal cash plus other assets." }
+checks:
+  - id: totals
+    message: "The total value must equal cash plus other assets."
+    add: [cash_assets, other_assets]
+    equals: total_appraised_value

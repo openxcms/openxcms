@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-140",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-140",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "minor_name": "Milo Alder",
+    "temporary_guardian": "Tamsin Alder",
+    "scope": [
+      "person"
+    ],
+    "order_date": "2026-07-30",
+    "expiration_date": "2026-08-18"
+  }
+}

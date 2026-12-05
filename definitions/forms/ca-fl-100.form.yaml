@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form FL-100 from the research collection
+# (docs/research/legal-forms/family/CA-FL-100/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-100
+edition: 1
+revised: 2020-01-01
+title: "Petition—Marriage/Domestic Partnership (Family Law)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-100 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+    - { id: respondent, label: "Respondent", type: text, required: true, shared: respondent.name, help: "Name the other party, who may respond to the petition." }
+  caseNumber: court
+sections:
+  - heading: "Relief requested"
+    fields:
+      - { id: relief_requested, label: "Relief requested", type: checks, required: true, help: "Choose what you ask the court to do.",
+        options: [{ value: dissolution, label: "Dissolution" }, { value: legal_separation, label: "Legal separation" }, { value: nullity, label: "Nullity" }] }
+  - heading: "Marriage or partnership"
+    fields:
+      - { id: marriage_date, label: "Date of marriage or partnership", type: date, required: true, width: half, help: "Give the date of the marriage or registration of the partnership." }
+      - { id: separation_date, label: "Date of separation", type: date, width: half, help: "Give the date the parties separated." }
+  - heading: "Children"
+    fields:
+      - { id: minor_child_name, label: "Minor child", type: text, shared: child.name, help: "Name a minor child of the marriage or partnership." }

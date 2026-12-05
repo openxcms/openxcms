@@ -1,0 +1,17 @@
+{
+  "name": "CA-CH-130",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CH-130",
+  "values": {
+    "case_number": "EX-2026-CH-107",
+    "protected_person": "Linden Cove",
+    "restrained_person": "Alex Rowanfield",
+    "hearing_date": "2026-10-16",
+    "orders": [
+      "no_contact",
+      "stay_away"
+    ],
+    "stay_away_yards": "50",
+    "expiration_date": "2027-10-16"
+  }
+}

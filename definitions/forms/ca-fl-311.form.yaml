@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form FL-311 from the research collection
+# (docs/research/legal-forms/family/CA-FL-311/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-311
+edition: 1
+revised: 2026-01-01
+title: "Child Custody and Visitation (Parenting Time) Application Attachment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-311 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Concerning the child"
+  parties:
+    - { id: child_name, label: "Child", type: text, required: true, shared: child.name, help: "Give the full name of the child this form concerns." }
+  caseNumber: filer
+sections:
+  - heading: "Custody requested"
+    fields:
+      - { id: requested_legal_custody, label: "Legal custody requested", type: checks, required: true, help: "Choose who should make decisions about the child.",
+        options: [{ value: joint, label: "Joint" }, { value: sole_petitioner, label: "Sole to petitioner" }, { value: sole_respondent, label: "Sole to respondent" }] }
+      - { id: requested_parenting_schedule, label: "Parenting time requested", type: textarea, required: true, help: "Describe the schedule you ask for." }
+      - { id: exchange_location, label: "Place of exchange", type: text, help: "Say where the child is exchanged between the parents." }

@@ -1,0 +1,11 @@
+{
+  "name": "CA-MC-410",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-MC-410",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "requester": "Avery Lark",
+    "proceeding_date": "2026-10-14",
+    "accommodation_requested": "Real-time captioning during the hearing."
+  }
+}

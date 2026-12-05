@@ -1,0 +1,14 @@
+{
+  "name": "CA-FL-435",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-435",
+  "values": {
+    "case_number": "EX-2026-FL-305",
+    "support_obligor": "Jory Lakewood",
+    "support_recipient": "Dara Lakewood",
+    "employer": "Pine Glassworks",
+    "monthly_spousal_support": "350.00",
+    "arrears_payment": "0.00",
+    "order_date": "2026-10-29"
+  }
+}

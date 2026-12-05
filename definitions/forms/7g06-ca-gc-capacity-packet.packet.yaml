@@ -1,0 +1,11 @@
+# File a capacity assessment: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-CAPACITY-PACKET
+title: "File a capacity assessment"
+description: "A physician's or psychologist's confidential assessment of the proposed conservatee."
+caption: "Capacity assessment: conservatorship of {conservatee.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-GC-335

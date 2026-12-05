@@ -1,0 +1,11 @@
+# Ask to photograph or record a hearing: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-MC-MEDIA-PACKET
+title: "Ask to photograph or record a hearing"
+description: "A news organization's request to photograph, record, or broadcast a proceeding."
+caption: "Media request of {filer.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-MC-500

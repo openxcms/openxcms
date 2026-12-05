@@ -1,0 +1,24 @@
+# Demo rendition of California Judicial Council form GC-341 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-341/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-341
+edition: 1
+revised: 2026-01-01
+title: "Notice of Conservatee's Rights—Probate"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-341 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: conservatee.name, help: "Name the adult under conservatorship." }
+  caseNumber: court
+sections:
+  - heading: "Conservatorship"
+    fields:
+      - { id: conservator, label: "Conservator", type: text, shared: conservator.name, help: "Name the conservator appointed by the court." }
+      - { id: conservatorship_scope, label: "Conservatorship of", type: checks, shared: conservatorship.scope, help: "What the conservatorship covers.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }
+      - { id: notice_date, label: "Date of notice", type: date, shared: court.today, width: half, help: "The date this notice was given." }

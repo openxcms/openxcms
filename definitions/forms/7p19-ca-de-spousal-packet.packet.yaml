@@ -1,0 +1,18 @@
+# Confirm a surviving spouse's property: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-DE-SPOUSAL-PACKET
+title: "Confirm a surviving spouse's property"
+description: "Spousal or domestic partner property petition. The court issues the order."
+caption: "Estate of {decedent.name}"
+filer: petitioner.name
+queue: intake
+caseNumberPrefix: PR
+caseType: "Spousal property petition"
+practice: probate
+parties:
+  - { role: "Decedent", name: decedent.name }
+  - { role: "Petitioner", name: petitioner.name }
+forms:
+  - form: CA-DE-221
+issues:
+  - form: CA-DE-226

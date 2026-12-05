@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form GC-312 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-312/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-312
+edition: 1
+revised: 2024-01-01
+title: "Confidential Supplemental Information"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-312 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: proposed_conservatee, label: "Proposed conservatee", type: text, required: true, shared: conservatee.name, help: "Name the adult for whom a conservator is requested." }
+  caseNumber: court
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: conservator.name, help: "Name the person who asks the court for an order on this form." }
+  - heading: "Needs of the proposed conservatee"
+    fields:
+      - { id: functional_limitations, label: "Functional limitations", type: textarea, required: true, help: "Describe what the person cannot do without help." }
+      - { id: alternatives_considered, label: "Alternatives considered", type: textarea, required: true, help: "Describe less restrictive alternatives tried or considered." }

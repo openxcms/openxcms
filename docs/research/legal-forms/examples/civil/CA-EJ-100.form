@@ -1,0 +1,14 @@
+{
+  "name": "CA-EJ-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-EJ-100",
+  "values": {
+    "case_number": "EX-2026-CIV-104",
+    "judgment_creditor": "Juniper Loom Studio",
+    "judgment_debtor": "Cedar Finch Displays",
+    "satisfaction": [
+      "full"
+    ],
+    "payment_date": "2026-11-25"
+  }
+}

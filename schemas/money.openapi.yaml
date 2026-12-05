@@ -1,0 +1,165 @@
+openapi: 3.1.0
+info:
+  title: Workspace money, orders, and case documents
+  version: 1.1.0
+  description: >-
+    Reads of roadmap step 7 (ADR 0031, ADR 0032), served by cmd/api from the replica. Every path takes the
+    X-Consistency-Token header (a commit LSN) to read the user's own write. Ledgers and accounts are court staff's;
+    other users see none. Reads of a sealed or confidential case's material are audited first (ADR 0028) and answer
+    503 when their audit cannot be queued. What the write path does not know (non-UUID IDs) is the development
+    stand-in's.
+paths:
+  /api/v1/ledgers:
+    get:
+      operationId: getLedgers
+      description: The Payments view's ledgers. The write path's obligations are counted in the fees ledger.
+      responses:
+        '200':
+          description: Ledgers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, label, count]
+                  properties:
+                    id: { type: string }
+                    label: { type: string }
+                    count: { type: integer, minimum: 0 }
+                    icon: { type: string }
+  /api/v1/ledgers/{id}/accounts:
+    get:
+      operationId: getLedgerAccounts
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The ledger's accounts (obligations), newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/account' }
+        '404': { description: No such ledger }
+  /api/v1/accounts/{id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: An obligation with every transaction that changed what it owes, in posting order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/account'
+                  - type: object
+                    required: [transactions, reversible, orders]
+                    properties:
+                      transactions:
+                        type: array
+                        items: { $ref: '#/components/schemas/transaction' }
+                      reversible:
+                        description: Payments applied to this obligation and not reversed; payment is the transaction for ledger.reverse.
+                        type: array
+                        items: { $ref: '#/components/schemas/transaction' }
+                      orders:
+                        description: Orders entered on the case, which fee.waive may cite as orderDocument.
+                        type: array
+                        items: { $ref: '#/components/schemas/order' }
+        '404': { description: No such account, or not one the user may see }
+  /api/v1/cases/{id}/order-draft:
+    get:
+      operationId: getOrderDraft
+      description: >-
+        The court's draft of an order for a judicial officer: the values of the last document of the packet's form
+        issued with a filing on the case, by field id, with the case number and current presiding judge (or "To be assigned") filled in. The
+        court sets the case number, judge, and date again when the order is signed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: packet, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The draft
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [caseId, packet, form, values]
+                properties:
+                  caseId: { type: string, format: uuid }
+                  packet: { type: string }
+                  form: { type: string }
+                  values:
+                    type: object
+                    additionalProperties:
+                      oneOf: [{ type: string }, { type: array, items: { type: string } }]
+        '404': { description: No such case or order packet, or the user is not court staff }
+  /api/v1/cases/{id}/documents/{doc}:
+    get:
+      operationId: getCaseDocument
+      description: >-
+        A document version on the case's docket or a signed order, or a rendition of one. A completed court form
+        (.form) is drawn as SVG; download=1 returns its bytes. An archival rendition is PDF/A-2b. A confidential
+        document is staff-only, and its read is audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: doc, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: download, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The document, with a Digest header of its SHA-256
+          content:
+            image/svg+xml: {}
+            application/pdf: {}
+            application/octet-stream: {}
+        '404': { description: No such document on this case, or not one the user may see }
+components:
+  schemas:
+    money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, description: Integer minor units, such as cents }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+    account:
+      type: object
+      required: [id, payer, caseNumber, description, balanceDue]
+      properties:
+        id: { type: string }
+        caseId: { type: string }
+        payer: { type: string }
+        caseNumber: { type: string }
+        description: { type: string }
+        fee: { type: string, description: The fee schedule's code }
+        authority: { type: string, description: The statute or rule the fee schedule cites }
+        balanceDue: { $ref: '#/components/schemas/money' }
+        assessed: { type: string, format: date }
+    transaction:
+      type: object
+      required: [id, kind, date, text, amount, reversed]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [assessment, waiver, payment, allocation, reversal] }
+        date: { type: string, format: date }
+        text: { type: string }
+        amount: { $ref: '#/components/schemas/money', description: The change in what is owed; positive raises it }
+        reversed: { type: boolean }
+        receipt: { type: string }
+        payment: { type: string, description: The payment's own transaction, for ledger.reverse }
+    order:
+      type: object
+      required: [id, title, signature, signed, entered, status, href, pdfHref]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        signature: { type: string, description: Such as /s/ Celia Moreno }
+        signed: { type: string, format: date-time }
+        entered: { type: boolean }
+        status: { type: string }
+        document: { type: string, format: uuid }
+        archival: { type: string, format: uuid }
+        href: { type: string }
+        pdfHref: { type: string }

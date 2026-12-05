@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-336",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-336",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "conservatee": "Arden Moss",
+    "investigator": "Sky Alder",
+    "disclosure_scope": "Records relevant to the court-ordered capacity review.",
+    "order_date": "2026-11-23"
+  }
+}

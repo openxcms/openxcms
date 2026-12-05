@@ -1,0 +1,11 @@
+# Declare a defendant's assets: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-CR-ASSETS-PACKET
+title: "Declare a defendant's assets"
+description: "The defendant's confidential statement of assets, used for restitution."
+caption: "Assets: People v. {defendant.name}"
+filer: defendant.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CR-115

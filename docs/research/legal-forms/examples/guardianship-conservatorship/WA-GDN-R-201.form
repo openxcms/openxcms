@@ -1,0 +1,14 @@
+{
+  "name": "WA-GDN-R-201",
+  "version": 1,
+  "transactionId": "EXAMPLE-WA-GDN-R-201",
+  "values": {
+    "case_number": "EX-2026-WA-501",
+    "individual": "Winter Glen",
+    "conservator": "Riley Glen",
+    "inventory_date": "2026-08-19",
+    "cash_and_deposits": "18400.00",
+    "personal_property": "1200.00",
+    "inventory_total": "19600.00"
+  }
+}

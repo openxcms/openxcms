@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form FL-195 (ADR 0034).
+formSpec: 4
+code: CA-FL-195
+edition: 1
+revised: 2026-10-14
+title: "Income Withholding for Support"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-195 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: obligor, label: "Person ordered to pay support", type: text, help: "Name the person whose support payments are due." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: employer, label: "Employer", type: text, help: "Name the employer directed to withhold income." }
+      - { id: monthly_child_support, label: "Monthly child support", type: money, help: "Enter the monthly child support amount, in dollars." }
+      - { id: withholding_frequency, label: "Withholding frequency", type: checks, options: [{ value: monthly, label: "Monthly" }, { value: weekly, label: "Weekly" }, { value: biweekly, label: "Every two weeks" }, { value: semimonthly, label: "Twice a month" }], help: "Select how often income is withheld." }

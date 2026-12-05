@@ -1,0 +1,24 @@
+# Demo rendition of California Judicial Council form FL-200 from the research collection
+# (docs/research/legal-forms/family/CA-FL-200/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-200
+edition: 1
+revised: 2021-09-01
+title: "Petition to Determine Parental Relationship (Uniform Parentage)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-200 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, required: true, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+    - { id: respondent, label: "Respondent", type: text, required: true, shared: respondent.name, help: "Name the other party, who may respond to the petition." }
+  caseNumber: court
+sections:
+  - heading: "Child"
+    fields:
+      - { id: child_name, label: "Child", type: text, required: true, shared: child.name, help: "Give the full name of the child this form concerns." }
+  - heading: "Orders requested"
+    fields:
+      - { id: requested_orders, label: "Orders requested", type: checks, required: true, help: "Choose each order you ask for.",
+        options: [{ value: determine_parentage, label: "Determine parentage" }, { value: child_custody, label: "Child custody" }, { value: parenting_time, label: "Parenting time" }, { value: child_support, label: "Child support" }] }

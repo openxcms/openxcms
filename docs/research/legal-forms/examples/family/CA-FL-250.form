@@ -1,0 +1,13 @@
+{
+  "name": "CA-FL-250",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-250",
+  "values": {
+    "case_number": "EX-2026-FL-304",
+    "petitioner": "Phoenix Brook",
+    "respondent": "Kendall Marsh",
+    "child_name": "Jules Brook",
+    "determination": "Parentage established for Phoenix Brook and Kendall Marsh.",
+    "judgment_date": "2026-11-16"
+  }
+}

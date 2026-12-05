@@ -1,0 +1,23 @@
+# Demo rendition of California Judicial Council form GC-336 (ADR 0034).
+formSpec: 4
+code: CA-GC-336
+edition: 1
+revised: 2009-01-01
+title: "Ex Parte Order Authorizing Disclosure of (Proposed) Conservatee's Health Information to Court Investigator-HIPAA (Health Insurance Portability and Accountability Act of 1996)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-336 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+confidential: true
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: respondent.name, help: "Name the person the conservatorship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: investigator, label: "Court investigator", type: text, help: "Name the investigator designated by the court." }
+      - { id: disclosure_scope, label: "Scope of disclosure", type: textarea, help: "Identify the records the order authorizes the investigator to obtain." }
+      - { id: order_date, label: "Date of order", type: date, help: "Give the date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "Name the judge or other judicial officer who signs the order." }

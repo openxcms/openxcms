@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-331",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-331",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "conservatee": "Arden Moss",
+    "investigator": "Sky Alder",
+    "investigation_type": [
+      "review"
+    ],
+    "report_due_date": "2027-02-05",
+    "order_date": "2026-11-23"
+  }
+}

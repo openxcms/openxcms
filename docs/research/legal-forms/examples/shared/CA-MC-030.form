@@ -1,0 +1,11 @@
+{
+  "name": "CA-MC-030",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-MC-030",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "declarant": "Sam Wren",
+    "declaration": "On June 8, 2026, I saw the display cart roll down the aisle and strike Avery Lark.",
+    "declaration_date": "2026-07-20"
+  }
+}

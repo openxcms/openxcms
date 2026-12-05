@@ -1,0 +1,17 @@
+# Ask for custody, parenting time, or support orders: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-FL-RFO-PACKET
+title: "Ask for custody, parenting time, or support orders"
+description: "Request for order, with the custody attachment. The court issues the findings and order after hearing with its attachments."
+caption: "Request for order: {petitioner.name} and {respondent.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-FL-300
+  - form: CA-FL-311
+    optional: true
+issues:
+  - form: CA-FL-340
+  - form: CA-FL-341
+  - form: CA-FL-342

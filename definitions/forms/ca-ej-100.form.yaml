@@ -1,0 +1,19 @@
+# Demo rendition of California Judicial Council form EJ-100 (ADR 0034).
+formSpec: 4
+code: CA-EJ-100
+edition: 1
+revised: 2014-07-01
+title: "Acknowledgment of Satisfaction of Judgment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form EJ-100 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: judgment_creditor, label: "Judgment creditor", type: text, shared: filer.name, required: true, help: "Name the party entitled to collect the judgment." }
+    - { id: judgment_debtor, label: "Judgment debtor", type: text, help: "Name the party who owes payment under the judgment." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: satisfaction, label: "Satisfaction of judgment", type: checks, options: [{ value: full, label: "Full" }, { value: partial, label: "Partial" }], help: "Select full if nothing remains due, or partial if a balance remains." }
+      - { id: payment_date, label: "Payment date", type: date, help: "Give the date the payment being acknowledged was received." }

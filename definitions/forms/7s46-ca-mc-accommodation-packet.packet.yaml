@@ -1,0 +1,11 @@
+# Ask for a disability accommodation: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-MC-ACCOMMODATION-PACKET
+title: "Ask for a disability accommodation"
+description: "Request an accommodation so you can take part in a hearing."
+caption: "Accommodation request of {filer.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-MC-410

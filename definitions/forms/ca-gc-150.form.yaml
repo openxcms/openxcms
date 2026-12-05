@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form GC-150 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-150/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-150
+edition: 1
+revised: 2015-01-01
+title: "Letters of Temporary Guardianship or Conservatorship"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-150 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Letters"
+    fields:
+      - { id: temporary_guardian, label: "Temporary guardian", type: text, shared: guardian.name, help: "Name the person appointed as temporary guardian until the hearing." }
+      - { id: letters_type, label: "Letters", type: checks, help: "The kind of letters issued.",
+        options: [{ value: temporary_guardianship_of_person, label: "Temporary guardianship of the person" }, { value: temporary_guardianship_of_estate, label: "Temporary guardianship of the estate" }] }
+      - { id: issuance_date, label: "Date issued", type: date, shared: court.today, width: half, help: "The date the court issued this document." }
+      - { id: expiration_date, label: "Expiration date", type: date, shared: court.hearing_date, width: half, help: "The date the order ends unless extended." }
+      - { id: clerk_name, label: "Deputy clerk", type: text, shared: court.clerk, help: "The court fills in the clerk who issues the document." }

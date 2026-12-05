@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form FL-150 from the research collection
+# (docs/research/legal-forms/family/CA-FL-150/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-150
+edition: 1
+revised: 2024-09-01
+title: "Income and Expense Declaration"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-150 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "Declaration of"
+  parties:
+    - { id: declarant, label: "Declarant", type: text, required: true, shared: filer.name, help: "Name the person who states the facts in this declaration under penalty of perjury." }
+  caseNumber: filer
+sections:
+  - heading: "Employment"
+    fields:
+      - { id: employer, label: "Employer", type: text, help: "Name the current employer." }
+      - { id: occupation, label: "Occupation", type: text, help: "Describe the person's current job." }
+  - heading: "Income and expenses"
+    fields:
+      - { id: gross_monthly_income, label: "Gross monthly income", type: money, required: true, width: half, help: "Give the monthly income before taxes." }
+      - { id: monthly_rent, label: "Monthly rent or mortgage", type: money, required: true, width: half, help: "Give the monthly housing payment." }

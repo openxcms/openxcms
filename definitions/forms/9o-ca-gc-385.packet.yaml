@@ -1,0 +1,11 @@
+# Demo use case for CA-GC-385 (ADR 0034).
+packetSpec: 5
+code: CA-GC-385-DEMO-PACKET
+title: "GC-385 — Order Authorizing Conservator to Give Consent for Medical Treatment"
+description: "Order Authorizing Conservator to Give Consent for Medical Treatment"
+caption: "GC-385 — Order Authorizing Conservator to Give Consent for Medical Treatment"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-GC-385

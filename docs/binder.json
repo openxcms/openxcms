@@ -1,0 +1,1448 @@
+{
+  "branding": {
+    "title": "OPEN x CMS Binder",
+    "symbol": "▦",
+    "name": "OPEN x CMS",
+    "label": "Binder"
+  },
+  "thumbnails": {
+    "book-open": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5ZM12 6v14"
+        }
+      }
+    ],
+    "compass": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "12",
+          "cy": "12",
+          "r": "9"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "m15.5 8.5-2 5-5 2 2-5 5-2Z"
+        }
+      }
+    ],
+    "gear": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M18.99 10.26L21.37 10.44L21.37 13.56L18.99 13.74L18.17 15.71L19.73 17.52L17.52 19.73L15.71 18.17L13.74 18.99L13.56 21.37L10.44 21.37L10.26 18.99L8.29 18.17L6.48 19.73L4.27 17.52L5.83 15.71L5.01 13.74L2.63 13.56L2.63 10.44L5.01 10.26L5.83 8.29L4.27 6.48L6.48 4.27L8.29 5.83L10.26 5.01L10.44 2.63L13.56 2.63L13.74 5.01L15.71 5.83L17.52 4.27L19.73 6.48L18.17 8.29Z"
+        }
+      },
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "12",
+          "cy": "12",
+          "r": "3"
+        }
+      }
+    ],
+    "lightbulb": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3Z"
+        }
+      }
+    ],
+    "rocket": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M12 15 9 12c1-5 4-8 10-9-1 6-4 9-7 12Zm-3-3H5l3-4h4m0 7v4l4-3v-4M7 16c-1.5 1-2 3-2 3s2-.5 3-2"
+        }
+      }
+    ],
+    "bar-chart": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M4 20h16M7 20v-6M12 20V8M17 20V11"
+        }
+      }
+    ],
+    "line-chart": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 20h18M3 20V4m3 12 4-5 4 3 6-7"
+        }
+      }
+    ],
+    "map": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"
+        }
+      }
+    ],
+    "globe": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "12",
+          "cy": "12",
+          "r": "9"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"
+        }
+      }
+    ],
+    "calendar": [
+      {
+        "tag": "rect",
+        "attributes": {
+          "x": "3",
+          "y": "5",
+          "width": "18",
+          "height": "16",
+          "rx": "2"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 10h18M8 3v4M16 3v4M7.5 14h2m2.5 0h2m2.5 0h2M7.5 17.5h2m2.5 0h2"
+        }
+      }
+    ],
+    "clock": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "12",
+          "cy": "12",
+          "r": "9"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M12 7v5l3.5 2"
+        }
+      }
+    ],
+    "key": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "8",
+          "cy": "15",
+          "r": "4"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "m11 12 9-9m-3 3 3 3m-6 0 2 2"
+        }
+      }
+    ],
+    "lock": [
+      {
+        "tag": "rect",
+        "attributes": {
+          "x": "5",
+          "y": "11",
+          "width": "14",
+          "height": "10",
+          "rx": "2"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M8 11V7a4 4 0 0 1 8 0v4M12 15v2"
+        }
+      }
+    ],
+    "shield": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6l-8-3Zm-3 9 2 2 4-4"
+        }
+      }
+    ],
+    "terminal": [
+      {
+        "tag": "rect",
+        "attributes": {
+          "x": "3",
+          "y": "4",
+          "width": "18",
+          "height": "16",
+          "rx": "2"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "m7 9 3 3-3 3M12 15h5"
+        }
+      }
+    ],
+    "bug": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0V9Zm4 0v10M8 12H4m16 0h-4m-8 4-3 2m11-2 3 2M8 8 5 6m11 2 3-2m-9-1-1-2m5 2 1-2"
+        }
+      }
+    ],
+    "puzzle": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4v-4h1a2 2 0 1 0 0-4H4V8Z"
+        }
+      }
+    ],
+    "layers": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"
+        }
+      }
+    ],
+    "folder": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z"
+        }
+      }
+    ],
+    "link": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+        }
+      }
+    ],
+    "people": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "9",
+          "cy": "8",
+          "r": "3"
+        }
+      },
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "17",
+          "cy": "9",
+          "r": "2.5"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6m0-5.5c3 0 6 2 6 5"
+        }
+      }
+    ],
+    "cloud": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9Z"
+        }
+      }
+    ],
+    "magnifier": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "11",
+          "cy": "11",
+          "r": "6"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "m20 20-4.5-4.5"
+        }
+      }
+    ],
+    "pencil": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M4 20l1-4L16 5l3 3L8 19l-4 1Zm10-13 3 3"
+        }
+      }
+    ],
+    "checklist": [
+      {
+        "tag": "rect",
+        "attributes": {
+          "x": "5",
+          "y": "4",
+          "width": "14",
+          "height": "17",
+          "rx": "2"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M9 3h6v3H9V3Zm0 10 2 2 4-4"
+        }
+      }
+    ],
+    "network": [
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "6",
+          "cy": "6",
+          "r": "2"
+        }
+      },
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "18",
+          "cy": "6",
+          "r": "2"
+        }
+      },
+      {
+        "tag": "circle",
+        "attributes": {
+          "cx": "12",
+          "cy": "18",
+          "r": "2"
+        }
+      },
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M8 6h8M7 7.8l4 8.4m6-8.4-4 8.4"
+        }
+      }
+    ],
+    "archive": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 4h18v4H3V4Zm2 4v12h14V8m-9 4h4"
+        }
+      }
+    ],
+    "megaphone": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 10v4h3l8 5V5l-8 5H3Zm15-2a5 5 0 0 1 0 8"
+        }
+      }
+    ],
+    "star": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9L12 3Z"
+        }
+      }
+    ],
+    "inbox": [
+      {
+        "tag": "path",
+        "attributes": {
+          "d": "M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6Zm0 0h5l1 2h6l1-2h5"
+        }
+      }
+    ]
+  },
+  "projects": [
+    {
+      "id": "openxcms",
+      "name": "OPEN x CMS",
+      "path": ""
+    }
+  ],
+  "groups": [
+    {
+      "label": "Start here",
+      "footer": "What OPEN x CMS is and how to work on it",
+      "tiles": [
+        {
+          "title": "OPEN x CMS",
+          "type": "Markdown",
+          "filename": "README.md",
+          "description": "An open-source case management system for U.S. state courts.",
+          "tags": [
+            "overview"
+          ],
+          "thumbnail": "book-open"
+        },
+        {
+          "title": "State court case management system",
+          "type": "Markdown",
+          "filename": "AGENTS.md",
+          "description": "The project's instructions: the five practice areas, the pilot, the stack, the write and read paths, persistence, security, tests, and the definition of done.",
+          "tags": [
+            "instructions",
+            "architecture",
+            "stack"
+          ],
+          "thumbnail": "compass"
+        },
+        {
+          "title": "Architecture at a glance",
+          "type": "HTML",
+          "filename": "docs/architecture.html",
+          "description": "One engine configured per court, one writer behind a queue, reads from a pool of specialized replicas, and notes kept apart from the record, with the architecture and command diagrams in the page.",
+          "tags": [
+            "architecture",
+            "overview",
+            "diagram",
+            "replicas"
+          ]
+        },
+        {
+          "title": "Mapping the architecture to AWS",
+          "type": "Markdown",
+          "filename": "docs/cloud-aws.md",
+          "description": "Each component on AWS: containers for the Go services, RDS or Aurora PostgreSQL for the primary, replicas, queue, and annotation databases, S3 Object Lock for documents, and where Lambda fits.",
+          "tags": [
+            "cloud",
+            "AWS",
+            "deployment",
+            "Aurora",
+            "Lambda"
+          ]
+        },
+        {
+          "title": "Mapping the architecture to Azure",
+          "type": "Markdown",
+          "filename": "docs/cloud-azure.md",
+          "description": "Each component on Azure: Container Apps or AKS for the Go services, Azure Database for PostgreSQL for the databases, immutable Blob Storage for documents, and where Functions fit.",
+          "tags": [
+            "cloud",
+            "Azure",
+            "deployment",
+            "PostgreSQL",
+            "Functions"
+          ]
+        },
+        {
+          "title": "Roadmap",
+          "type": "Markdown",
+          "filename": "docs/roadmap.md",
+          "description": "What to build next, in order: the development environment, the write path, the case engine, access, identity, money and notices, practice areas, and production readiness.",
+          "tags": [
+            "roadmap",
+            "next steps",
+            "planning"
+          ]
+        },
+        {
+          "title": "Pilot scope",
+          "type": "Markdown",
+          "filename": "docs/pilot-scope.md",
+          "description": "The first release serves Guardian & Conservatorship at one pilot court, end to end, before any other practice area starts.",
+          "tags": [
+            "pilot",
+            "guardianship"
+          ],
+          "thumbnail": "rocket"
+        },
+        {
+          "title": "Canonical court-domain model",
+          "type": "Markdown",
+          "filename": "docs/court-domain-model.md",
+          "description": "A court exercises authority in a jurisdiction, offers configured case types, and maintains the official record of each case.",
+          "tags": [
+            "domain",
+            "vocabulary"
+          ],
+          "thumbnail": "network"
+        },
+        {
+          "title": "Contributing",
+          "type": "Markdown",
+          "filename": "CONTRIBUTING.md",
+          "description": "Thank you for helping build a case management system for state courts.",
+          "tags": [
+            "contributing"
+          ],
+          "thumbnail": "people"
+        },
+        {
+          "title": "Security policy",
+          "type": "Markdown",
+          "filename": "SECURITY.md",
+          "description": "This system holds sealed and confidential court records. Please report vulnerabilities privately.",
+          "tags": [
+            "security",
+            "reporting"
+          ],
+          "thumbnail": "shield"
+        }
+      ],
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "columns": 2
+      }
+    },
+    {
+      "label": "Requirements",
+      "footer": "Use cases and workflows, by practice area",
+      "tiles": [
+        {
+          "title": "Use case requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/README.md",
+          "description": "These documents list what courts expect a case management system to do, area by area.",
+          "tags": [
+            "requirements",
+            "index"
+          ]
+        },
+        {
+          "title": "Shared requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/shared.md",
+          "description": "These requirements apply to every practice area. They belong in the shared engine, in configuration, or in shared domain records, never in one practice's code.",
+          "tags": [
+            "shared",
+            "intake",
+            "scheduling"
+          ]
+        },
+        {
+          "title": "Guardian & Conservatorship requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/guardianship.md",
+          "description": "This is the pilot area (ADR 0008, pilot scope). It covers guardianships of adults and minors (decisions about the person) and conservatorships (management of property).",
+          "tags": [
+            "guardianship",
+            "conservatorship",
+            "pilot"
+          ]
+        },
+        {
+          "title": "Probate requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/probate.md",
+          "description": "Probate is the second practice area after the pilot.",
+          "tags": [
+            "probate",
+            "estates"
+          ]
+        },
+        {
+          "title": "Civil requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/civil.md",
+          "description": "Civil covers general civil cases (contracts, torts, property), small claims, landlord–tenant cases, debt collection, and miscellaneous civil petitions (name changes, foreign judgments, and appeals from agencies and limited-jurisdiction courts).",
+          "tags": [
+            "civil"
+          ]
+        },
+        {
+          "title": "Family and juvenile requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/family.md",
+          "description": "Family covers dissolution of marriage, legal separation, parentage, custody and parenting time, child and spousal support, protection orders, and adoption.",
+          "tags": [
+            "family",
+            "juvenile"
+          ]
+        },
+        {
+          "title": "Criminal and traffic requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/criminal.md",
+          "description": "Criminal covers felonies and misdemeanors. Traffic covers infractions and traffic misdemeanors filed on a citation.",
+          "tags": [
+            "criminal",
+            "traffic"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 9,
+        "y": 0,
+        "columns": 2
+      }
+    },
+    {
+      "label": "Use Cases",
+      "footer": "Processes step by step, simple to complex",
+      "layout": {
+        "x": 18,
+        "y": 27,
+        "columns": 2
+      },
+      "tiles": [
+        {
+          "title": "Use cases",
+          "type": "Markdown",
+          "filename": "docs/use-cases/README.md",
+          "description": "Ten processes followed step by step, from looking up a public case to appointing a conservator.",
+          "tags": [
+            "use cases",
+            "walkthrough",
+            "index"
+          ],
+          "thumbnail": "checklist"
+        },
+        {
+          "title": "UC-01. Look up a case on the public portal",
+          "type": "Markdown",
+          "filename": "docs/use-cases/01-look-up-a-public-case.md",
+          "description": "Find a case and read its public parties, hearings, and docket, or check whether a protective order is in force.",
+          "tags": [
+            "public portal",
+            "search",
+            "protective order",
+            "simple"
+          ],
+          "thumbnail": "globe"
+        },
+        {
+          "title": "UC-02. Docket an entry and see it at once",
+          "type": "Markdown",
+          "filename": "docs/use-cases/02-docket-an-entry.md",
+          "description": "Add an entry to a case's docket, such as \"Proof of personal service on respondent filed\", and see it on the next screen.",
+          "tags": [
+            "docket",
+            "write path",
+            "consistency",
+            "simple"
+          ],
+          "thumbnail": "pencil"
+        },
+        {
+          "title": "UC-03. Note, flag, and bookmark a case",
+          "type": "Markdown",
+          "filename": "docs/use-cases/03-note-flag-and-bookmark.md",
+          "description": "Leave a colleague a note about a case, flag it for their attention, and bookmark it to come back to.",
+          "tags": [
+            "notes",
+            "flags",
+            "bookmarks",
+            "annotation database",
+            "simple"
+          ],
+          "thumbnail": "star"
+        },
+        {
+          "title": "UC-04. Ask the court to waive fees in an open case",
+          "type": "Markdown",
+          "filename": "docs/use-cases/04-waive-fees-in-an-open-case.md",
+          "description": "Have the court's fees waived for a party in a case that is already open.",
+          "tags": [
+            "fee waiver",
+            "ledger",
+            "filing",
+            "simple"
+          ],
+          "thumbnail": "key"
+        },
+        {
+          "title": "UC-05. Start a civil lawsuit, serve it, and ask for a default",
+          "type": "Markdown",
+          "filename": "docs/use-cases/05-civil-lawsuit-to-default.md",
+          "description": "Open a personal injury case, have the defendant served, and when the defendant does not answer, get a default and then a judgment.",
+          "tags": [
+            "civil",
+            "summons",
+            "service",
+            "default",
+            "judgment",
+            "medium"
+          ],
+          "thumbnail": "megaphone"
+        },
+        {
+          "title": "UC-06. Review and accept a conservator's account",
+          "type": "Markdown",
+          "filename": "docs/use-cases/06-review-a-conservators-account.md",
+          "description": "File the conservator's annual account, have an examiner review it, and put it on the case's record.",
+          "tags": [
+            "accounting",
+            "examiner",
+            "review",
+            "guardianship",
+            "medium"
+          ],
+          "thumbnail": "bar-chart"
+        },
+        {
+          "title": "UC-07. Get a domestic violence restraining order",
+          "type": "Markdown",
+          "filename": "docs/use-cases/07-domestic-violence-restraining-order.md",
+          "description": "Get immediate protection, then a longer order after a hearing, without revealing where the protected person lives.",
+          "tags": [
+            "family",
+            "restraining order",
+            "protective order",
+            "complex"
+          ],
+          "thumbnail": "shield"
+        },
+        {
+          "title": "UC-08. Appoint a conservator, from petition to letters",
+          "type": "Markdown",
+          "filename": "docs/use-cases/08-appoint-a-conservator.md",
+          "description": "Appoint a conservator of the estate for an adult who can no longer manage their finances, and put the conservator under the court's supervision.",
+          "tags": [
+            "guardianship",
+            "conservatorship",
+            "pilot",
+            "order",
+            "complex"
+          ],
+          "thumbnail": "people"
+        },
+        {
+          "title": "UC-09. Probate an estate, from petition to discharge",
+          "type": "Markdown",
+          "filename": "docs/use-cases/09-probate-an-estate.md",
+          "description": "Admit Maris Thistle's will, appoint the executor, pay the estate's debts, account for its assets, distribute them, and discharge the executor.",
+          "tags": [
+            "probate",
+            "estate",
+            "creditor claim",
+            "inventory",
+            "complex"
+          ],
+          "thumbnail": "archive"
+        },
+        {
+          "title": "UC-10. Seal a case, and open it again with break-glass access",
+          "type": "Markdown",
+          "filename": "docs/use-cases/10-seal-a-case-and-break-glass.md",
+          "description": "Seal a case on a judge's order so that only its audience can see it, and let a staff member reach it in an emergency, with a stated reason and a record of every read.",
+          "tags": [
+            "sealing",
+            "break-glass",
+            "audit",
+            "complex"
+          ],
+          "thumbnail": "lock"
+        }
+      ]
+    },
+    {
+      "label": "Design",
+      "footer": "Records, rules, and calculations",
+      "tiles": [
+        {
+          "title": "Candidate database model",
+          "type": "Markdown",
+          "filename": "docs/database-model.md",
+          "description": "Use DAWSON’s PostgreSQL schema as the starting reference for a shared relational court database.",
+          "tags": [
+            "database",
+            "tables"
+          ]
+        },
+        {
+          "title": "Case type definitions",
+          "type": "Markdown",
+          "filename": "docs/case-type-definitions.md",
+          "description": "A case type version is the published, immutable definition the engine runs for a case: its states, events, rules, roles, fields, and forms.",
+          "tags": [
+            "definitions",
+            "CEL",
+            "simulator"
+          ]
+        },
+        {
+          "title": "Historized attributes",
+          "type": "Markdown",
+          "filename": "docs/historization.md",
+          "description": "Some facts about long-lived records change over time, and the court must be able to show every version with the dates it applied.",
+          "tags": [
+            "history",
+            "bitemporal"
+          ]
+        },
+        {
+          "title": "Court calendars and deadlines",
+          "type": "Markdown",
+          "filename": "docs/calendars-and-deadlines.md",
+          "description": "Court calendars, non-working days, and how deadlines are calculated, only through internal/calendar.",
+          "tags": [
+            "calendar",
+            "deadlines"
+          ]
+        },
+        {
+          "title": "Person index",
+          "type": "Markdown",
+          "filename": "docs/person-index.md",
+          "description": "The same person appears in many cases: a defendant in several criminal cases, a respondent in protective orders, a protected person with several appointments over time.",
+          "tags": [
+            "person",
+            "identity"
+          ]
+        },
+        {
+          "title": "Money",
+          "type": "Markdown",
+          "filename": "docs/financial.md",
+          "description": "Courts collect fees and fines, and they also hold and pay out money for other people: restitution to victims, bail and bonds, deposits, and funds held in trust.",
+          "tags": [
+            "money",
+            "ledger",
+            "payments"
+          ]
+        },
+        {
+          "title": "Sealing, redaction, and public access",
+          "type": "Markdown",
+          "filename": "docs/sealing-and-public-access.md",
+          "description": "Domain rule 3 says access is applied at the point of disclosure.",
+          "tags": [
+            "sealing",
+            "redaction",
+            "portal"
+          ]
+        },
+        {
+          "title": "Data conversion",
+          "type": "Markdown",
+          "filename": "docs/data-conversion.md",
+          "description": "Every court that adopts this system brings years of records from a legacy system.",
+          "tags": [
+            "conversion",
+            "legacy"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 18,
+        "y": 0,
+        "columns": 2
+      }
+    },
+    {
+      "label": "Workspace and forms",
+      "footer": "Screens, roles, and court forms",
+      "tiles": [
+        {
+          "title": "UI specification",
+          "type": "Markdown",
+          "filename": "docs/ui-specification.md",
+          "description": "Screens are described in a short YAML file, a UI spec, and generated into SVG inside HTML by uigen.",
+          "tags": [
+            "UI",
+            "spec",
+            "generator"
+          ]
+        },
+        {
+          "title": "Workspace roles",
+          "type": "Markdown",
+          "filename": "docs/roles.md",
+          "description": "What a user sees and may do in a workspace depends on their roles, such as clerk, examiner, or judge.",
+          "tags": [
+            "roles",
+            "groups",
+            "rights"
+          ]
+        },
+        {
+          "title": "Court forms and packets",
+          "type": "Markdown",
+          "filename": "docs/forms.md",
+          "description": "Court forms are defined in YAML and drawn in SVG (ADR 0006).",
+          "tags": [
+            "forms",
+            "packets",
+            "filing",
+            "review"
+          ]
+        },
+        {
+          "title": "Forms and user experience",
+          "type": "Markdown",
+          "filename": "docs/forms-and-ux.md",
+          "description": "The front end is generated from case type versions and form definitions, as HTML, CSS, and JavaScript with SVG for form layouts.",
+          "tags": [
+            "accessibility",
+            "language",
+            "performance"
+          ]
+        },
+        {
+          "title": "Development server",
+          "type": "Markdown",
+          "filename": "docs/dev-server.md",
+          "description": "cmd/devserver is a stand-in for the OPEN x CMS API, for development and demos only.",
+          "tags": [
+            "development",
+            "demo"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 0,
+        "y": 27,
+        "columns": 2
+      }
+    },
+    {
+      "label": "Operations and security",
+      "footer": "Running it safely",
+      "tiles": [
+        {
+          "title": "Operations",
+          "type": "Markdown",
+          "filename": "docs/operations.md",
+          "description": "Backup, recovery, document integrity, observability, and the open write-path checks before production.",
+          "tags": [
+            "backup",
+            "recovery",
+            "observability"
+          ]
+        },
+        {
+          "title": "Authentication for staff and external readers",
+          "type": "Markdown",
+          "filename": "docs/authentication.md",
+          "description": "Pilot recommendations for court-browser writes, staff and attorney sign-in, and filtered read-only access.",
+          "tags": [
+            "authentication",
+            "Chromium",
+            "OIDC",
+            "MFA",
+            "attorneys",
+            "replica"
+          ]
+        },
+        {
+          "title": "Windows court browser",
+          "type": "Markdown",
+          "filename": "CEF/README.md",
+          "description": "Issue and verify a personalized Windows CEF package for a staff member.",
+          "tags": [
+            "Chromium",
+            "CEF",
+            "Windows",
+            "build UUID",
+            "GitHub Actions"
+          ]
+        },
+        {
+          "title": "Threat model",
+          "type": "Markdown",
+          "filename": "docs/threat-model.md",
+          "description": "This is the starting threat model. Review it before building authorization, before the pilot, and whenever a new integration or practice area is added.",
+          "tags": [
+            "threats",
+            "controls"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 9,
+        "y": 35,
+        "columns": 2
+      }
+    },
+    {
+      "label": "Architecture decisions",
+      "footer": "Binding until superseded",
+      "tiles": [
+        {
+          "title": "Architecture decision records",
+          "type": "Markdown",
+          "filename": "docs/adr/README.md",
+          "description": "Each record states one decision, why it was made, and what it costs.",
+          "tags": [
+            "ADR",
+            "index"
+          ]
+        },
+        {
+          "title": "0001. Record architecture decisions",
+          "type": "Markdown",
+          "filename": "docs/adr/0001-record-architecture-decisions.md",
+          "description": "The system is built by many contributors and coding agents over years, for courts that will audit and adopt it.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0002. Only the command processor connects to the primary",
+          "type": "Markdown",
+          "filename": "docs/adr/0002-command-processor-owns-the-primary.md",
+          "description": "Writes and reads are separated: only the command processor connects to the primary; reads go to replicas.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0003. Use a PostgreSQL-backed command queue in a separate database",
+          "type": "Markdown",
+          "filename": "docs/adr/0003-postgresql-command-queue.md",
+          "description": "Writes go through a PostgreSQL queue in its own database, claimed with SKIP LOCKED, instead of a message broker.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0004. Keep state tables plus an append-only `case_event`, not event sourcing",
+          "type": "Markdown",
+          "filename": "docs/adr/0004-state-tables-plus-case-event.md",
+          "description": "The domain model requires a case event history, an official docket, and an audit trail that stay distinguishable.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0005. Use a transactional outbox, delivered through the queue database",
+          "type": "Markdown",
+          "filename": "docs/adr/0005-outbox-delivered-through-queue-database.md",
+          "description": "Domain rule 1 says a required notification is recorded in the same commit as the change and delivered afterwards.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0006. Define court-generated forms in SVG; accept filed documents as received",
+          "type": "Markdown",
+          "filename": "docs/adr/0006-svg-court-forms.md",
+          "description": "The project requires forms in SVG, with PDF produced only from SVG.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0007. Use CEL for guards and rule conditions in case type definitions",
+          "type": "Markdown",
+          "filename": "docs/adr/0007-cel-for-definition-rules.md",
+          "description": "Case type versions carry guards and rule conditions that court staff configure and that must be reviewable, deterministic, and safe to run inside the command transaction.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0008. Pilot with Guardian & Conservatorship at one court",
+          "type": "Markdown",
+          "filename": "docs/adr/0008-pilot-scope.md",
+          "description": "Build Guardian & Conservatorship end to end at one court before any other practice area.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0009. License the engine under AGPL-3.0",
+          "type": "Markdown",
+          "filename": "docs/adr/0009-agpl-3-license.md",
+          "description": "The intended adopters are state judicial branches and the vendors who host and support systems for them.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0010. Keep each state's configuration in a separate repository",
+          "type": "Markdown",
+          "filename": "docs/adr/0010-state-configuration-packs.md",
+          "description": "Local procedure, forms, code lists, calendars, fees, and redaction rules differ by state and often by court.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0011. Historize changeable attributes with valid time and recorded time",
+          "type": "Markdown",
+          "filename": "docs/adr/0011-bitemporal-historization.md",
+          "description": "Parties change their names and addresses, attorneys' standing changes, and captions are amended.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0012. Generate the UI from a declarative UI spec",
+          "type": "Markdown",
+          "filename": "docs/adr/0012-declarative-ui-spec.md",
+          "description": "The front end must be SVG in HTML, CSS, and JavaScript, generated, without a framework.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0013. Annotations overlay the record; they never change it",
+          "type": "Markdown",
+          "filename": "docs/adr/0013-annotations-overlay-the-record.md",
+          "description": "Users with the annotate right can give a different value for any field of a case or party, for example when they know a recorded judge or address is out of date.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0014. Workspace roles are configuration, enforced by the API",
+          "type": "Markdown",
+          "filename": "docs/adr/0014-workspace-roles-in-configuration.md",
+          "description": "Different staff do different work in one workspace. A clerk processes the work queues: accepting and returning filings, issuing the court's documents, taking payments.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0015. Roles give field and record rights, and groups hold roles",
+          "type": "Markdown",
+          "filename": "docs/adr/0015-field-and-record-rights-in-roles.md",
+          "description": "ADR 0014 lets a role file decide which views, commands, and tiles each role has.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0016. Public pages have their own generators and read only the public projection",
+          "type": "Markdown",
+          "filename": "docs/adr/0016-public-pages-and-public-projection.md",
+          "description": "ADR 0012 generates the staff workspace from a UI spec: an icon rail, a menu bar, and nav, list, and reading panes drawn in SVG.",
+          "tags": [
+            "ADR"
+          ]
+        },
+        {
+          "title": "0020. Attachments upload before the filing; completed forms are stored as .form documents",
+          "type": "Markdown",
+          "filename": "docs/adr/0020-filing-attachments-and-form-documents.md",
+          "description": "Files are staged and verified by SHA-256 before Submit; the court checks them again at commit. Filed and issued forms are stored as .form JSON and drawn as SVG with their transaction ID.",
+          "tags": [
+            "ADR",
+            "forms",
+            "attachments",
+            "filing"
+          ]
+        },
+        {
+          "title": "0021. Development databases run as local PostgreSQL clusters; one migration tool runs every set",
+          "type": "Markdown",
+          "filename": "docs/adr/0021-development-databases-without-containers.md",
+          "description": "scripts/dev-db.sh creates the primary, a streaming replica, the queue database, and an annotation database as local clusters with production-like roles; cmd/migrate applies each migration set.",
+          "tags": [
+            "ADR",
+            "database",
+            "queue",
+            "development"
+          ]
+        },
+        {
+          "title": "0036. PostgreSQL 19, from the PostgreSQL apt repository",
+          "type": "Markdown",
+          "filename": "docs/adr/0036-postgresql-19.md",
+          "description": "Every cluster runs PostgreSQL 19 from apt.postgresql.org, for WAIT FOR LSN on the replica; scripts/dev-db.sh upgrade moves existing clusters with pg_upgrade.",
+          "tags": [
+            "ADR",
+            "database",
+            "development"
+          ]
+        },
+        {
+          "title": "0037. Give each read replica one job",
+          "type": "Markdown",
+          "filename": "docs/adr/0037-specialized-read-replicas.md",
+          "description": "The primary streams to a pool of replicas: workspace, public, reader, and reporting, plus a synchronous standby that takes no reads.",
+          "tags": [
+            "ADR",
+            "replicas",
+            "read path"
+          ]
+        },
+        {
+          "title": "0022. The API routes each command type to its partition and derives new records' IDs from the request ID",
+          "type": "Markdown",
+          "filename": "docs/adr/0022-api-routes-commands-and-derives-new-record-ids.md",
+          "description": "cmd/api accepts only command types with a route; a new filing's ID is a UUID derived from the user and request ID, so a retry recovers the original command. Conflicts and dead commands each have a defined outcome.",
+          "tags": [
+            "ADR",
+            "api",
+            "queue"
+          ]
+        },
+        {
+          "title": "0026. Live updates from the write path reach sockets through the queue database",
+          "type": "Markdown",
+          "filename": "docs/adr/0026-live-updates-from-the-write-path.md",
+          "description": "Each API instance reads handed-off record changes and notices, waits for the outcome and the replica, checks who may read the record, and pushes changed and recordChanged events.",
+          "tags": [
+            "ADR",
+            "api",
+            "operations"
+          ]
+        },
+        {
+          "title": "0027. Hearings, deadlines, reads, and annotations on the write path, and the deferred UI items",
+          "type": "Markdown",
+          "filename": "docs/adr/0027-court-proceedings-reads-and-annotations-on-the-write-path.md",
+          "description": "Continue, vacate, and record hearings; satisfy and extend deadlines; the case reads, annotations, and a court notice inbox on the write path; form commands, a calendar grid, a light theme, and unread tasks.",
+          "tags": [
+            "ADR",
+            "api",
+            "ui"
+          ]
+        },
+        {
+          "title": "0032. Notices and service, archival PDF/A, and signed orders",
+          "type": "Markdown",
+          "filename": "docs/adr/0032-notices-service-archival-documents-and-signed-orders.md",
+          "description": "Historized addresses; notices served through counsel electronically or by mail through the outbox, confirmed by the delivery worker; proof of service by the clerk; PDF/A-2b archival copies drawn from the court's SVG; judges sign orders on the order page and clerks enter them through the case type's event.",
+          "tags": [
+            "ADR",
+            "forms",
+            "api"
+          ]
+        },
+        {
+          "title": "0031. The court ledger: fees, waivers, and payments",
+          "type": "Markdown",
+          "filename": "docs/adr/0031-court-ledger-fees-waivers-and-payments.md",
+          "description": "A balanced, append-only double-entry ledger in integer cents; fees from a fee schedule assessed on acceptance; waivers that cite an entered order; payments with receipts and no card data; reversals; the Payments view on the write path.",
+          "tags": [
+            "ADR",
+            "money",
+            "api"
+          ]
+        },
+        {
+          "title": "0030. The external reader service, appearances of counsel, and account enrollment",
+          "type": "Markdown",
+          "filename": "docs/adr/0030-external-reader-service-appearances-and-enrollment.md",
+          "description": "Staff and external accounts enrolled by audited commands; appearances of counsel as court events that admit attorneys through case_disclosure; a read-only reader service limited by external_* functions and its own OIDC client; a sign-out command; the court browser deferred.",
+          "tags": [
+            "ADR",
+            "security",
+            "api"
+          ]
+        },
+        {
+          "title": "0029. OIDC sign-in with server-side sessions",
+          "type": "Markdown",
+          "filename": "docs/adr/0029-oidc-sign-in-and-server-side-sessions.md",
+          "description": "A provider-neutral OIDC client with PKCE and an MFA assurance check; sessions kept by hash in the queue database with idle and absolute limits; same-origin checks for writes; fresh sign-in for break-glass.",
+          "tags": [
+            "ADR",
+            "security",
+            "api"
+          ]
+        },
+        {
+          "title": "0028. Sealing, audited reads, break-glass access, and the public projection",
+          "type": "Markdown",
+          "filename": "docs/adr/0028-sealing-audited-reads-and-the-public-projection.md",
+          "description": "One disclosure rule on every read path; seal, unseal, and expunge commands; audited reads before release; break-glass grants; the public projection kept by the processor and read through its own role.",
+          "tags": [
+            "ADR",
+            "security",
+            "api"
+          ]
+        },
+        {
+          "title": "0025. Issuing, review, filing into an open case, docketing, and hearings on the write path",
+          "type": "Markdown",
+          "filename": "docs/adr/0025-filing-into-open-cases-review-issue-docket-hearing.md",
+          "description": "filing.issue reserves the opening case's number and stores the court's documents; examiners question or recommend; packets file into open cases through a case type event; docket.addEntry and hearing.set are court events every case type has.",
+          "tags": [
+            "ADR",
+            "api",
+            "engine"
+          ]
+        },
+        {
+          "title": "0024. The real API fronts the development server while the workspace moves onto the write path",
+          "type": "Markdown",
+          "filename": "docs/adr/0024-gateway-and-filing-intake-on-the-write-path.md",
+          "description": "cmd/api -fallback passes what the write path does not cover to cmd/devserver and relays its events on one socket; filing submit, assign, return, and accept run in the processor, and acceptance opens the case through the engine from the packet's opens mapping.",
+          "tags": [
+            "ADR",
+            "api",
+            "development"
+          ]
+        },
+        {
+          "title": "0023. Case commands run through the engine in the command processor",
+          "type": "Markdown",
+          "filename": "docs/adr/0023-case-commands-through-the-engine.md",
+          "description": "caseType.publish, case.open, and case.event load the pinned case type version, let internal/engine decide, and write the outcome in one primary transaction; practice records go through a RecordStore per kind.",
+          "tags": [
+            "ADR",
+            "engine",
+            "queue"
+          ]
+        },
+        {
+          "title": "0019. Displays subscribe to the records they show, and flash when one changes",
+          "type": "Markdown",
+          "filename": "docs/adr/0019-record-change-subscriptions.md",
+          "description": "Each open list or record subscribes over the websocket; a write publishes record_changed through the outbox, and the display reloads and briefly highlights what changed.",
+          "tags": [
+            "ADR",
+            "websocket",
+            "pub/sub",
+            "live updates"
+          ]
+        },
+        {
+          "title": "0018. Notes, flags, annotations, and bookmarks live in annotation databases, written directly",
+          "type": "Markdown",
+          "filename": "docs/adr/0018-annotation-databases.md",
+          "description": "Users' own notes, flags, annotations, and bookmarks are not court transactions: they live in one annotation database per organization, written directly by the API.",
+          "tags": [
+            "ADR",
+            "annotation",
+            "notes",
+            "bookmarks"
+          ]
+        },
+        {
+          "title": "0017. Issue a personalized Windows court browser with CEF",
+          "type": "Markdown",
+          "filename": "docs/adr/0017-personalized-windows-court-browser.md",
+          "description": "Select CEF and record how a Windows browser build is assigned to one recipient.",
+          "tags": [
+            "ADR",
+            "CEF",
+            "authentication"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 0,
+        "y": 57,
+        "columns": 6
+      }
+    },
+    {
+      "label": "Research",
+      "footer": "The evidence behind the model",
+      "tiles": [
+        {
+          "title": "What the five reference systems tell us about court records",
+          "type": "Markdown",
+          "filename": "docs/reference-systems.md",
+          "description": "The canonical model uses one case record per docket. The sources below explain when work crosses that boundary, who can make a decision, and what evidence survives afterward.",
+          "tags": [
+            "reference",
+            "systems"
+          ]
+        },
+        {
+          "title": "Court systems research library",
+          "type": "Markdown",
+          "filename": "docs/research/README.md",
+          "description": "These five dossiers preserve the vocabulary and boundaries of their respective sources.",
+          "tags": [
+            "research",
+            "library"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 18,
+        "y": 35,
+        "columns": 2
+      }
+    },
+    {
+      "label": "Configuration",
+      "footer": "Examples of what a court configures",
+      "tiles": [
+        {
+          "title": "clerk.roles.json",
+          "type": "JSON",
+          "filename": "ui/roles/clerk.roles.json",
+          "description": "What each workspace role sees and may do, down to fields and records",
+          "tags": [
+            "roles",
+            "configuration"
+          ],
+          "thumbnail": "key"
+        },
+        {
+          "title": "1-guardianship.packet.yaml",
+          "type": "Text",
+          "filename": "definitions/forms/1-guardianship.packet.yaml",
+          "description": "The guardianship petition packet: its forms, the case it opens, and its parties",
+          "tags": [
+            "packet",
+            "guardianship"
+          ],
+          "thumbnail": "archive"
+        },
+        {
+          "title": "4-account.packet.yaml",
+          "type": "Text",
+          "filename": "definitions/forms/4-account.packet.yaml",
+          "description": "The conservator's account, reviewed by an examiner before acceptance",
+          "tags": [
+            "packet",
+            "account",
+            "review"
+          ],
+          "thumbnail": "checklist"
+        }
+      ],
+      "layout": {
+        "x": 9,
+        "y": 46,
+        "columns": 3
+      }
+    },
+    {
+      "label": "Binder",
+      "footer": "This documentation binder",
+      "tiles": [
+        {
+          "title": "Documentation binder",
+          "type": "Markdown",
+          "filename": "docs/binder.md",
+          "description": "The binder is a dashboard of the project's documents: tiles in groups, with search, that open each document rendered in place.",
+          "tags": [
+            "binder"
+          ]
+        }
+      ],
+      "layout": {
+        "x": 22,
+        "y": 46,
+        "columns": 1
+      }
+    }
+  ],
+  "navigation": {
+    "home": {
+      "label": "Home",
+      "icon": [
+        {
+          "tag": "path",
+          "attributes": {
+            "d": "M3 10 12 3l9 7v11h-6v-7H9v7H3V10Z"
+          }
+        }
+      ]
+    }
+  }
+}

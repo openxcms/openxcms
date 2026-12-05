@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-365",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-365",
+  "values": {
+    "case_number": "EX-2026-GC-411",
+    "conservatee": "Vale Kestrel",
+    "conservator": "Jamie Kestrel",
+    "receiving_state": "Nevada",
+    "order_date": "2026-11-20"
+  }
+}

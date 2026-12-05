@@ -1,0 +1,31 @@
+name: Clerk workspace
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      OPENXCMS_ENV: DEV
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/...
+      - name: Validate case type definitions and run their scenarios
+        run: go run ./cmd/defsim -q
+      - name: Validate the spec with its roles
+        run: go run ./cmd/uigen -spec ui/specs/clerk.ui.yaml -roles ui/roles/clerk.roles.json -check
+      - name: Validate the home page and demo specs
+        run: |
+          go run ./cmd/splashgen -check
+          go run ./cmd/demogen -check
+      - name: Install accessibility scanner
+        run: npm install --prefix "$RUNNER_TEMP/axe" --no-save --ignore-scripts axe-core@4.10.3
+      - name: Test the generated clerk UI in Chrome
+        run: |
+          export OPENXCMS_CHROME="$(command -v google-chrome)"
+          test -x "$OPENXCMS_CHROME"
+          export OPENXCMS_AXE="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+          go test ./tests/e2e/

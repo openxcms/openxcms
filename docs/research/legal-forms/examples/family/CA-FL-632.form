@@ -1,0 +1,12 @@
+{
+  "name": "CA-FL-632",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-632",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "obligor": "Robin Willow",
+    "support_recipient": "Sage Willow",
+    "payment_start_date": "2026-11-01",
+    "payment_destination": "Fictional State Disbursement Unit"
+  }
+}

@@ -1,0 +1,22 @@
+# Ask for a conservator of an adult: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-CONSERVATOR-PACKET
+title: "Ask for a conservator of an adult"
+description: "Petition and confidential supplemental information. The court issues the citation, the order, the notice of rights, and letters."
+caption: "Conservatorship of {conservatee.name}"
+filer: conservator.name
+queue: intake
+caseNumberPrefix: GC
+caseType: "Probate conservatorship"
+practice: guardianship_conservatorship
+parties:
+  - { role: "Proposed conservatee", name: conservatee.name }
+  - { role: "Petitioner (proposed conservator)", name: conservator.name }
+forms:
+  - form: CA-GC-310
+  - form: CA-GC-312
+issues:
+  - form: CA-GC-320
+  - form: CA-GC-340
+  - form: CA-GC-341
+  - form: CA-GC-350

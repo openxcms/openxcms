@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-150",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-150",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "minor_name": "Milo Alder",
+    "temporary_guardian": "Tamsin Alder",
+    "letters_type": [
+      "temporary_guardianship_of_person"
+    ],
+    "issuance_date": "2026-07-30",
+    "expiration_date": "2026-08-18"
+  }
+}

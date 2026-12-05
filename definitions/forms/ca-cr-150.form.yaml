@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form CR-150 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-150/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-150
+edition: 1
+revised: 2021-01-01
+title: "Certificate of Identity Theft: Judicial Finding of Factual Innocence"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-150 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+  caseNumber: court
+sections:
+  - heading: "Finding"
+    fields:
+      - { id: criminal_record_reference, label: "Arrest or record number", type: text, help: "Give the arrest or record number the finding concerns." }
+      - { id: finding, label: "Finding", type: checks, help: "The court's finding.",
+        options: [{ value: factual_innocence_due_to_identity_theft, label: "Factually innocent: identity theft" }] }
+  - heading: "Order"
+    fields:
+      - { id: certificate_date, label: "Date of certificate", type: date, shared: court.today, width: half, help: "The date the court issued the certificate." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

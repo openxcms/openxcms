@@ -1,0 +1,12 @@
+{
+  "name": "CA-PLD-C-010",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-PLD-C-010",
+  "values": {
+    "case_number": "EX-2026-CIV-106",
+    "plaintiff": "Apricot Thread Studio",
+    "defendant": "Silver Wren Fixtures",
+    "specific_denial": "Defendant denies that the delivery schedule was part of the signed agreement.",
+    "defense": "The parties agreed in writing to extend the delivery date."
+  }
+}

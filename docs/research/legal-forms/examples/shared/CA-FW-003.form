@@ -1,0 +1,17 @@
+{
+  "name": "CA-FW-003",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FW-003",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "applicant": "Avery Lark",
+    "decision": [
+      "granted"
+    ],
+    "waived_fees": [
+      "initial_filing",
+      "certified_copies"
+    ],
+    "order_date": "2026-07-14"
+  }
+}

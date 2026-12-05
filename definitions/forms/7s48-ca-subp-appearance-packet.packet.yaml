@@ -1,0 +1,13 @@
+# Subpoena a witness to a hearing: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-SUBP-APPEARANCE-PACKET
+title: "Subpoena a witness to a hearing"
+description: "A subpoena to appear and bring documents, for the clerk to issue."
+caption: "Subpoena: {plaintiff.name} v. {defendant.name}"
+filer: plaintiff.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-SUBP-002
+issues:
+  - form: CA-SUBP-002

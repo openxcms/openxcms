@@ -1,0 +1,28 @@
+# Demo rendition of Washington Courts form GDN T 702 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-GDN-T-702/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-GDN-T-702
+edition: 1
+revised: 2022-01-01
+title: "Provisional Order re: Petition to Transfer Guardianship/ Conservatorship to the Receiving State"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form GDN T 702 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: court
+sections:
+  - heading: "Transfer"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+      - { id: receiving_state, label: "State receiving the case", type: text, shared: transfer.state, help: "Name the state the case would transfer to." }
+      - { id: decision, label: "Decision", type: checks, help: "The decision on the request.",
+        options: [{ value: transfer_provisionally_granted, label: "Transfer provisionally granted" }, { value: transfer_denied, label: "Transfer denied" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

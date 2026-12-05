@@ -1,0 +1,11 @@
+# Demo use case for CA-GC-365 (ADR 0034).
+packetSpec: 5
+code: CA-GC-365-DEMO-PACKET
+title: "GC-365 — Final Order Confirming Transfer (California Conservatorship Jurisdiction Act)"
+description: "Final Order Confirming Transfer (California Conservatorship Jurisdiction Act)"
+caption: "GC-365 — Final Order Confirming Transfer (California Conservatorship Jurisdiction Act)"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-GC-365

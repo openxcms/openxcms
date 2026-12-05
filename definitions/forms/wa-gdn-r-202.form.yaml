@@ -1,0 +1,25 @@
+# Demo rendition of Washington Courts form GDN R 202 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-GDN-R-202/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-GDN-R-202
+edition: 1
+revised: 2022-07-01
+title: "Guardian/Conservator's Plan and Motion to Approve"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form GDN R 202 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, required: true, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: filer
+sections:
+  - heading: "Guardian or conservator"
+    fields:
+      - { id: guardian_conservator, label: "Guardian or conservator", type: text, required: true, shared: fiduciary.name, help: "Name the guardian or conservator who serves the individual." }
+  - heading: "Plan"
+    fields:
+      - { id: current_living_arrangement, label: "Current living arrangement", type: text, required: true, help: "Describe where and how the individual lives now." }
+      - { id: planned_services, label: "Planned services", type: textarea, required: true, help: "Describe the services planned for the individual." }
+      - { id: social_activities, label: "Social activities", type: text, help: "Describe the individual's social activities." }

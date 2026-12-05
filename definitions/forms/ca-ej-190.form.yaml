@@ -1,0 +1,19 @@
+# Demo rendition of California Judicial Council form EJ-190 (ADR 0034).
+formSpec: 4
+code: CA-EJ-190
+edition: 1
+revised: 2024-01-01
+title: "Application for and Renewal of Judgment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form EJ-190 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: judgment_creditor, label: "Judgment creditor", type: text, shared: filer.name, required: true, help: "Name the party entitled to collect the judgment." }
+    - { id: judgment_debtor, label: "Judgment debtor", type: text, help: "Name the party who owes payment under the judgment." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: judgment_date, label: "Date of judgment", type: date, help: "Use the date entered on the judgment in the case record." }
+      - { id: renewal_amount, label: "Amount to renew", type: money, help: "Enter the amount requested in the renewal, in dollars." }

@@ -1,0 +1,58 @@
+# Fictional test form: a general civil complaint.
+formSpec: 4
+code: CV-COMPLAINT
+edition: 1
+revised: 2026-07-01
+title: Complaint
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff_name, label: Plaintiff (the person or business suing), type: text, required: true, shared: filer.name, help: "Enter the full name of the person or business asking the court for relief." }
+    - { id: defendant_name, label: Defendant (the person or business being sued), type: text, required: true, shared: defendant.name, help: "Enter the full name of the person or business against whom the plaintiff is making the claims." }
+  caseNumber: court
+sections:
+  - heading: Plaintiff
+    fields:
+      - { id: plaintiff_address, label: Mailing address, type: text, required: true, shared: filer.address, help: "Give the plaintiff’s address for mail about the lawsuit." }
+      - { id: plaintiff_phone, label: Phone, type: tel, width: half, shared: filer.phone, help: "Give a telephone number where the plaintiff can be reached about the case." }
+      - { id: plaintiff_email, label: Email, type: email, width: half, shared: filer.email, help: "Give an email address where the plaintiff can be reached about the case." }
+  - heading: Defendant
+    fields:
+      - { id: defendant_address, label: Address where the defendant can be served, type: text, required: true, shared: defendant.address, help: "Give a location where the complaint and summons can be delivered to the defendant." }
+      - id: defendant_kind
+        help: "Identify what kind of person or organization is being sued. This helps describe the party to be served."
+        label: The defendant is
+        type: choice
+        required: true
+        options:
+          - { value: person, label: A person }
+          - { value: business, label: A business }
+          - { value: government, label: A public entity }
+  - heading: Claims
+    fields:
+      - id: claims
+        help: "Mark the kinds of claims the plaintiff is bringing. Use the facts field to explain the events behind them."
+        label: The plaintiff claims
+        type: checks
+        required: true
+        options:
+          - { value: contract, label: Breach of contract }
+          - { value: negligence, label: Negligence }
+          - { value: property_damage, label: Property damage }
+          - { value: unpaid_debt, label: Money owed }
+          - { value: other, label: Other }
+      - { id: incident_date, label: Date the claim arose, type: date, required: true, width: half, help: "Enter when the events giving rise to the claim occurred so the complaint establishes the timeline." }
+      - { id: incident_place, label: City where it happened, type: text, required: true, width: half, help: "Name the city where the events underlying the claim occurred." }
+      - { id: facts, label: What happened, type: textarea, lines: 8, required: true, help: "Describe who did what and how it affected the plaintiff. These events explain the basis for the claims and requested relief." }
+  - heading: Relief requested
+    fields:
+      - { id: amount_demanded, label: Amount demanded, type: money, required: true, width: half, shared: case.amount_demanded, help: "Enter the amount of money the plaintiff asks the court to award." }
+      - { id: jury_demand, label: The plaintiff demands a jury trial, type: check, help: "Mark this to include the plaintiff’s request for a jury trial in the complaint." }
+      - { id: other_relief, label: Other relief requested, type: textarea, lines: 3, help: "Describe any other result the plaintiff asks the court to order, such as directing someone to take a particular action." }
+  - heading: Verification
+    text:
+      - I declare under penalty of perjury under the laws of this state that the facts stated in this complaint are true and correct to the best of my knowledge.
+    fields:
+      - { id: declared_on, label: Date, type: date, required: true, width: third, help: "Enter the date on which the plaintiff verifies the information in the complaint." }

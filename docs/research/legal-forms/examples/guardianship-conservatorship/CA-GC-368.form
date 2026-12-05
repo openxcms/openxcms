@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-368",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-368",
+  "values": {
+    "case_number": "EX-2026-GC-412",
+    "conservatee": "Drew Hawthorn",
+    "conservator": "Stevie Hawthorn",
+    "transferring_state": "Arizona",
+    "order_date": "2026-11-24"
+  }
+}

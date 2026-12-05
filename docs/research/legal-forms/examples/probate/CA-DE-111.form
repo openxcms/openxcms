@@ -1,0 +1,16 @@
+{
+  "name": "CA-DE-111",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-DE-111",
+  "values": {
+    "case_number": "EX-2026-PR-601",
+    "decedent": "Maris Thistle",
+    "petitioner": "Drew Thistle",
+    "date_of_death": "2026-06-22",
+    "petition_type": [
+      "probate_of_will",
+      "letters_testamentary"
+    ],
+    "will_date": "2019-04-16"
+  }
+}

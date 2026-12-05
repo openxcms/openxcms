@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form CR-115 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-115/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-115
+edition: 1
+revised: 2020-01-01
+title: "Defendant's Statement of Assets"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-115 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+confidential: true
+caption:
+  style: matter
+  matter: "The People of the State of California v."
+  parties:
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Income"
+    fields:
+      - { id: employer, label: "Employer", type: text, help: "Name the current employer." }
+      - { id: monthly_income, label: "Monthly income", type: money, required: true, width: half, help: "Give your total monthly income." }
+  - heading: "Assets"
+    fields:
+      - { id: cash_assets, label: "Cash and accounts", type: money, required: true, width: half, help: "Give the value of cash and bank accounts." }
+      - { id: vehicle_description, label: "Vehicles", type: text, help: "Describe any vehicles you own." }

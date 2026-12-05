@@ -1,0 +1,4 @@
+#pragma once
+
+inline constexpr char kBuildId[] = "@COURT_BUILD_ID@";
+inline constexpr char kWorkspaceUrl[] = "@COURT_WORKSPACE_URL@";

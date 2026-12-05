@@ -1,0 +1,22 @@
+# Demo rendition of California Judicial Council form GC-385 (ADR 0034).
+formSpec: 4
+code: CA-GC-385
+edition: 1
+revised: 2019-01-01
+title: "Order Authorizing Conservator to Give Consent for Medical Treatment"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-385 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: respondent.name, help: "Name the person the conservatorship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: conservator, label: "Conservator", type: text, help: "Name the conservator identified in the court record." }
+      - { id: medical_authority, label: "Medical authority granted", type: textarea, help: "Describe the medical consent powers granted by the court." }
+      - { id: order_date, label: "Date of order", type: date, help: "Give the date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "Name the judge or other judicial officer who signs the order." }

@@ -1,0 +1,16 @@
+{
+  "name": "CA-CIV-110",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CIV-110",
+  "values": {
+    "case_number": "EX-2026-CIV-105",
+    "plaintiff": "Rowan Vale",
+    "defendant": "Marin Moss",
+    "dismissal_type": [
+      "without_prejudice"
+    ],
+    "scope": [
+      "entire_action"
+    ]
+  }
+}

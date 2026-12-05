@@ -1,0 +1,11 @@
+# Demo use case for CA-EJ-100 (ADR 0034).
+packetSpec: 3
+code: CA-EJ-100-DEMO-PACKET
+title: "EJ-100 — Acknowledgment of Satisfaction of Judgment"
+description: "Acknowledgment of Satisfaction of Judgment"
+caption: "EJ-100 — Acknowledgment of Satisfaction of Judgment"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-EJ-100

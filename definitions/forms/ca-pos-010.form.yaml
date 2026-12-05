@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form POS-010 from the research collection
+# (docs/research/legal-forms/civil/CA-POS-010/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-POS-010
+edition: 1
+revised: 2007-01-01
+title: "Proof of Service of Summons"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form POS-010 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Service"
+    fields:
+      - { id: person_served, label: "Person served", type: text, required: true, help: "Name the person or business served, and the agent who accepted service if any." }
+      - { id: documents_served, label: "Documents served", type: checks, required: true, help: "Choose each document delivered.",
+        options: [{ value: summons, label: "Summons" }, { value: complaint, label: "Complaint" }, { value: civil_case_cover_sheet, label: "Civil case cover sheet" }] }
+      - { id: service_method, label: "How the papers were served", type: checks, required: true, help: "Choose the method of service.",
+        options: [{ value: personal_service, label: "Personal service" }, { value: substituted_service, label: "Substituted service" }, { value: mail_acknowledgment, label: "Mail and acknowledgment" }] }
+      - { id: service_date, label: "Date served", type: date, required: true, width: half, help: "Give the date the papers were delivered." }
+      - { id: service_time, label: "Time served", type: text, width: half, help: "Give the time the papers were delivered." }
+      - { id: server_name, label: "Person who served", type: text, required: true, help: "Name the adult, not a party, who delivered the papers." }

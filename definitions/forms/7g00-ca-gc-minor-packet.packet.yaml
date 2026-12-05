@@ -1,0 +1,23 @@
+# Ask for a guardian of a minor: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-MINOR-PACKET
+title: "Ask for a guardian of a minor"
+description: "Petition, confidential guardian screening, and a relative's consent. The court issues the notice of hearing, the order, and letters."
+caption: "Guardianship of {minor.name}"
+filer: guardian.name
+queue: intake
+caseNumberPrefix: GC
+caseType: "Guardianship of a minor"
+practice: guardianship_conservatorship
+parties:
+  - { role: "Minor", name: minor.name }
+  - { role: "Petitioner (proposed guardian)", name: guardian.name }
+forms:
+  - form: CA-GC-210
+  - form: CA-GC-212
+  - form: CA-GC-211
+    optional: true
+issues:
+  - form: CA-GC-020
+  - form: CA-GC-240
+  - form: CA-GC-250

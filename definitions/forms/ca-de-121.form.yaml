@@ -1,0 +1,25 @@
+# Demo rendition of California Judicial Council form DE-121 from the research collection
+# (docs/research/legal-forms/probate/CA-DE-121/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-DE-121
+edition: 1
+revised: 2013-01-01
+title: "Notice of Petition to Administer Estate"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-121 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, required: true, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: court
+sections:
+  - heading: "Petition"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: representative.name, help: "Name the person who asks the court for an order on this form." }
+  - heading: "Hearing"
+    fields:
+      - { id: hearing_date, label: "Hearing date", type: date, courtUse: true, shared: court.hearing_date, width: half, help: "The date of the court hearing." }
+      - { id: hearing_time, label: "Hearing time", type: text, courtUse: true, shared: court.hearing_time, width: half, help: "The time of the hearing." }
+      - { id: department, label: "Department", type: text, courtUse: true, shared: court.hearing_room, width: half, help: "The courtroom or department of the hearing." }

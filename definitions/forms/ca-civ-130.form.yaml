@@ -1,0 +1,24 @@
+# Demo rendition of California Judicial Council form CIV-130 from the research collection
+# (docs/research/legal-forms/civil/CA-CIV-130/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CIV-130
+edition: 1
+revised: 2024-01-01
+title: "Notice of Entry of Judgment or Order"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CIV-130 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: "Plaintiff", type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Notice"
+    fields:
+      - { id: notifying_party, label: "Party giving notice", type: text, required: true, shared: filer.name, help: "Name the party who serves this notice of entry." }
+      - { id: document_type, label: "Document entered", type: checks, required: true, help: "Choose what the court entered.",
+        options: [{ value: judgment, label: "Judgment" }, { value: order, label: "Order" }] }
+      - { id: judgment_entry_date, label: "Date judgment entered", type: date, required: true, width: half, help: "The date the clerk entered the judgment." }
+      - { id: notice_service_date, label: "Date notice served", type: date, required: true, width: half, help: "The date the notice was served." }

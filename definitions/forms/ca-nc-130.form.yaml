@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form NC-130 from the research collection
+# (docs/research/legal-forms/civil/CA-NC-130/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-NC-130
+edition: 1
+revised: 2026-07-01
+title: "Decree Changing Name"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form NC-130 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of the petition of"
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+  caseNumber: court
+sections:
+  - heading: "Name change"
+    fields:
+      - { id: present_name, label: "Present name", type: text, help: "Give the name the person uses now." }
+      - { id: new_name, label: "New name", type: text, help: "Give the name the court orders." }
+  - heading: "Order"
+    fields:
+      - { id: decree_date, label: "Date of decree", type: date, shared: court.today, width: half, help: "The date the court signed the decree." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

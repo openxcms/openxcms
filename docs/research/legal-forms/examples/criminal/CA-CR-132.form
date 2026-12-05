@@ -1,0 +1,16 @@
+{
+  "name": "CA-CR-132",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-CR-132",
+  "values": {
+    "case_number": "EX-2026-CR-202",
+    "defendant": "Jamie Bracken",
+    "appealing_party": [
+      "defendant"
+    ],
+    "judgment_date": "2026-10-06",
+    "appeal_from": [
+      "judgment_after_trial"
+    ]
+  }
+}

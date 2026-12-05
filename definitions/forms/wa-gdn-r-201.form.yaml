@@ -1,0 +1,31 @@
+# Demo rendition of Washington Courts form GDN R 201 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-GDN-R-201/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-GDN-R-201
+edition: 1
+revised: 2022-01-01
+title: "Conservatorship Inventory"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form GDN R 201 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, required: true, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: filer
+sections:
+  - heading: "Conservator"
+    fields:
+      - { id: conservator, label: "Conservator", type: text, required: true, shared: fiduciary.name, help: "Name the conservator appointed by the court." }
+      - { id: inventory_date, label: "Valuation date", type: date, required: true, width: half, help: "Give the date on which the assets are valued." }
+  - heading: "Assets"
+    fields:
+      - { id: cash_and_deposits, label: "Cash and deposit accounts", type: money, required: true, width: half, help: "Give the value of cash and bank accounts on the valuation date." }
+      - { id: personal_property, label: "Personal property", type: money, required: true, width: half, help: "Give the value of household goods, vehicles, and other personal property." }
+      - { id: inventory_total, label: "Inventory total", type: money, required: true, width: half, help: "Give the total. It must equal the sum of the amounts above." }
+checks:
+  - id: totals
+    message: "The inventory total must equal the sum of the assets."
+    add: [cash_and_deposits, personal_property]
+    equals: inventory_total

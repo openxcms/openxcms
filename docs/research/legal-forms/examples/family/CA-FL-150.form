@@ -1,0 +1,13 @@
+{
+  "name": "CA-FL-150",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-150",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "declarant": "Robin Willow",
+    "employer": "Cloudberry Bindery",
+    "occupation": "Bookbinder",
+    "gross_monthly_income": "4100.00",
+    "monthly_rent": "1450.00"
+  }
+}

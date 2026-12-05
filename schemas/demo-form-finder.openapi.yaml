@@ -1,0 +1,51 @@
+openapi: 3.1.0
+info:
+  title: OPEN x CMS demo form finder
+  version: 1.0.0
+servers:
+  - url: /workspace/api/v1
+paths:
+  /public/form-finder:
+    post:
+      summary: Suggest fictional demo filing packets
+      description: Development only. The question is sent to OpenRouter for classification against the demo catalog.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [prompt]
+              properties:
+                prompt:
+                  type: string
+                  minLength: 1
+                  maxLength: 600
+      responses:
+        '200':
+          description: Available packet codes in relevance order, or an empty list when none match.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packets]
+                properties:
+                  packets:
+                    type: array
+                    maxItems: 3
+                    uniqueItems: true
+                    items:
+                      type: string
+        '400':
+          description: Invalid prompt or request envelope.
+        '403':
+          description: Cross-site request.
+        '415':
+          description: Request content type is not application/json.
+        '429':
+          description: The demo form finder is busy.
+        '502':
+          description: The AI provider did not return a usable response.
+        '503':
+          description: The form finder lacks a provider key or catalog.

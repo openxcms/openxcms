@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-312",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-312",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "proposed_conservatee": "Arden Moss",
+    "petitioner": "Finley Moss",
+    "functional_limitations": "Cannot reliably track account balances and recurring payments.",
+    "alternatives_considered": "Automatic bill pay and informal help were attempted."
+  }
+}

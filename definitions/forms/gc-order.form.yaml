@@ -1,0 +1,65 @@
+# Fictional court form: the order the court issues on a guardianship petition.
+# The court generates it from the filed petition; the judge completes the rest.
+formSpec: 4
+code: GC-ORDER
+edition: 1
+revised: 2026-07-01
+issuer: court
+title: Order Appointing Guardian or Conservator
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; it has no legal effect.
+caption:
+  style: matter
+  matter: In the matter of the guardianship or conservatorship of
+  parties:
+    - { id: respondent_name, label: Respondent, type: text, required: true, shared: respondent.name, help: "Identify the person to whom the appointment, powers, and retained rights in this order apply." }
+  caseNumber: court
+sections:
+  - heading: Hearing
+    fields:
+      - { id: hearing_date, label: Date of hearing, type: date, required: true, width: third, shared: court.hearing_date, help: "Enter the date of the hearing at which the appointment request was considered." }
+      - { id: hearing_room, label: Department, type: text, width: third, shared: court.hearing_room, help: "Identify the court department in which the hearing was held." }
+      - { id: petitioner_name, label: Petitioner, type: text, required: true, shared: filer.name, help: "Identify the person who asked the court to appoint a guardian or conservator." }
+  - heading: Findings
+    text:
+      - The respondent was personally served with the citation and the petition and was advised of their rights. Notice was given as the law requires.
+      - The court finds by clear and convincing evidence that the respondent needs the help ordered below, and that no less restrictive alternative would protect the respondent adequately.
+  - heading: Appointment
+    fields:
+      - { id: appointee_name, label: Appointed, type: text, required: true, shared: appointee.name, help: "Enter the name of the person the court is appointing under this order." }
+      - { id: appointee_address, label: Address, type: text, shared: appointee.address, help: "Record the mailing address of the person being appointed." }
+      - id: appointment_type
+        help: "Record the role or roles the court grants to the appointee. Guardianship concerns personal decisions and conservatorship concerns property or finances."
+        label: Appointed as
+        type: checks
+        required: true
+        shared: appointment.type
+        options:
+          - { value: guardian_person, label: A guardian of the person }
+          - { value: conservator_estate, label: A conservator of the estate }
+  - heading: Powers and limits
+    fields:
+      - id: powers
+        help: "Mark each authority granted by this order so the appointee can identify which decisions they may make."
+        label: Powers granted
+        type: checks
+        options:
+          - { value: residence, label: Choose residence }
+          - { value: medical, label: Consent to medical care }
+          - { value: finances, label: Manage income and accounts }
+          - { value: real_property, label: Sell real property with approval }
+      - { id: retained_rights, label: Rights the respondent keeps, type: textarea, lines: 3, help: "Describe the decisions or rights the respondent retains under this order." }
+  - heading: Bond and letters
+    fields:
+      - { id: estate_value, label: Estimated value of the estate, type: money, width: half, shared: estate.value, help: "Record the estimated value of the assets covered by the order, which helps document the financial scope of the appointment." }
+      - { id: bond_amount, label: Bond required, type: money, width: half, help: "Enter the amount of any bond required by this order to protect the estate." }
+      - { id: letters, label: Letters of office issue when the appointee files the bond and an acceptance of office., type: check, help: "Mark this to record the stated conditions for issuing letters of office, which document the appointee’s authority." }
+  - heading: Reports
+    text:
+      - The appointee must file an inventory, then a report on the respondent's wellbeing and an accounting of the estate every year on the anniversary of this order.
+    fields:
+      - { id: inventory_due, label: Inventory due, type: date, width: half, shared: court.report_due, help: "Enter the deadline for the appointee to file the initial inventory of property." }
+  - heading: Judicial officer
+    fields:
+      - { id: judge, label: Judicial officer, type: text, required: true, width: half, shared: court.judge, help: "Identify the judicial officer making the appointment and setting its terms." }
+      - { id: ordered_on, label: Date, type: date, required: true, width: half, shared: court.today, help: "Enter the date the judicial officer makes the appointment order." }

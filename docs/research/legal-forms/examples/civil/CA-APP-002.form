@@ -1,0 +1,14 @@
+{
+  "name": "CA-APP-002",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-APP-002",
+  "values": {
+    "case_number": "EX-2026-CIV-111",
+    "appellant": "Ash Whitethorn",
+    "respondent": "Fable Alder Studio",
+    "judgment_date": "2026-10-30",
+    "appeal_scope": [
+      "entire_judgment"
+    ]
+  }
+}

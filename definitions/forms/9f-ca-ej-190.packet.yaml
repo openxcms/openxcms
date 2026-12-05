@@ -1,0 +1,11 @@
+# Demo use case for CA-EJ-190 (ADR 0034).
+packetSpec: 3
+code: CA-EJ-190-DEMO-PACKET
+title: "EJ-190 — Application for and Renewal of Judgment"
+description: "Application for and Renewal of Judgment"
+caption: "EJ-190 — Application for and Renewal of Judgment"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-EJ-190

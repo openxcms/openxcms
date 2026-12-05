@@ -1,0 +1,31 @@
+# Demo rendition of Washington Courts form GDN C 602 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-GDN-C-602/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-GDN-C-602
+edition: 1
+revised: 2022-01-01
+title: "Order Closing Guardianship and/or Conservatorship and Discharging Guardian and/or Conservator/Death of Individual / Capacity Returned"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form GDN C 602 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: court
+sections:
+  - heading: "Closing"
+    fields:
+      - { id: guardian_conservator, label: "Guardian or conservator", type: text, shared: fiduciary.name, help: "Name the guardian or conservator who serves the individual." }
+      - { id: closing_reason, label: "Reason for closing", type: checks, help: "The reason the case closes.",
+        options: [{ value: capacity_returned, label: "Capacity restored" }, { value: death, label: "Death of the individual" }, { value: estate_exhausted, label: "Estate exhausted" }] }
+      - { id: final_report, label: "Final report", type: checks, help: "The decision on the final report.",
+        options: [{ value: approved, label: "Approved" }, { value: denied, label: "Denied" }] }
+      - { id: discharge, label: "Discharge", type: checks, help: "Whether the guardian or conservator is discharged.",
+        options: [{ value: granted, label: "Granted" }, { value: denied, label: "Denied" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

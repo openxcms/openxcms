@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form GC-340 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-340/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-340
+edition: 1
+revised: 2016-01-15
+title: "Order Appointing Probate Conservator"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-340 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: conservatee, label: "Conservatee", type: text, shared: conservatee.name, help: "Name the adult under conservatorship." }
+  caseNumber: court
+sections:
+  - heading: "Appointment"
+    fields:
+      - { id: appointed_conservator, label: "Conservator appointed", type: text, shared: conservator.name, help: "Name the person the court appoints as conservator." }
+      - { id: appointment_scope, label: "Appointment of", type: checks, shared: conservatorship.scope, help: "Choose what the appointment covers.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }
+      - { id: bond_amount, label: "Bond", type: money, width: half, help: "The amount of the conservator's bond." }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

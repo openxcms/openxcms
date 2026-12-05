@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d0f14">
+<title>{{tr .S.Title}}</title>
+<meta name="description" content="{{tr .S.Description}}">
+<meta property="og:title" content="{{tr .S.Title}}">
+<meta property="og:description" content="{{tr .S.Description}}">
+<meta property="og:type" content="website">
+<link rel="icon" href="{{.Favicon}}">
+<link rel="stylesheet" href="splash.css">
+</head>
+<body>
+<a class="skip" href="#main">{{tr "Skip to content"}}</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="./" aria-label="{{tr "OPEN x CMS home"}}">{{.Logo}}<span>OPEN <em>x</em> CMS</span></a>
+    <nav class="top-nav" aria-label="{{tr "Site"}}">
+      <a class="nav-section" href="#{{.S.Free.ID}}">{{tr .S.Free.Kicker}}</a>
+      <a class="nav-section" href="#{{.S.Trust.ID}}">{{tr .S.Trust.Kicker}}</a>
+      <a class="nav-section" href="#{{.S.Contribute.ID}}">{{tr .S.Contribute.Kicker}}</a>
+      <a class="nav-link" href="{{.Docs}}">{{tr .S.Nav.Docs}}</a>
+      <a class="nav-link" href="{{.Download}}">{{tr .S.Nav.Download}}</a>
+      <a class="btn btn-primary btn-sm" href="{{.Try}}" data-cta="try-nav">{{tr .S.Nav.Try}}</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="wrap hero-in">
+    <div class="hero-copy">
+      <p class="eyebrow">{{tr .S.Hero.Eyebrow}}</p>
+      <h1 id="hero-title">{{tr .S.Hero.Title}}</h1>
+      <p class="lead">{{tr .S.Hero.Lead}}</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="{{.Try}}" data-cta="try">{{tr .S.Hero.Try}}<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-ghost" href="{{.Docs}}" data-cta="docs">{{tr .S.Hero.Docs}}</a>
+        <a class="btn btn-ghost" href="{{.Download}}" data-cta="download">{{tr .S.Hero.Download}}</a>
+      </div>
+      {{with .S.Hero.TryNote}}<p class="cta-note">{{tr .}}</p>{{end}}
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="-20 -20 128 128" class="mark">
+        <defs>
+          <linearGradient id="mark-stroke" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#9ec5ff"/><stop offset=".55" stop-color="#6aa8ff"/><stop offset="1" stop-color="#7ee0c3"/>
+          </linearGradient>
+          <radialGradient id="mark-fill" cx=".5" cy=".42" r=".6">
+            <stop offset="0" stop-color="#6aa8ff" stop-opacity=".28"/><stop offset="1" stop-color="#6aa8ff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle class="orbit o1" cx="44" cy="44" r="58"/>
+        <circle class="orbit o2" cx="44" cy="44" r="50"/>
+        <path class="mark-fill" d="{{.LogoPath}}" fill="url(#mark-fill)"/>
+        <path class="mark-line" d="{{.LogoPath}}" stroke="url(#mark-stroke)" pathLength="100"/>
+        <g class="mark-echo">
+          <path d="{{.LogoPath}}" transform="translate(44 44) scale(.64) translate(-44 -44)"/>
+          <path d="{{.LogoPath}}" transform="translate(44 44) scale(.3) translate(-44 -44)"/>
+        </g>
+      </svg>
+      <div class="chip chip-a"><span class="dot ok"></span>{{tr "Committed"}} · LSN 0/3A1F2C8</div>
+      <div class="chip chip-b"><span class="dot"></span>{{tr "Audit entry recorded"}}</div>
+    </div>
+  </div>
+  {{with .S.Stats}}
+  <div class="wrap">
+    <dl class="stats">
+      {{range .}}<div class="stat"><dt>{{tr .Label}}</dt><dd>{{tr .Value}}</dd></div>
+      {{end}}
+    </dl>
+  </div>
+  {{end}}
+</section>
+
+{{with .S.Free}}
+<section class="band" id="{{.ID}}" aria-labelledby="{{.ID}}-title">
+  <div class="wrap">
+    <div class="intro">
+      <p class="kicker">{{tr .Kicker}}</p>
+      <h2 id="{{.ID}}-title">{{tr .Heading}}</h2>
+      <p class="lead">{{tr .Lead}}</p>
+    </div>
+    <ul class="cards cards-2">
+      {{range .Points}}<li class="card">{{if .Icon}}<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">{{icon .Icon}}</svg></span>{{end}}<h3>{{tr .Title}}</h3><p>{{tr .Text}}</p></li>
+      {{end}}
+    </ul>
+  </div>
+</section>
+{{end}}
+
+{{with .S.Trust}}
+<section class="band band-alt" id="{{.ID}}" aria-labelledby="{{.ID}}-title">
+  <div class="wrap split">
+    <div>
+      <p class="kicker">{{tr .Kicker}}</p>
+      <h2 id="{{.ID}}-title">{{tr .Heading}}</h2>
+      <p class="lead">{{tr .Lead}}</p>
+      <ul class="points">
+        {{range .Points}}<li>{{if .Icon}}<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">{{icon .Icon}}</svg></span>{{end}}<div><h3>{{tr .Title}}</h3><p>{{tr .Text}}</p></div></li>
+        {{end}}
+      </ul>
+    </div>
+    {{if .Trail}}
+    <figure class="trail" aria-labelledby="trail-title">
+      <figcaption id="trail-title"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{{tr .TrailTitle}}</figcaption>
+      <ol>
+        {{range $i, $e := .Trail}}<li style="--i:{{$i}}"><time>{{.Time}}</time><span class="step"><strong>{{tr .Label}}</strong><span>{{tr .Detail}}</span></span></li>
+        {{end}}
+      </ol>
+      <p class="trail-foot"><svg viewBox="0 0 24 24" aria-hidden="true">{{icon "shield"}}</svg>{{tr "case_event + audit_entry · one transaction"}}</p>
+    </figure>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+{{with .S.Features}}
+<section class="band" id="{{.ID}}" aria-labelledby="{{.ID}}-title">
+  <div class="wrap">
+    <div class="intro">
+      <p class="kicker">{{tr .Kicker}}</p>
+      <h2 id="{{.ID}}-title">{{tr .Heading}}</h2>
+    </div>
+    <ul class="cards cards-4">
+      {{range .Items}}<li class="card card-sm">{{if .Icon}}<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">{{icon .Icon}}</svg></span>{{end}}<h3>{{tr .Title}}</h3><p>{{tr .Text}}</p></li>
+      {{end}}
+    </ul>
+  </div>
+</section>
+{{end}}
+
+{{with .S.Areas}}
+<section class="band band-alt" id="{{.ID}}" aria-labelledby="{{.ID}}-title">
+  <div class="wrap">
+    <div class="intro">
+      <p class="kicker">{{tr .Kicker}}</p>
+      <h2 id="{{.ID}}-title">{{tr .Heading}}</h2>
+      <p class="lead">{{tr .Lead}}</p>
+    </div>
+    <ol class="areas">
+      {{range .Items}}<li class="area{{if .Current}} current{{end}}"><span class="node" aria-hidden="true"></span><span class="area-name">{{tr .Name}}</span><span class="area-status">{{tr .Status}}</span></li>
+      {{end}}
+    </ol>
+  </div>
+</section>
+{{end}}
+
+{{with .S.Contribute}}
+<section class="band" id="{{.ID}}" aria-labelledby="{{.ID}}-title">
+  <div class="wrap">
+    <div class="contribute">
+      <div class="intro">
+        <p class="kicker">{{tr .Kicker}}</p>
+        <h2 id="{{.ID}}-title">{{tr .Heading}}</h2>
+        <p class="lead">{{tr .Lead}}</p>
+      </div>
+      <ul class="cards cards-3">
+        {{range $i, $p := .Points}}<li class="card card-num"><span class="num" aria-hidden="true">0{{inc $i}}</span><h3>{{tr .Title}}</h3><p>{{tr .Text}}</p></li>
+        {{end}}
+      </ul>
+      <div class="ctas">
+        <a class="btn btn-primary" href="{{$.Docs}}">{{tr .Docs}}</a>
+        <a class="btn btn-ghost" href="{{$.Try}}">{{tr $.S.Hero.Try}}</a>
+      </div>
+    </div>
+  </div>
+</section>
+{{end}}
+
+<section class="band band-alt" id="{{.S.Download.ID}}" aria-labelledby="{{.S.Download.ID}}-title">
+  <div class="wrap">
+    <div class="get">
+      <div>
+        <p class="kicker">{{tr .S.Download.Kicker}}</p>
+        <h2 id="{{.S.Download.ID}}-title">{{tr .S.Download.Heading}}</h2>
+        <p class="lead">{{tr .S.Download.Lead}}</p>
+        <div class="ctas">
+          {{if .External}}<a class="btn btn-primary" href="{{.Download}}" data-cta="source">{{tr .S.Download.Button}}</a>
+          {{else}}<p class="pending">{{tr .S.Download.Pending}}</p>{{end}}
+          <a class="btn btn-ghost" href="{{.Try}}">{{tr .S.Hero.Try}}</a>
+          <a class="btn btn-ghost" href="{{.Docs}}">{{tr .S.Hero.Docs}}</a>
+        </div>
+      </div>
+      {{with .S.Download.Requirements}}
+      <div class="req">
+        <ul>{{range .}}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{tr .}}</li>{{end}}</ul>
+        {{with $.S.Download.License}}<p class="license">{{tr .}}</p>{{end}}
+      </div>
+      {{end}}
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="brand" href="./">{{.Logo}}<span>OPEN <em>x</em> CMS</span></a>
+    <p>{{tr .S.Footer.Text}} {{tr .S.Footer.License}}</p>
+    <nav class="foot-nav" aria-label="{{tr "Footer"}}">
+      <a href="{{.Try}}">{{tr .S.Nav.Try}}</a>
+      <a href="{{.Docs}}">{{tr .S.Nav.Docs}}</a>
+      <a href="{{.Download}}">{{tr .S.Nav.Download}}</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

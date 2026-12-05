@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form CR-160 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-160/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-160
+edition: 1
+revised: 2026-01-01
+title: "Criminal Protective Order—Domestic Violence (CLETS—CPO)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-160 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: protected_person, label: "Protected person", type: text, shared: protected.name, help: "Name the person the order protects." }
+    - { id: restrained_person, label: "Restrained person", type: text, shared: restrained.name, help: "Name the person the order restrains." }
+  caseNumber: court
+sections:
+  - heading: "Orders"
+    fields:
+      - { id: orders, label: "Orders", type: checks, help: "The orders the court makes.",
+        options: [{ value: no_contact, label: "No contact" }, { value: stay_away, label: "Stay away" }, { value: no_firearms, label: "No firearms" }] }
+      - { id: stay_away_yards, label: "Stay-away distance (yards)", type: number, width: half, help: "The distance the restrained person must stay away." }
+      - { id: expiration_date, label: "Expiration date", type: date, width: half, help: "The date the order ends unless extended." }
+  - heading: "Order"
+    fields:
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

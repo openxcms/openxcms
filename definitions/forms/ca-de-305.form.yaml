@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form DE-305 (ADR 0034).
+formSpec: 4
+code: CA-DE-305
+edition: 1
+revised: 2026-01-01
+title: "Affidavit Re Real Property of Small Value"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form DE-305 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Estate of"
+  parties:
+    - { id: decedent, label: "Decedent", type: text, shared: decedent.name, help: "Give the full name of the person who died." }
+  caseNumber: filer
+sections:
+  - heading: "Details"
+    fields:
+      - { id: affiant, label: "Affiant", type: text, shared: filer.name, required: true, help: "Name the person making the sworn statement." }
+      - { id: death_date, label: "Date of death", type: date, help: "Use the date of death shown on the death record." }
+      - { id: property_description, label: "Property description", type: textarea, help: "Describe the real property interest covered by the affidavit." }
+      - { id: appraised_value, label: "Appraised value", type: money, help: "Enter the appraised value of the interest, in dollars." }

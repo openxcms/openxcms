@@ -1,0 +1,14 @@
+{
+  "name": "CA-GC-341",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-341",
+  "values": {
+    "case_number": "EX-2026-GC-404",
+    "conservatee": "Arden Moss",
+    "conservator": "Finley Moss",
+    "conservatorship_scope": [
+      "estate"
+    ],
+    "notice_date": "2026-09-09"
+  }
+}

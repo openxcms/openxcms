@@ -1,0 +1,1197 @@
+# Clerk workspace for the Guardian & Conservatorship pilot.
+# Format: docs/ui-specification.md · Schema: schemas/ui-spec.v1.schema.json
+# Generate: go run ./cmd/uigen -spec ui/specs/clerk.ui.yaml -preview ui/preview/clerk.preview.json -out web/dist/clerk
+# Dev deployment to https://openxcms.org/workspace/: scripts/deploy-dev.sh
+uiSpec: 1
+
+app:
+  id: clerk
+  productName: OPEN x CMS
+  title: Clerk workspace
+  lang: en
+  timeZone: America/Los_Angeles
+  currency: USD
+
+theme: dark
+
+shell:
+  menuBar:
+    - id: file
+      label: File
+      items:
+        - command: filing.new
+        - command: case.open
+        - separator: true
+        - command: app.print
+        - separator: true
+        - command: app.signOut
+    - id: edit
+      label: Edit
+      items:
+        - command: app.search
+        - command: app.refresh
+    - id: view
+      label: View
+      items:
+        - command: go.dashboard
+        - command: go.queues
+        - command: go.cases
+        - command: go.parties
+        - command: go.hearings
+        - command: go.week
+        - command: go.payments
+        - command: go.messages
+        - separator: true
+        - command: app.theme
+    - id: case
+      label: Case
+      items:
+        - command: filing.accept
+        - command: filing.return
+        - separator: true
+        - command: hearing.set
+        - command: docket.addEntry
+        - command: deadline.satisfy
+        - command: deadline.extend
+        - command: filing.account
+        - command: service.record
+        - separator: true
+        - command: order.sign
+        - command: order.enter
+        - separator: true
+        - command: case.seal
+        - command: case.unseal
+        - command: case.expunge
+        - command: access.breakGlass
+    - id: tools
+      label: Tools
+      items:
+        - command: task.assignToMe
+        - command: app.settings
+    - id: help
+      label: Help
+      items:
+        - command: app.shortcuts
+        - command: app.about
+
+  search:
+    placeholder: Search cases and parties
+    lookup:                         # results on every keypress
+      source: "/api/v1/search?q={query}"
+      title: "{title}"
+      subtitle: "{subtitle}"
+      kind: "{kindLabel}"
+      icon: "{icon}"
+      empty: No cases or parties match
+    open:                           # a party opens in Parties; anything else in Cases
+      - { when: { field: kind, equals: party }, view: parties, pane: list, id: "{id}" }
+      - { view: cases, pane: list, id: "{caseId}" }
+
+  user:
+    source: /api/v1/me
+    label: "{displayName}"
+    initials: "{initials}"
+    avatar: "{avatarUrl}"
+    devSwitch:                      # development builds only (OPENXCMS_ENV=DEV)
+      source: /api/v1/dev/users
+      session: /api/v1/dev/session
+      id: "{userId}"
+      detail: "{roleTitle}"
+
+  rail:
+    - { id: dashboard, icon: home, label: Dashboard, view: dashboard }
+    - { id: queues, icon: inbox, label: Work queues, view: queues }
+    - { id: cases, icon: folder, label: Cases, view: cases }
+    - { id: parties, icon: people, label: Parties, view: parties }
+    - { id: hearings, icon: calendar, label: Hearings, view: hearings }
+    - { id: week, icon: grid, label: Hearing week, view: week }
+    - { id: payments, icon: cash, label: Payments, view: payments }
+    - id: messages
+      icon: chat
+      label: Messages
+      view: messages
+      badge: { source: /api/v1/notices, value: "{count}" }   # unread messages and unseen notes
+  railBottom:
+    - { id: settings, icon: settings, label: Settings, command: app.settings }
+
+  # Bookmarks: the user's own marks on records, stored as user notes. Detail
+  # panes with a bookmark show a toggle; the Bookmarks tile lists them.
+  bookmarks:
+    source: /api/v1/bookmarks
+    command: record.bookmark
+
+  statusBar:
+    source: /api/v1/status
+    left:
+      - { icon: dot, text: "{connection}", tone: success }
+      - { text: "Replica lag {replicaLagMs} ms" }
+    right:
+      - { text: "{court}" }
+
+commands:
+  # Navigation (Ctrl+Shift+1..4 are assigned to the rail automatically)
+  go.dashboard: { label: Dashboard, icon: home, view: dashboard }
+  go.queues: { label: Work queues, icon: inbox, view: queues }
+  go.cases: { label: Cases, icon: folder, view: cases }
+  go.parties: { label: Parties, icon: people, view: parties }
+  go.hearings: { label: Hearings, icon: calendar, view: hearings }
+  go.week: { label: Hearing week, icon: grid, view: week }
+  go.payments: { label: Payments, icon: cash, view: payments }
+  go.messages: { label: Messages, icon: chat, view: messages }
+
+  # Built-in actions
+  app.search: { label: Search, icon: search, shortcut: Ctrl+E, action: focusSearch }
+  app.refresh: { label: Refresh, icon: refresh, shortcut: F5, action: refresh }
+  app.print: { label: Print, icon: print, shortcut: Ctrl+P, action: print }
+  app.signOut: { label: Sign out, icon: signout, action: signOut }
+  app.settings: { label: Settings, icon: settings, action: settings }
+  app.theme: { label: Light or dark theme, icon: dot, action: toggleTheme }
+  app.shortcuts: { label: Keyboard shortcuts, icon: help, shortcut: "Shift+?", action: shortcuts }
+  app.about: { label: About OPEN x CMS, icon: help, action: about }
+
+  # Court commands (sent to the command API)
+  # New filing opens the court forms page (cmd/formgen) for counter intake.
+  filing.new: { label: New filing, icon: add, shortcut: Alt+N, href: forms/ }
+  filing.account:                   # a court form, filled in from the selected case
+    label: File an account
+    icon: doc
+    form: { href: forms/, packet: GC-ACCOUNT-PACKET, values: { case.number: "{caseNumber}" } }
+    enabledWhen: { pane: list }
+  case.open: { label: Open case, icon: folder, shortcut: Ctrl+O, action: focusSearch }
+  # Everyday processes, started from the dashboard's Quick actions.
+  start.review: { label: Review filings, icon: inbox, view: queues }
+  start.calendar: { label: Hearing calendar, icon: calendar, view: hearings }
+  start.payment: { label: Take a payment, icon: cash, view: payments }
+  # effect: what a command does to records, so roles can allow it
+  # (ui/roles/clerk.roles.json, docs/roles.md). Accepting a filing opens a case.
+  filing.accept:
+    label: Accept
+    icon: check
+    shortcut: Ctrl+Enter
+    api: filing.accept
+    effect: { object: court_case, action: create }
+    enabledWhen: { pane: list, field: status, in: [awaiting_review] }
+  # Issue documents: the court's documents for a filing made on the forms
+  # page (summons or citation with the court's part completed, draft orders).
+  filing.assignJudge:
+    label: Assign presiding judge
+    icon: person
+    api: filing.assignJudge
+    enabledWhen: &assignmentReady { pane: list, field: assignmentState, in: [ready] }
+    dialog: &assignmentDialog
+      title: Assign presiding judge
+      submit: Assign
+      fields:
+        - name: judgeId
+          type: choice
+          label: Judicial officer
+          required: true
+          optionsFrom: { pane: reading, rows: judges, value: "{id}", label: "{name}", empty: No active judges available. }
+  case.assignJudge:
+    label: Assign presiding judge
+    icon: person
+    api: case.assignJudge
+    effect: { object: court_case, action: edit, fields: [judge] }
+    enabledWhen: *assignmentReady
+    dialog: *assignmentDialog
+  filing.issue:
+    label: Issue documents
+    icon: doc
+    api: filing.issue
+    enabledWhen: { pane: list, field: issueState, in: [ready] }
+  # Return: the filing goes back to the filer, who is told the reason.
+  filing.return:
+    label: Return
+    icon: return
+    api: filing.return
+    enabledWhen: { pane: list, field: status, in: [awaiting_review] }
+    dialog:
+      title: Return this filing to the filer
+      submit: Return
+      fields:
+        - name: reason
+          type: textarea
+          label: Reason for the filer
+          placeholder: What the filer needs to correct before filing again
+          required: true
+  # Review: an examiner's review of a filing whose packet requires one, such
+  # as a conservator's account, before the clerk may accept it.
+  review.recommend:
+    label: Recommend approval
+    icon: check
+    api: review.recommend
+    enabledWhen: { pane: list, field: reviewState, in: [pending, questioned] }
+    dialog:
+      title: Recommend approval
+      submit: Recommend
+      fields:
+        - name: text
+          type: textarea
+          label: Findings
+          placeholder: What you checked and what you found
+          required: true
+  review.question:
+    label: Ask the filer
+    icon: chat
+    api: review.question
+    enabledWhen: { pane: list, field: reviewState, in: [pending, questioned] }
+    dialog:
+      title: Ask the filer
+      submit: Send questions
+      fields:
+        - name: text
+          type: textarea
+          label: Questions for the filer
+          placeholder: What the filer needs to explain or correct
+          required: true
+  # History: the selected record's changes; choosing one shows that time slice.
+  record.history:
+    label: History
+    icon: clock
+    action: history
+    enabledWhen: { pane: list }
+  # Annotate: change shown values; stored as user notes (table, row, column).
+  # Bookmark: a toggle beside Flag in a record's actions, the user's own and
+  # never shared. It sends { table, row, on } and shows a filled ribbon, and
+  # aria-pressed, while the record is bookmarked.
+  record.bookmark:
+    label: Bookmark
+    icon: bookmark
+    api: bookmark.set
+    quiet: true
+    enabledWhen: { pane: list }
+  record.annotate:
+    label: Annotate
+    icon: edit
+    api: annotation.set
+    annotate: true
+    enabledWhen: { pane: list, permission: annotate }
+
+  # Flag: a user note marked as a flag, optionally to chosen users or groups
+  # (otherwise to all users). One dialog, shared by tasks, cases, and parties.
+  flag.task:
+    label: Flag
+    icon: flag
+    api: note.flag
+    enabledWhen: { pane: list }
+    input: { table: task }
+    dialog: &flagDialog
+      title: Flag for attention
+      submit: Flag
+      fields:
+        - name: text
+          type: textarea
+          label: Message
+          placeholder: What needs attention?
+          required: true
+        - name: recipients
+          type: recipients
+          label: Flag to (optional)
+          placeholder: Search users and groups
+          hint: Leave empty to flag to all users.
+          lookup:
+            source: "/api/v1/recipients?q={query}"
+            title: "{title}"
+            subtitle: "{subtitle}"
+            kind: "{kindLabel}"
+            icon: "{icon}"
+            empty: No users or groups match
+  flag.case:
+    label: Flag
+    icon: flag
+    api: note.flag
+    enabledWhen: { pane: list }
+    input: { table: court_case }
+    dialog: *flagDialog
+  flag.party:
+    label: Flag
+    icon: flag
+    api: note.flag
+    enabledWhen: { pane: list }
+    input: { table: party }
+    dialog: *flagDialog
+  task.assignToMe:
+    label: Assign to me
+    icon: assign
+    api: task.assign
+    enabledWhen: { pane: list }
+  hearing.set:
+    label: Set hearing
+    icon: calendarAdd
+    api: hearing.set
+    effect: { object: hearing, action: create }
+    enabledWhen: { pane: list }
+  hearing.vacate:
+    label: Vacate
+    icon: close
+    api: hearing.vacate
+    confirm: Vacate this hearing and remove it from the calendar?
+    effect: { object: hearing, action: delete }
+    enabledWhen: { pane: list, field: status, in: [scheduled] }
+  docket.addEntry:
+    label: Add docket entry
+    icon: doc
+    api: docket.addEntry
+    effect: { object: docket_entry, action: create }
+    enabledWhen: { pane: list }
+    dialog:
+      title: Add docket entry
+      submit: Add entry
+      fields:
+        - name: text
+          type: textarea
+          label: Entry
+          placeholder: The entry as it should read on the docket
+          required: true
+  # Money (ADR 0031): payments in integer cents on the court's ledger. Card
+  # payments come from the payment processor, never typed in here.
+  payment.record:
+    label: Record payment
+    icon: cash
+    api: payment.record
+    effect: { object: payment, action: create }
+    enabledWhen: { pane: list, field: balanceDue.amount, truthy: true }
+    dialog:
+      title: Record payment
+      submit: Record
+      fields:
+        - name: amount
+          type: text
+          label: Amount
+          placeholder: Such as 435.00
+          hint: An amount over the balance is kept unapplied for the payer.
+          required: true
+        - name: method
+          type: choice
+          label: Method
+          required: true
+          options:
+            - { value: cash, label: Cash }
+            - { value: check, label: Check }
+            - { value: money_order, label: Money order }
+        - name: checkNumber
+          type: text
+          label: Check or money order number
+        - name: payerName
+          type: text
+          label: Paid by
+          placeholder: Leave blank if the account's payer paid
+  fee.waive:
+    label: Waive fee
+    icon: check
+    api: fee.waive
+    effect: { object: payment, action: create }
+    enabledWhen: { pane: list, field: balanceDue.amount, truthy: true }
+    dialog:
+      title: Waive fee
+      submit: Waive
+      fields:
+        - name: orderDocument
+          type: choice
+          label: Order granting the waiver
+          required: true
+          optionsFrom: { pane: reading, rows: orders, value: "{document}", label: "{title} · {status}", empty: No order is entered on this case. A judge signs the fee waiver order first. }
+  ledger.reverse:
+    label: Reverse payment
+    icon: return
+    api: ledger.reverse
+    effect: { object: payment, action: create }
+    enabledWhen: { pane: list }
+    dialog:
+      title: Reverse payment
+      submit: Reverse
+      fields:
+        - name: transactionId
+          type: choice
+          label: Payment
+          required: true
+          optionsFrom: { pane: reading, rows: reversible, value: "{payment}", label: "{date|date} · {text}", empty: This account has no payment to reverse. }
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Such as a check returned unpaid
+          required: true
+  # Orders (ADR 0032): the judge signs on the order page; the clerk enters.
+  order.sign:
+    label: Sign an order
+    icon: doc
+    form: { href: orders/, packet: GC-ORDER-PACKET, values: { case.id: "{id}", case.number: "{caseNumber}" } }
+    enabledWhen: { pane: list }
+  order.enter:
+    label: Enter order
+    icon: check
+    api: order.enter
+    effect: { object: docket_entry, action: create }
+    enabledWhen: { pane: list }
+    dialog:
+      title: Enter a signed order
+      submit: Enter
+      fields:
+        - name: orderId
+          type: choice
+          label: Signed order
+          required: true
+          optionsFrom: { pane: reading, rows: pendingOrders, value: "{id}", label: "{title} · signed {signed|datetime}", empty: No signed order is waiting for entry. }
+  service.record:
+    label: Record service
+    icon: send
+    api: service.record
+    effect: { object: docket_entry, action: create }
+    enabledWhen: { pane: list }
+    dialog:
+      title: Record proof of service
+      submit: Record
+      fields:
+        - name: participantKey
+          type: choice
+          label: Served on
+          required: true
+          optionsFrom: { pane: reading, rows: parties, value: "{key}", label: "{name} · {role}", empty: This case has no parties. }
+        - name: method
+          type: choice
+          label: Method
+          required: true
+          options:
+            - { value: personal, label: Personal service }
+            - { value: substituted, label: Substituted service }
+            - { value: mail, label: Mail }
+        - name: servedOn
+          type: date
+          label: Served on date
+          required: true
+        - name: servedBy
+          type: text
+          label: Served by
+          placeholder: As the proof of service names them
+          required: true
+  note.add:
+    label: Add note
+    icon: doc
+    api: note.add
+    quiet: true
+    enabledWhen: { pane: list }
+  message.send:
+    label: Send
+    icon: send
+    api: message.send
+    quiet: true
+    enabledWhen: { pane: conversations }
+  hearing.continue:
+    label: Continue
+    icon: clock
+    api: hearing.continue
+    effect: { object: hearing, action: edit, fields: [start, statusLabel] }
+    enabledWhen: { pane: list, field: status, in: [scheduled] }
+    dialog:
+      title: Continue hearing
+      submit: Continue hearing
+      fields:
+        - name: date
+          type: date
+          label: New date
+          hint: Leave empty for the next setting three weeks out, on a court day.
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Why the hearing is continued, as it should read on the docket
+          required: true
+  hearing.outcome:
+    label: Record outcome
+    icon: check
+    api: hearing.outcome
+    effect: { object: hearing, action: edit, fields: [statusLabel] }
+    enabledWhen: { pane: list, field: status, in: [scheduled] }
+    dialog:
+      title: Record hearing outcome
+      submit: Record outcome
+      fields:
+        - name: outcome
+          type: choice
+          label: What happened
+          required: true
+          options:
+            - { value: held, label: Held }
+            - { value: decided, label: "Held, and the matter decided" }
+        - name: note
+          type: textarea
+          label: Note
+          placeholder: Optional; kept with the hearing, not on the docket
+  deadline.satisfy:
+    label: Mark deadline met
+    icon: check
+    api: deadline.satisfy
+    effect: { object: court_case, action: edit, fields: [deadlines] }
+    enabledWhen: { pane: list }
+    dialog:
+      title: Mark deadline met
+      submit: Mark met
+      fields:
+        - name: deadline
+          type: choice
+          label: Deadline
+          required: true
+          optionsFrom: { pane: reading, rows: openDeadlines, value: "{id}", label: "{ruleLabel} · due {due|date}", empty: This case has no open deadlines. }
+        - name: note
+          type: textarea
+          label: Note
+          placeholder: Optional, such as the filing that met it
+  deadline.extend:
+    label: Extend deadline
+    icon: clock
+    api: deadline.extend
+    effect: { object: court_case, action: edit, fields: [deadlines] }
+    enabledWhen: { pane: list }
+    dialog:
+      title: Extend deadline
+      submit: Extend
+      fields:
+        - name: deadline
+          type: choice
+          label: Deadline
+          required: true
+          optionsFrom: { pane: reading, rows: openDeadlines, value: "{id}", label: "{ruleLabel} · due {due|date}", empty: This case has no open deadlines. }
+        - name: due
+          type: date
+          label: New due date
+          required: true
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Such as the order granting the extension, as it should read on the docket
+          required: true
+  case.seal:
+    label: Seal case
+    icon: lock
+    api: case.seal
+    enabledWhen: { pane: list }
+    dialog:
+      title: Seal case
+      submit: Seal
+      fields:
+        - name: authority
+          type: textarea
+          label: Authority
+          placeholder: The order or rule that seals the case, as it should read on the docket
+          required: true
+  case.unseal:
+    label: Lift seal
+    icon: lock
+    api: case.unseal
+    enabledWhen: { pane: list }
+    dialog:
+      title: Lift seal
+      submit: Lift seal
+      fields:
+        - name: authority
+          type: textarea
+          label: Authority
+          placeholder: The order that lifts the seal, as it should read on the docket
+          required: true
+  case.expunge:
+    label: Expunge case
+    icon: close
+    api: case.expunge
+    enabledWhen: { pane: list }
+    dialog:
+      title: Expunge case
+      submit: Expunge
+      fields:
+        - name: authority
+          type: textarea
+          label: Authority
+          placeholder: The order or statute that expunges the case
+          hint: The case leaves every screen and search, for everyone. This cannot be undone here.
+          required: true
+  access.breakGlass:
+    label: Break-glass access
+    icon: lock
+    api: access.breakGlass
+    dialog:
+      title: Break-glass access
+      submit: Open case
+      fields:
+        - name: caseNumber
+          type: text
+          label: Case number
+          placeholder: Such as GC-CONS-ESTATE-2027-000001
+          required: true
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Why you need this restricted case now. Your reason is recorded and reviewed.
+          required: true
+
+views:
+  dashboard:
+    label: Dashboard
+    panes:
+      - id: tiles
+        type: tiles
+        label: Dashboard
+        tiles:
+          - id: actions             # buttons; each role sees the ones it may use
+            title: Quick actions
+            icon: add
+            commands: [filing.new, case.open, start.review, start.calendar, start.payment]
+          - id: queues
+            title: My queues
+            icon: inbox
+            view: queues
+            source: /api/v1/queues
+            empty: No queues
+            item: { primary: "{label}", secondary: "{group}", meta: "{count}", icon: "{icon}" }
+            open:
+              - { view: queues, pane: folders, id: "{id}" }
+          - id: messages
+            title: Latest messages
+            icon: chat
+            view: messages
+            source: /api/v1/dashboard/messages
+            empty: No messages yet
+            item: { primary: "{title}", secondary: "{author}: {text}", meta: "{at|datetime}", icon: "{icon}", bold: unread }
+            open:
+              - { view: messages, pane: conversations, id: "{conv}" }
+          - id: flags
+            title: Flags
+            icon: flag
+            source: /api/v1/dashboard/flags
+            empty: No flags for you
+            item: { primary: "{title}", secondary: "{by}: {text}", meta: "{at|datetime}", icon: "{icon}", bold: unseen }
+            open: &recordOpen
+              - { when: { field: kind, equals: party }, view: parties, pane: list, id: "{id}" }
+              - { when: { field: kind, equals: task }, view: queues, pane: list, id: "{id}" }
+              - { when: { field: kind, equals: hearing }, view: hearings, pane: list, id: "{id}" }
+              - { when: { field: kind, equals: account }, view: payments, pane: list, id: "{id}" }
+              - { view: cases, pane: list, id: "{caseId}" }
+          - id: bookmarks
+            title: Bookmarks
+            icon: bookmark
+            source: /api/v1/bookmarks
+            limit: 20
+            groupBy: group                # Case, Party, Hearing, Task, Account
+            empty: No bookmarks yet
+            item: { primary: "{title}", icon: "{icon}" }
+            open: *recordOpen
+          - id: changes
+            title: Latest changes
+            icon: clock
+            source: /api/v1/dashboard/changes
+            empty: No changes yet
+            item: { primary: "{title}", secondary: "{what} · {user}", meta: "{at|datetime}", icon: "{icon}" }
+            open: *recordOpen
+          - id: annotations
+            title: Latest annotations
+            icon: edit
+            source: /api/v1/dashboard/annotations
+            empty: No annotations yet
+            item: { primary: "{title}", secondary: "{what} · {user}", meta: "{at|datetime}", icon: "{icon}" }
+            open: *recordOpen
+
+  queues:
+    label: Work queues
+    search:                         # this view's records only
+      placeholder: Search tasks
+      lookup:
+        source: "/api/v1/search?kind=task&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No tasks match
+      open: [{ view: queues, pane: list, id: "{id}" }]
+    panes:
+      - id: folders
+        type: nav
+        label: Queues
+        width: 232
+        source: /api/v1/queues
+        groupBy: group
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Tasks
+        width: 380
+        source: "/api/v1/queues/{folders.selected.id}/tasks"
+        groupBy: dueGroup
+        empty: No tasks in this queue
+        row:
+          primary: "{caseCaption}"
+          secondary: "{title}"
+          preview: "{summary}"
+          meta: "{due|date}"
+          bold: isNew
+          flags:
+            - { when: overdue, icon: flag, tone: danger, label: Overdue }
+            - { when: confidential, icon: lock, tone: warning, label: Confidential }
+          badges:
+            - { text: "{caseNumber}" }
+
+      - id: reading
+        type: detail
+        label: Task
+        source: "/api/v1/tasks/{list.selected.id}"
+        empty: Select a task to read it
+        bookmark: { table: task, id: "{list.selected.id}" }
+        header:
+          title: "{caseCaption}"
+          subtitle: "{caseNumber} · {caseType}"
+          chips:
+            - { text: "{statusLabel}", tone: accent }
+            - { text: Confidential, tone: warning, when: confidential }
+        actions: [filing.accept, filing.return, flag.task, record.bookmark, review.recommend, review.question, filing.issue, filing.assignJudge, task.assignToMe]
+        sections:
+          - type: fields
+            title: Filing
+            fields:
+              - { label: Case, value: "{caseNumber}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Presiding judge, value: "{presidingJudge}" }
+              - { label: Receipt, value: "{receipt}" }
+              - { label: Received, value: "{receivedAt|datetime}" }
+              - { label: Channel, value: "{channel}" }
+              - { label: Filer, value: "{filer}" }
+              - { label: Assigned to, value: "{assignee}" }
+              - { label: Review, value: "{reviewLabel}" }
+              - { label: Due, value: "{due|date}" }
+              - { label: Fee, value: "{fee|money}" }
+          - type: table
+            title: Filing items
+            rows: items
+            columns:
+              - { label: "#", value: "{position}", width: 36 }
+              - { label: Document, value: "{title}", href: "{document}" }   # a form is drawn from its .form
+              - { label: File, value: "{fileName}", href: "{file}", width: 170 }  # the .form, or the attachment as received
+              - { label: Pages, value: "{pages}", width: 60, align: end }
+              - { label: Review, value: "{review}", width: 110 }
+          - type: timeline
+            title: History
+            items: history
+            entry: { when: "{at|datetime}", text: "{text}" }
+          - type: text
+            title: Notes
+            text: "{notes}"
+          - type: thread
+            title: Notes and flags
+            items: userNotes
+            empty: No notes or flags yet
+            entry: { author: "{author}", text: "{text}", when: "{at|datetime}", mine: mine, tag: "{tag}" }
+
+  cases:
+    label: Cases
+    commandBar: [filing.new]        # beside the search box
+    search:                         # this view's records only
+      placeholder: Search cases
+      lookup:
+        source: "/api/v1/search?kind=case&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No cases match
+      open: [{ view: cases, pane: list, id: "{id}" }]
+    panes:
+      - id: filters
+        type: nav
+        label: Case lists
+        width: 232
+        source: /api/v1/case-lists
+        groupBy: group
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+        filters:
+          optionsSource: /api/v1/case-filter-options
+          fields:
+            - { name: filedFrom, label: Filed from, field: filed, type: from }
+            - { name: filedTo, label: Filed to, field: filed, type: to }
+            - { name: judge, label: Judge, field: judge, type: select }
+            - { name: county, label: County, field: county, type: select }
+            - { name: status, label: Status, field: stateLabel, type: select }
+
+      - id: list
+        type: list
+        label: Cases
+        width: 380
+        source: "/api/v1/case-lists/{filters.selected.id}/cases"
+        object: court_case
+        empty: No cases in this list
+        row:
+          primary: "{caption}"
+          secondary: "{caseNumber} · {stateLabel}"
+          meta: "{opened|date}"
+          flags:
+            - { when: confidential, icon: lock, tone: warning, label: Confidential }
+            - { when: reportOverdue, icon: alert, tone: danger, label: Report overdue }
+
+      - id: reading
+        type: detail
+        label: Case
+        source: "/api/v1/cases/{list.selected.id}"
+        object: court_case
+        empty: Select a case to see its docket
+        bookmark: { table: court_case, id: "{list.selected.id}" }
+        history:                    # every change, who made it, and when
+          source: "/api/v1/cases/{list.selected.id}/history"
+          entry: { when: "{at|datetime}", who: "{user}", what: "{what}", at: at }
+        annotations: { field: annotations, table: court_case }
+        header:
+          title: "{caption}"
+          subtitle: "{caseNumber} · {caseType} · Version {definitionVersion}"
+          chips:
+            - { text: "{stateLabel}", tone: accent }
+            - { text: Sealed, tone: warning, when: sealed }
+        actions: [docket.addEntry, case.assignJudge, hearing.set, deadline.satisfy, deadline.extend, filing.account, order.sign, order.enter, service.record, flag.case, record.bookmark, record.annotate, record.history]
+        sections:
+          - type: fields
+            title: Case
+            fields:
+              - { label: Opened, value: "{opened|date}" }
+              - { label: Filed, value: "{filed|date}" }
+              - { label: County, value: "{county}" }
+              - { label: Judge, value: "{judge}" }
+              - { label: Case type, value: "{caseType}" }
+              - { label: State, value: "{stateLabel}" }
+          - type: table
+            title: Parties
+            rows: parties
+            columns:
+              - { label: Name, value: "{name}", open: [{ view: parties, pane: list, id: "{partyId}" }] }
+              - { label: Role, value: "{role}", width: 170 }
+              - { label: Cases, value: "{cases}", width: 64, align: end }
+          - type: table
+            title: Hearings
+            rows: hearings
+            columns:
+              - { label: When, value: "{start|datetime}", width: 190 }
+              - { label: Hearing, value: "{hearingType}", open: [{ view: hearings, pane: list, id: "{id}" }] }
+              - { label: Department, value: "{courtroom}", width: 130 }
+              - { label: Status, value: "{statusLabel}", width: 100 }
+          - type: table
+            title: Deadlines
+            rows: deadlines
+            columns:
+              - { label: Due, value: "{due|date}", width: 116 }
+              - { label: Deadline, value: "{ruleLabel}" }
+              - { label: Responsible, value: "{responsible}", width: 150 }
+              - { label: Status, value: "{statusLabel}", width: 100 }
+          - type: table
+            title: Docket
+            rows: docket
+            columns:
+              - { label: "No.", value: "{number}", width: 44, align: end }
+              - { label: Entered, value: "{entered|date}", width: 116 }
+              - { label: Entry, value: "{text}" }
+          - type: table
+            title: Orders
+            rows: orders
+            columns:
+              - { label: Order, value: "{title}", href: "{href}" }
+              - { label: Signed, value: "{signature}", width: 150 }
+              - { label: Status, value: "{status}", width: 170 }
+              - { label: Archival copy, value: PDF/A, href: "{pdfHref}", width: 100 }
+          - type: table
+            title: Fees
+            rows: fees
+            columns:
+              - { label: Fee, value: "{description}", open: [{ view: payments, pane: list, id: "{id}" }] }
+              - { label: Payer, value: "{payer}", width: 150 }
+              - { label: Balance, value: "{balanceDue|money}", width: 100, align: end }
+          - type: table
+            title: Notices and service
+            rows: notices
+            columns:
+              - { label: Sent, value: "{sent|date}", width: 116 }
+              - { label: Recipient, value: "{recipient}" }
+              - { label: Notice, value: "{purpose}", width: 130 }
+              - { label: Method, value: "{method}", width: 130 }
+              - { label: Status, value: "{status}", width: 190 }
+          - type: thread
+            title: Notes
+            items: notes
+            entry: { author: "{author}", text: "{text}", when: "{at|datetime}", mine: mine, tag: "{tag}" }
+            empty: No notes yet
+        compose:
+          placeholder: Add a note to this case
+          command: note.add
+          input: { table: court_case }
+
+  parties:
+    label: Parties
+    search:                         # this view's records only
+      placeholder: Search parties
+      lookup:
+        source: "/api/v1/search?kind=party&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No parties match
+      open: [{ view: parties, pane: list, id: "{id}" }]
+    panes:
+      - id: lists
+        type: nav
+        label: Party lists
+        width: 232
+        source: /api/v1/party-lists
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Parties
+        width: 340
+        source: "/api/v1/party-lists/{lists.selected.id}/parties"
+        object: party
+        empty: No parties in this list
+        row:
+          primary: "{name}"
+          secondary: "{caseCount} cases · latest {latestCase}"
+          meta: "Born {birthYear}"
+
+      - id: reading
+        type: detail
+        label: Party
+        source: "/api/v1/parties/{list.selected.id}"
+        object: party
+        empty: Select a party
+        bookmark: { table: party, id: "{list.selected.id}" }
+        history:                    # every change, who made it, and when
+          source: "/api/v1/parties/{list.selected.id}/history"
+          entry: { when: "{at|datetime}", who: "{user}", what: "{what}", at: at }
+        annotations: { field: annotations, table: party }
+        header:
+          title: "{name}"
+          subtitle: "Born {birthYear} · {caseCount} cases"
+        actions: [flag.party, record.bookmark, record.annotate, record.history]
+        sections:
+          - type: fields
+            title: Party
+            fields:
+              - { label: Name, value: "{name}" }
+              - { label: Born, value: "{birthYear}" }
+              - { label: Address, value: "{address}" }
+              - { label: Phone, value: "{phone}" }
+          - type: table
+            title: Cases
+            rows: cases
+            columns:
+              - { label: Case, value: "{caseNumber}", width: 150 }
+              - { label: Caption, value: "{caption}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Role, value: "{role}", width: 150 }
+              - { label: Opened, value: "{opened|date}", width: 116 }
+          - type: thread
+            title: Notes
+            items: notes
+            entry: { author: "{author}", text: "{text}", when: "{at|datetime}", mine: mine, tag: "{tag}" }
+            empty: No notes yet
+        compose:
+          placeholder: Add a note to this party
+          command: note.add
+          input: { table: party }
+
+  hearings:
+    label: Hearings
+    search:                         # this view's records only
+      placeholder: Search hearings
+      lookup:
+        source: "/api/v1/search?kind=hearing&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No hearings match
+      open: [{ view: hearings, pane: list, id: "{id}" }]
+    panes:
+      - id: calendars
+        type: nav
+        label: Calendars
+        width: 232
+        source: /api/v1/calendars
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Settings
+        width: 380
+        source: "/api/v1/calendars/{calendars.selected.id}/settings"
+        groupBy: day
+        empty: Nothing set on this calendar
+        row:
+          primary: "{caseCaption}"
+          secondary: "{hearingType} · {courtroom}"
+          meta: "{start|time}"
+          flags:
+            - { when: interpreterNeeded, icon: people, tone: warning, label: Interpreter not yet booked }
+
+      - id: reading
+        type: detail
+        label: Hearing
+        source: "/api/v1/hearings/{list.selected.id}"
+        object: hearing
+        empty: Select a hearing
+        bookmark: { table: hearing, id: "{list.selected.id}" }
+        history:                    # every change, who made it, and when
+          source: "/api/v1/hearings/{list.selected.id}/history"
+          entry: { when: "{at|datetime}", who: "{user}", what: "{what}", at: at }
+        header:
+          title: "{caseCaption}"
+          subtitle: "{hearingType} · {start|datetime}"
+          chips:
+            - { text: "{statusLabel}", tone: accent }
+            - { text: Interpreter needed, tone: warning, when: interpreterNeeded }
+        actions: [hearing.outcome, hearing.continue, hearing.vacate, record.bookmark, record.history]
+        sections:
+          - type: fields
+            title: Setting
+            fields:
+              - { label: Case, value: "{caseCaption}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Courtroom, value: "{courtroom}" }
+              - { label: Officer, value: "{officer}" }
+              - { label: Interpreter, value: "{interpreter}" }
+              - { label: Remote link, value: "{remote}" }
+          - type: table
+            title: Matters to be heard
+            rows: matters
+            columns:
+              - { label: Matter, value: "{title}" }
+              - { label: Filed, value: "{filed|date}", width: 116 }
+
+  week:
+    label: Hearing week
+    panes:
+      - id: list
+        type: calendar
+        label: Hearing week
+        width: 640
+        source: /api/v1/hearing-week
+        empty: No hearings this week
+        calendar: { start: start, days: 5, firstHour: 8, lastHour: 17, minutes: 30 }
+        row:
+          primary: "{caseCaption}"
+          secondary: "{hearingType} · {courtroom}"
+
+      - id: reading
+        type: detail
+        label: Hearing
+        source: "/api/v1/hearings/{list.selected.id}"
+        object: hearing
+        empty: Select a hearing
+        bookmark: { table: hearing, id: "{list.selected.id}" }
+        header:
+          title: "{caseCaption}"
+          subtitle: "{hearingType} · {start|datetime}"
+          chips:
+            - { text: "{statusLabel}", tone: accent }
+        actions: [hearing.outcome, hearing.continue, hearing.vacate, record.bookmark]
+        sections:
+          - type: fields
+            title: Setting
+            fields:
+              - { label: Case, value: "{caseCaption}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Courtroom, value: "{courtroom}" }
+              - { label: Officer, value: "{officer}" }
+
+  payments:
+    label: Payments
+    search:                         # this view's records only
+      placeholder: Search accounts
+      lookup:
+        source: "/api/v1/search?kind=account&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No accounts match
+      open: [{ view: payments, pane: list, id: "{id}" }]
+    panes:
+      - id: ledgers
+        type: nav
+        label: Ledgers
+        width: 232
+        source: /api/v1/ledgers
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Accounts
+        width: 380
+        source: "/api/v1/ledgers/{ledgers.selected.id}/accounts"
+        empty: No accounts
+        row:
+          primary: "{payer}"
+          secondary: "{caseNumber} · {description}"
+          meta: "{balanceDue|money}"
+
+      - id: reading
+        type: detail
+        label: Account
+        source: "/api/v1/accounts/{list.selected.id}"
+        empty: Select an account
+        bookmark: { table: account, id: "{list.selected.id}" }
+        header:
+          title: "{payer}"
+          subtitle: "{caseNumber} · {description}"
+          chips:
+            - { text: "Balance {balanceDue|money}", tone: warning, when: balanceDue.amount }
+        actions: [payment.record, fee.waive, ledger.reverse, record.bookmark]
+        sections:
+          - type: fields
+            title: Account
+            fields:
+              - { label: Case, value: "{caseNumber}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Description, value: "{description}" }
+              - { label: Authority, value: "{authority}" }
+              - { label: Assessed, value: "{assessed|date}" }
+          - type: table
+            title: Ledger
+            rows: transactions
+            columns:
+              - { label: Date, value: "{date|date}", width: 116 }
+              - { label: Transaction, value: "{text}" }
+              - { label: Amount, value: "{amount|money}", width: 100, align: end }
+
+  messages:
+    label: Messages
+    panes:
+      - id: conversations
+        type: nav
+        label: Conversations
+        width: 260
+        source: /api/v1/conversations
+        groupBy: kind
+        item: { id: "{id}", label: "{label}", count: "{unread}", icon: "{icon}" }
+
+      - id: thread
+        type: detail
+        label: Conversation
+        source: "/api/v1/conversations/{conversations.selected.id}"
+        empty: Choose a person or group
+        header:
+          title: "{title}"
+          subtitle: "{subtitle}"
+        sections:
+          - type: thread
+            title: Messages
+            items: messages
+            entry:
+              author: "{author}"
+              text: "{text}"
+              when: "{sentAt|datetime}"
+              mine: mine
+              tag: "{tag}"
+              refs:
+                items: references
+                label: "{title}"
+                icon: "{icon}"
+                open:
+                  - { when: { field: kind, equals: party }, view: parties, pane: list, id: "{id}" }
+                  - { when: { field: kind, equals: task }, view: queues, pane: list, id: "{id}" }
+                  - { view: cases, pane: list, id: "{caseId}" }
+        compose:
+          placeholder: Write a message
+          command: message.send
+          attach:
+            label: Add a case or party reference
+            lookup:
+              source: "/api/v1/search?q={query}"
+              title: "{title}"
+              subtitle: "{subtitle}"
+              kind: "{kindLabel}"
+              icon: "{icon}"

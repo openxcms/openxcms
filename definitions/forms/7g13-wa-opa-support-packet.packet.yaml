@@ -1,0 +1,11 @@
+# Ask to approve supported decision-making: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: WA-OPA-SUPPORT-PACKET
+title: "Ask to approve supported decision-making"
+description: "Motion for an order approving a supported decision-making agreement, a less restrictive alternative to guardianship."
+caption: "Supported decision-making: {individual.name}"
+filer: individual.name
+queue: intake
+existingCase: true
+forms:
+  - form: WA-OPA-100-AND-101

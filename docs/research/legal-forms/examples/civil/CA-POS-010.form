@@ -1,0 +1,20 @@
+{
+  "name": "CA-POS-010",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-POS-010",
+  "values": {
+    "case_number": "EX-2026-CIV-101",
+    "person_served": "Reese Alder, designated agent for Northwind Cartworks",
+    "documents_served": [
+      "summons",
+      "complaint",
+      "civil_case_cover_sheet"
+    ],
+    "service_method": [
+      "personal_service"
+    ],
+    "service_date": "2026-07-17",
+    "service_time": "10:30 AM",
+    "server_name": "Orin Ash"
+  }
+}

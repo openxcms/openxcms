@@ -1,0 +1,26 @@
+# The delivery worker (cmd/delivery): sends handed-off messages from the
+# queue database. Development senders log message IDs only.
+[Unit]
+Description=OPEN x CMS development delivery worker (fictional data)
+Requires=openxcms-dev-db.service
+After=openxcms-dev-db.service
+
+[Service]
+Environment=OPENXCMS_ENV=DEV
+EnvironmentFile=/var/lib/openxcms/dev-db.env
+WorkingDirectory=/root/openxcms
+ExecStart=/root/openxcms/bin/delivery
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

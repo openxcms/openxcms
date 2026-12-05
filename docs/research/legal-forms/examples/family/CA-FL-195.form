@@ -1,0 +1,14 @@
+{
+  "name": "CA-FL-195",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-195",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "obligor": "Robin Willow",
+    "employer": "Cloudberry Bindery",
+    "monthly_child_support": "425.00",
+    "withholding_frequency": [
+      "monthly"
+    ]
+  }
+}

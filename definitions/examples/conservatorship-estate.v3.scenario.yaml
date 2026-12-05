@@ -1,0 +1,60 @@
+# FICTIONAL scenario: appointment and first accounting deadline
+# (docs/case-type-definitions.md, Simulator).
+name: appointment and first accounting deadline
+definition: conservatorship-estate.v3.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: open_on_acceptance
+    actor: clerk
+    at: "2027-02-01T09:00:00-08:00"
+    input:
+      estate_value_estimate: "125000.00 USD"
+      care_plan_document: dv-care-plan
+      participants:
+        - { id: p1, role: petitioner, name: Fictional Petitioner }
+        - { id: p2, role: proposed_conservator, name: Fictional Conservator }
+        - { id: p3, role: protected_person, name: Fictional Protected Person }
+      filing: { items: [{ lead: true, review: accepted, document: dv-petition }] }
+    expect: { state: pending, revision: 1, docketEntries: 1, openTasks: 1, restricted: [care_plan_document] }
+  # Entering the order before it is signed is refused, with the guard shown.
+  - event: enter_appointment_order
+    actor: clerk
+    at: "2027-03-15T14:00:00-07:00"
+    input: { order: { signed: false, entryDate: "2027-03-15" }, appointees: [p2], powers: [manage_bank_accounts] }
+    rejected: guard
+  # A judge may not use the clerk's event.
+  - event: enter_appointment_order
+    actor: judge
+    at: "2027-03-15T14:10:00-07:00"
+    input: { order: { signed: true, entryDate: "2027-03-15" }, appointees: [p2], powers: [manage_bank_accounts] }
+    rejected: not_permitted
+  # A power outside the code list fails the guard.
+  - event: enter_appointment_order
+    actor: clerk
+    at: "2027-03-15T14:20:00-07:00"
+    input: { order: { signed: true, entryDate: "2027-03-15" }, appointees: [p2], powers: [rob_the_bank] }
+    rejected: guard
+  - event: enter_appointment_order
+    actor: clerk
+    at: "2027-03-15T14:30:00-07:00"
+    expectedRevision: 1
+    input:
+      order: { signed: true, entryDate: "2027-03-15", document: dv-order }
+      appointees: [p2]
+      powers: [manage_bank_accounts]
+  # Discharge before the accounting, but with a stale revision: refused.
+  - event: discharge
+    actor: clerk
+    at: "2027-03-16T09:00:00-07:00"
+    expectedRevision: 1
+    input: { order: { signed: true } }
+    rejected: revision_conflict
+expect:
+  state: under_supervision
+  revision: 2
+  docketEntries: 2
+  notices: 1
+  records: { guardianship.appointment: 1 }
+  deadlines:
+    - rule: annual_accounting_due
+      due: "2028-03-15"

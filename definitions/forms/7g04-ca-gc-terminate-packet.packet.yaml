@@ -1,0 +1,13 @@
+# End a guardianship: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-TERMINATE-PACKET
+title: "End a guardianship"
+description: "Petition to terminate a guardianship. The court issues the order."
+caption: "Termination: guardianship of {minor.name}"
+filer: petitioner.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-GC-255
+issues:
+  - form: CA-GC-260

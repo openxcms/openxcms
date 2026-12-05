@@ -1,0 +1,29 @@
+# Demo rendition of California Judicial Council form CR-292 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-292/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-292
+edition: 1
+revised: 2023-05-01
+title: "Abstract of Judgment - Prison Commitment - Indeterminate"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-292 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "The People of the State of California v."
+  parties:
+    - { id: defendant, label: "Defendant", type: text, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: court
+sections:
+  - heading: "Sentence"
+    fields:
+      - { id: count_number, label: "Count", type: number, width: half, help: "Give the number of the count in the complaint." }
+      - { id: term_type, label: "Term", type: checks, help: "The kind of prison term.",
+        options: [{ value: determinate, label: "Determinate" }, { value: indeterminate, label: "Indeterminate" }] }
+      - { id: indeterminate_term, label: "Indeterminate term", type: text, help: "The indeterminate term imposed, such as years to life." }
+      - { id: custody_credit_days, label: "Custody credit (days)", type: number, width: half, help: "The days of credit for time already in custody." }
+      - { id: judgment_date, label: "Date of judgment", type: date, width: half, help: "The date of the judgment." }
+  - heading: "Order"
+    fields:
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

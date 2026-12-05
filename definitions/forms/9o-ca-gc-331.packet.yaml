@@ -1,0 +1,11 @@
+# Demo use case for CA-GC-331 (ADR 0034).
+packetSpec: 5
+code: CA-GC-331-DEMO-PACKET
+title: "GC-331 — Order Appointing Court Investigator (Review and Successor Conservator Investigations)"
+description: "Order Appointing Court Investigator (Review and Successor Conservator Investigations)"
+caption: "GC-331 — Order Appointing Court Investigator (Review and Successor Conservator Investigations)"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-GC-331

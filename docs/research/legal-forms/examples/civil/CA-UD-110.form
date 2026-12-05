@@ -1,0 +1,17 @@
+{
+  "name": "CA-UD-110",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-UD-110",
+  "values": {
+    "case_number": "EX-2026-UD-103",
+    "plaintiff": "Finch Hollow Properties",
+    "defendant": "Indigo Shaw",
+    "judgment_for": [
+      "defendant"
+    ],
+    "possession_awarded": [
+      "no"
+    ],
+    "judgment_entry_date": "2026-10-08"
+  }
+}

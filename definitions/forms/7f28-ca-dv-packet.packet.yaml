@@ -1,0 +1,18 @@
+# Ask for a domestic violence restraining order: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-DV-PACKET
+title: "Ask for a domestic violence restraining order"
+description: "Request for a restraining order. The court issues a temporary restraining order until the hearing."
+caption: "{protected.name} v. {restrained.name}"
+filer: protected.name
+queue: intake
+caseNumberPrefix: DV
+caseType: "Domestic violence restraining order"
+practice: family
+parties:
+  - { role: "Protected party", name: protected.name }
+  - { role: "Restrained party", name: restrained.name }
+forms:
+  - form: CA-DV-100
+issues:
+  - form: CA-DV-110

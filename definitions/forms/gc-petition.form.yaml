@@ -1,0 +1,95 @@
+# Fictional test form. Matches GC-PETITION edition 2 in
+# definitions/examples/conservatorship-estate.v3.yaml.
+formSpec: 4
+code: GC-PETITION
+edition: 2
+revised: 2026-07-01
+title: Petition for Appointment of Guardian or Conservator
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: matter
+  matter: In the matter of the guardianship or conservatorship of
+  parties:
+    - { id: respondent_name, label: Full name of the person who may need a guardian or conservator (respondent), type: text, required: true, shared: respondent.name, help: "Enter the full name of the adult this petition concerns. The court uses it to identify the person whose decision-making or property is at issue." }
+  caseNumber: court
+intro: >-
+  Use this petition to ask the court to appoint someone to make personal decisions
+  for an adult, manage their property, or both. Answer every item marked with an asterisk.
+sections:
+  - heading: Petitioner
+    fields:
+      - { id: petitioner_name, label: Your full name, type: text, required: true, shared: filer.name, help: "Enter your name as the person asking the court to make the appointment." }
+      - { id: petitioner_relationship, label: Your relationship to the respondent, type: text, required: true, width: half, help: "Explain how you know the respondent, such as adult child, friend, or care provider." }
+      - { id: petitioner_phone, label: Phone, type: tel, width: half, shared: filer.phone, help: "Give a number the court can use to reach you about the petition." }
+      - { id: petitioner_address, label: Mailing address, type: text, required: true, shared: filer.address, help: "Use the address where you can receive mail about this court case." }
+      - { id: petitioner_email, label: Email, type: email, width: half, shared: filer.email, help: "Give an email address where you can be reached about the petition." }
+  - heading: Respondent
+    fields:
+      - { id: respondent_birth_date, label: Date of birth, type: date, required: true, width: half, shared: respondent.birth_date, help: "Give the respondent’s date of birth to help distinguish them from people with similar names." }
+      - { id: respondent_language, label: Preferred language, type: text, width: half, hint: The court provides an interpreter at no cost., help: "Name the language the respondent prefers for court communications so the court can plan for an interpreter if needed." }
+      - { id: respondent_address, label: Where the respondent lives now, type: text, required: true, shared: respondent.address, help: "Give the respondent’s current physical address so the court can identify where they live and where they may be served." }
+      - id: respondent_residence
+        help: "Choose the setting that best describes where the respondent currently lives."
+        label: Type of residence
+        type: choice
+        required: true
+        options:
+          - { value: own_home, label: Own home }
+          - { value: family_home, label: With family }
+          - { value: care_facility, label: Care facility }
+          - { value: hospital, label: Hospital }
+          - { value: other, label: Other }
+  - heading: Appointment requested
+    fields:
+      - id: appointment_type
+        help: "Choose guardianship for personal decisions, conservatorship for property and finances, or both if the petition asks for both kinds of help."
+        label: I ask the court to appoint
+        shared: appointment.type
+        type: checks
+        required: true
+        options:
+          - { value: guardian_person, label: A guardian of the person }
+          - { value: conservator_estate, label: A conservator of the estate }
+      - { id: temporary_requested, label: I also ask for a temporary appointment until the hearing, type: check, help: "Check this if you want the court to consider an appointment that would cover the time before the hearing." }
+      - { id: temporary_reason, label: "If temporary: why it cannot wait until the hearing", type: textarea, lines: 3, help: "Describe what could happen before the hearing and why an appointment is needed sooner." }
+  - heading: Proposed guardian or conservator
+    fields:
+      - { id: appointee_name, label: Full name, type: text, required: true, shared: appointee.name, help: "Name the person you propose for appointment. This can be you or another person." }
+      - { id: appointee_relationship, label: Relationship to the respondent, type: text, width: half, help: "Describe the proposed appointee’s connection to the respondent, such as sibling or professional guardian." }
+      - { id: appointee_license, label: Professional guardian license number (if any), type: text, width: half, help: "If the proposed appointee holds a professional guardian license, enter its number so the court can identify the credential." }
+      - { id: appointee_address, label: Mailing address, type: text, required: true, shared: appointee.address, help: "Provide the mailing address for the person you propose to serve as guardian or conservator." }
+  - heading: Why help is needed
+    text:
+      - Describe what the respondent cannot do safely without help, with recent examples. Do not include medical records; the court orders its own evaluation.
+    fields:
+      - { id: facts, label: Facts, type: textarea, lines: 6, required: true, help: "Give recent, specific examples of decisions or tasks the respondent cannot handle safely without help. These facts support the appointment you are requesting." }
+  - heading: Less restrictive alternatives
+    text:
+      - The court appoints a guardian or conservator only when less restrictive help would not work.
+    fields:
+      - id: alternatives
+        help: "Mark the supports you tried or considered that would let the respondent keep more control over their decisions."
+        label: Alternatives that were tried or considered
+        type: checks
+        options:
+          - { value: supported_decisions, label: Supported decision-making }
+          - { value: power_of_attorney, label: Power of attorney }
+          - { value: health_proxy, label: Health care proxy }
+          - { value: representative_payee, label: Representative payee }
+      - { id: alternatives_explanation, label: Why they are not enough, type: textarea, lines: 3, required: true, help: "Explain what needs remain unmet after considering the alternatives and how that relates to the appointment you request." }
+  - heading: Estate
+    fields:
+      - { id: estate_value, label: Estimated value of property, type: money, width: half, shared: estate.value, help: "Estimate what the respondent’s property and financial assets are worth so the court can understand the estate to be managed." }
+      - { id: annual_income, label: Estimated yearly income, type: money, width: half, help: "Estimate how much income the respondent receives in one year, including recurring payments such as benefits or a pension." }
+  - heading: People who must receive notice
+    text:
+      - List the respondent's spouse or partner, adult children, parents, and siblings, with their addresses.
+    fields:
+      - { id: relatives, label: "Names, relationships, and addresses", type: textarea, lines: 5, required: true, help: "List the people identified in this section, with each person’s relationship and address, so they can receive notice of the petition." }
+  - heading: Declaration
+    text:
+      - I declare under penalty of perjury under the laws of this state that the information in this petition is true and correct to the best of my knowledge.
+    fields:
+      - { id: declared_on, label: Date, type: date, required: true, width: third, help: "Enter the date you make the declaration confirming the information in the petition." }
+      - { id: declared_at, label: City and state, type: text, required: true, width: third, help: "Enter the city and state where you make the declaration." }

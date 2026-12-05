@@ -1,0 +1,16 @@
+{
+  "name": "CA-FL-100",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-FL-100",
+  "values": {
+    "case_number": "EX-2026-FL-303",
+    "petitioner": "Sage Willow",
+    "respondent": "Robin Willow",
+    "relief_requested": [
+      "dissolution"
+    ],
+    "marriage_date": "2016-05-14",
+    "separation_date": "2026-05-03",
+    "minor_child_name": "Parker Willow"
+  }
+}

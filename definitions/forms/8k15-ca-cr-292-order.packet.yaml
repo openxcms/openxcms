@@ -1,0 +1,11 @@
+# Abstract an indeterminate prison sentence: demo court order packet of a research form (packetSpec 5, ADR 0032, ADR 0034).
+packetSpec: 5
+code: CA-CR-292-ORDER-PACKET
+title: "Abstract an indeterminate prison sentence"
+description: "Abstract of judgment for an indeterminate prison term."
+caption: "Abstract: People v. {defendant.name}"
+filer: court.judge
+queue: probate_clerk
+order: {}
+forms:
+  - form: CA-CR-292

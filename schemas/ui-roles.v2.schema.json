@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://natcms.example/schemas/ui-roles.v2.schema.json",
+  "title": "Workspace roles, version 2 (*.roles.json)",
+  "description": "What each role sees and may do in a generated workspace: views, commands, dashboard tiles, start view, permissions, and for each kind of record the fields it can view and edit and whether it can create or delete records. Users hold roles directly and through groups. The API enforces the same configuration. See docs/roles.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rolesSpec", "app", "defaultRole", "objects", "roles"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "rolesSpec": { "const": 2 },
+    "app": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "defaultRole": { "$ref": "#/$defs/id" },
+    "objects": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "fields"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "fields": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/field" } },
+          "editable": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/field" } },
+          "deletable": { "type": "boolean" }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "description", "startView", "views", "commands"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "startView": { "type": "string" },
+          "views": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+          "commands": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^(\\*|[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)*(\\.\\*)?)$" }
+          },
+          "tiles": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+          "permissions": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+          "objects": {
+            "type": "object",
+            "propertyNames": { "$ref": "#/$defs/id" },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "view": { "$ref": "#/$defs/fieldList" },
+                "edit": { "$ref": "#/$defs/fieldList" },
+                "create": { "type": "boolean" },
+                "delete": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "field": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
+    "fieldList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "anyOf": [{ "const": "*" }, { "$ref": "#/$defs/field" }] }
+    }
+  }
+}

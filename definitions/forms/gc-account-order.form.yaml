@@ -1,0 +1,38 @@
+# Fictional court form: the order settling a conservator's account. The court
+# generates it when the account is accepted; the judge completes the rest.
+formSpec: 4
+code: GC-ACCOUNT-ORDER
+edition: 1
+revised: 2026-12-01
+issuer: court
+title: Order Settling Conservator's Account
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; it has no legal effect.
+caption:
+  style: matter
+  matter: In the matter of the conservatorship of
+  parties:
+    - { id: protected_person, label: Protected person, type: text, required: true, shared: respondent.name, help: "Identify the protected person whose conservatorship account the order addresses." }
+  caseNumber: court
+sections:
+  - heading: Account
+    fields:
+      - { id: conservator_name, label: Conservator, type: text, required: true, shared: filer.name, help: "Identify the conservator who submitted the account being reviewed." }
+      - { id: period_start, label: From, type: date, required: true, width: third, shared: account.period_start, help: "Enter the first date of the accounting period covered by this order." }
+      - { id: period_end, label: Through, type: date, required: true, width: third, shared: account.period_end, help: "Enter the last date of the accounting period covered by this order." }
+      - { id: ending_balance, label: Ending balance, type: money, required: true, width: third, shared: account.ending_balance, help: "Record the ending balance shown on the account under review." }
+  - heading: Decision
+    fields:
+      - id: decision
+        help: "Select the court’s disposition of the account for the stated period."
+        label: The account is
+        type: choice
+        options:
+          - { value: settled, label: Settled and allowed as filed }
+          - { value: modified, label: Settled as modified }
+          - { value: rejected, label: Not settled }
+      - { id: reasons, label: Reasons, type: textarea, lines: 3, help: "Record why the court reached its decision and any corrections it directs the conservator to make." }
+  - heading: Judicial officer
+    fields:
+      - { id: judge, label: Judicial officer, type: text, required: true, width: half, shared: court.judge, help: "Identify the judicial officer making the decision on the account." }
+      - { id: ordered_on, label: Date, type: date, required: true, width: half, shared: court.today, help: "Enter the date the judicial officer makes this order on the account." }

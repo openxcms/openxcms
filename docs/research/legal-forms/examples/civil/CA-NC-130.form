@@ -1,0 +1,12 @@
+{
+  "name": "CA-NC-130",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-NC-130",
+  "values": {
+    "case_number": "EX-2026-NC-108",
+    "petitioner": "Ellery Fernwood",
+    "present_name": "Ellery Fernwood",
+    "new_name": "Ellery Lindenwood",
+    "decree_date": "2026-11-04"
+  }
+}

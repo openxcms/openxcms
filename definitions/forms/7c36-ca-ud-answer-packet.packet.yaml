@@ -1,0 +1,11 @@
+# Answer an eviction case: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-UD-ANSWER-PACKET
+title: "Answer an eviction case"
+description: "The tenant's answer to an unlawful detainer complaint."
+caption: "Answer: {plaintiff.name} v. {defendant.name}"
+filer: defendant.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-UD-105

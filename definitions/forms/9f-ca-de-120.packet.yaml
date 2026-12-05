@@ -1,0 +1,11 @@
+# Demo use case for CA-DE-120 (ADR 0034).
+packetSpec: 3
+code: CA-DE-120-DEMO-PACKET
+title: "DE-120 — Notice of Hearing—Decedent's Estate or Trust"
+description: "Notice of Hearing—Decedent's Estate or Trust"
+caption: "DE-120 — Notice of Hearing—Decedent's Estate or Trust"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-DE-120

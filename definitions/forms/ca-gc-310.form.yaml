@@ -1,0 +1,26 @@
+# Demo rendition of California Judicial Council form GC-310 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-310/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-310
+edition: 1
+revised: 2019-01-01
+title: "Petition for Appointment of Probate Conservator"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-310 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "Conservatorship of"
+  parties:
+    - { id: proposed_conservatee, label: "Proposed conservatee", type: text, required: true, shared: conservatee.name, help: "Name the adult for whom a conservator is requested." }
+  caseNumber: court
+sections:
+  - heading: "Petitioner"
+    fields:
+      - { id: petitioner, label: "Petitioner", type: text, required: true, shared: conservator.name, help: "Name the person who asks the court for an order on this form." }
+      - { id: relationship_to_conservatee, label: "Relationship to the proposed conservatee", type: text, required: true, help: "Say how the petitioner is related to the proposed conservatee." }
+  - heading: "Appointment requested"
+    fields:
+      - { id: appointment_scope, label: "Appointment of", type: checks, required: true, shared: conservatorship.scope, help: "Choose what the appointment covers.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }
+      - { id: reason_for_appointment, label: "Why a conservator is needed", type: textarea, required: true, help: "Explain why the proposed conservatee needs a conservator." }

@@ -1,0 +1,13 @@
+# Subpoena business records: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-SUBP-RECORDS-PACKET
+title: "Subpoena business records"
+description: "A deposition subpoena for business records, for the clerk to issue."
+caption: "Records subpoena: {plaintiff.name} v. {defendant.name}"
+filer: plaintiff.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-SUBP-010
+issues:
+  - form: CA-SUBP-010

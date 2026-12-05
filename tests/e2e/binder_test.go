@@ -1,0 +1,262 @@
+package e2e
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/chromedp"
+
+	"openxcms/internal/binder"
+)
+
+// binderSite builds the binder as cmd/binder does and serves it as static
+// files at /docs/, as the development host's web server does.
+func binderSite(t *testing.T) *httptest.Server {
+	t.Helper()
+	return binderSiteFrom(t, root, filepath.Join(root, "docs/binder.json"))
+}
+
+// binderSiteFrom builds and serves the binder of another catalog.
+func binderSiteFrom(t *testing.T, root, catalog string) *httptest.Server {
+	t.Helper()
+	site, err := binder.Load(root, catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	if err := site.Build(out); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/docs/", http.StripPrefix("/docs/", http.FileServer(http.Dir(out))))
+	hs := httptest.NewServer(mux)
+	t.Cleanup(hs.Close)
+	return hs
+}
+
+// binderBrowser starts a browser of its own: its own profile and storage.
+// A height, if given, sizes its window, such as one tall enough to drag a
+// group from the bottom of the page to the top.
+func binderBrowser(t *testing.T, height ...int) context.Context {
+	t.Helper()
+	h := 900
+	if len(height) > 0 {
+		h = height[0]
+	}
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(browserPath(t)), chromedp.NoSandbox, chromedp.WindowSize(1440, h))
+	alloc, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
+	ctx, cancelCtx := chromedp.NewContext(alloc)
+	ctx, cancelTimeout := context.WithTimeout(ctx, 60*time.Second)
+	t.Cleanup(func() { cancelTimeout(); cancelCtx(); cancelAlloc() })
+	return ctx
+}
+
+// The documentation binder, a static site, opens without signing in, shows
+// the project's documents in groups, searches them, and opens one rendered
+// and read-only, with no View/Text tabs and its search box left of its path.
+func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
+	hs := binderSite(t)
+	ctx := binderBrowser(t)
+
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.tile`, chromedp.ByQuery))
+	eventually(t, ctx, "document titles loaded", `[...document.querySelectorAll('.tile')].some(n => n.textContent.includes('Guardian & Conservatorship requirements'))`, 5*time.Second)
+	var groups []string
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#groups .frame')].map(n => n.getAttribute('aria-label'))`, &groups))
+	for _, want := range []string{"Start here", "Requirements", "Architecture decisions", "Binder"} {
+		if !strings.Contains(strings.Join(groups, "|"), want) {
+			t.Errorf("binder is missing the %s group", want)
+		}
+	}
+	var signIn bool
+	run(t, ctx, chromedp.Evaluate(`!!document.querySelector('input[type=password], form[action*="login"], form[action*="logout"]') || document.body.textContent.includes('Sign out')`, &signIn))
+	if signIn {
+		t.Fatal("the binder asks to sign in or out")
+	}
+	axeScan(t, ctx, "binder", "main")
+
+	// Search narrows the tiles; opening one renders its Markdown read-only.
+	run(t, ctx, chromedp.SendKeys(`#search`, "conservatorship", chromedp.ByQuery))
+	eventually(t, ctx, "search narrows", `document.querySelectorAll('.tile').length > 0 && document.querySelectorAll('.tile').length < 10`, 3*time.Second)
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.tile')].find(n => n.textContent.includes('Guardian & Conservatorship requirements')).click()`, nil))
+	eventually(t, ctx, "rendered document", `!document.getElementById('json-module').hidden && document.querySelector('#json-view').textContent.includes('GC-22')`, 5*time.Second)
+	var state struct {
+		ReadOnly, NoSave, NoTabs, Heading, SearchLeft bool
+		Placeholder                                   string
+	}
+	run(t, ctx, chromedp.Evaluate(`(() => { const s = document.getElementById('json-search').getBoundingClientRect(), p = document.getElementById('json-path').getBoundingClientRect();
+		return { ReadOnly: document.getElementById('json-text').readOnly, NoSave: !document.getElementById('json-save'),
+		NoTabs: !document.querySelector('[role=tab]'), Heading: !!document.querySelector('#json-view h1, #json-view h2'),
+		SearchLeft: s.right <= p.left && Math.abs((s.top + s.bottom) - (p.top + p.bottom)) < 8, Placeholder: document.getElementById('json-search').placeholder }; })()`, &state))
+	if !state.ReadOnly || !state.NoSave || !state.NoTabs || !state.Heading || !state.SearchLeft || state.Placeholder != "Search document…" {
+		t.Fatalf("document view %+v", state)
+	}
+	// Searching the document marks a match in the rendered view.
+	run(t, ctx, chromedp.SendKeys(`#json-search`, "GC-22", chromedp.ByQuery))
+	eventually(t, ctx, "a match in the view", `!document.getElementById('json-view').hidden && !!document.querySelector('#json-view .json-match, #json-view mark')`, 3*time.Second)
+	axeScan(t, ctx, "binder document", "#json-module")
+
+	// A link to another document opens it in the binder, resolved against
+	// the linking document's folder: the ADR index links to 0005-….md.
+	run(t, ctx, chromedp.Evaluate(`document.getElementById('search').value = ''; document.getElementById('search').dispatchEvent(new Event('input'))`, nil))
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.tile')].find(n => n.textContent.includes('Architecture decision records')).click()`, nil))
+	eventually(t, ctx, "ADR index", `[...document.querySelectorAll('#json-view a')].some(a => a.textContent === '0005')`, 5*time.Second)
+	var href string
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#json-view a')].find(a => a.textContent === '0005').getAttribute('href')`, &href))
+	if href != "#docs/adr/0005-outbox-delivered-through-queue-database.md" {
+		t.Fatalf("0005 links to %q", href)
+	}
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#json-view a')].find(a => a.textContent === '0005').click()`, nil))
+	eventually(t, ctx, "ADR 0005 opened", `document.getElementById('json-path').value === 'docs/adr/0005-outbox-delivered-through-queue-database.md' && document.querySelector('#json-view h1').textContent.includes('outbox')`, 5*time.Second)
+	// A relative link to a file the binder does not serve is text, not a 404.
+	var dead int
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#json-view a')].filter(a => { const h = a.getAttribute('href'); return !/^(https?:|mailto:|#)/.test(h); }).length`, &dead))
+	if dead != 0 {
+		t.Fatalf("%d links in ADR 0005 lead outside the binder", dead)
+	}
+
+	// The architecture page, an HTML tile in Start here, shows both of its
+	// diagrams inline, each with a title for its text alternative, and the
+	// overview draws more than one replica.
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.tile`, chromedp.ByQuery))
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.tile')].find(n => n.textContent.includes('Architecture at a glance')).click()`, nil))
+	eventually(t, ctx, "architecture diagrams", `document.querySelectorAll('#json-view figure svg').length === 2 && document.querySelector('#json-view h1').textContent === 'Architecture at a glance'`, 5*time.Second)
+	var drawn struct {
+		Titled, Replicas, Styles, Width int
+	}
+	run(t, ctx, chromedp.Evaluate(`({
+		Titled: [...document.querySelectorAll('#json-view figure svg')].filter(s => s.querySelector('title')?.textContent && s.getAttribute('aria-labelledby')).length,
+		Replicas: [...document.querySelectorAll('#json-view figure svg text')].filter(t => /replica/i.test(t.textContent)).length,
+		Styles: document.querySelectorAll('#json-view style, #json-view script, #json-view [style], #json-view [class]:not(.json-match):not(.md-unlinked)').length,
+		Width: Math.round(document.querySelector('#json-view figure svg').getBoundingClientRect().width),
+	})`, &drawn))
+	if drawn.Titled != 2 || drawn.Replicas < 4 || drawn.Styles != 0 || drawn.Width == 0 {
+		t.Fatalf("architecture page drawn as %+v", drawn)
+	}
+	axeScan(t, ctx, "binder HTML", "#json-module")
+	// Its links open other documents in the binder, as Markdown links do.
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#json-view a')].find(a => a.textContent === 'ADR 0037').click()`, nil))
+	eventually(t, ctx, "ADR 0037 opened", `document.getElementById('json-path').value === 'docs/adr/0037-specialized-read-replicas.md'`, 5*time.Second)
+}
+
+// An HTML page is drawn, never run: its scripts, handlers, styles, forms,
+// frames, and outside url() references do not reach the binder.
+func TestBinderDrawsHTMLSafely(t *testing.T) {
+	dir := t.TempDir()
+	page := `<!DOCTYPE html><html><head><title>x</title><style>body{display:none}</style><script>window.ran=1</script></head>
+<body><h1>Hostile page</h1>
+<p onclick="window.ran=2" style="display:none">Kept text <a href="javascript:window.ran=3">bad link</a> <a href="other.md">Other</a> <a href="https://example.org/">web</a></p>
+<img src=x onerror="window.ran=4"><iframe src="https://example.org/"></iframe><form action="https://example.org/"><input name=q></form>
+<svg viewBox="0 0 10 10" role="img" aria-labelledby="h-t"><title id="h-t">Drawing</title><script>window.ran=5</script>
+<rect width="10" height="10" fill="url(https://example.org/x.svg#p)" onload="window.ran=6"/><path d="M0 0L5 5" marker-end="url(#h-m)"/></svg>
+</body></html>`
+	for name, body := range map[string]string{
+		"hostile.html": page,
+		"other.md":     "# Other\n",
+		"catalog.json": `{"groups":[{"label":"G","tiles":[{"title":"Hostile","type":"HTML","filename":"hostile.html"},{"title":"Other","type":"Markdown","filename":"other.md"}]}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hs := binderSiteFrom(t, dir, filepath.Join(dir, "catalog.json"))
+	ctx := binderBrowser(t)
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.tile`, chromedp.ByQuery))
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.tile')].find(n => n.textContent.includes('Hostile')).click()`, nil))
+	eventually(t, ctx, "page drawn", `document.querySelector('#json-view h1')?.textContent === 'Hostile page'`, 5*time.Second)
+	run(t, ctx, chromedp.Evaluate(`document.querySelector('#json-view p').click(); document.querySelector('#json-view svg path')?.dispatchEvent(new Event('load'))`, nil))
+	var got struct {
+		Ran                                   any
+		Text, Visible                         bool
+		Banned, BadFill, Marker, Links, Plain int
+	}
+	run(t, ctx, chromedp.Evaluate(`({
+		Ran: window.ran ?? null,
+		Text: document.querySelector('#json-view p').textContent.includes('Kept text'),
+		Visible: document.querySelector('#json-view').offsetHeight > 0 && getComputedStyle(document.body).display !== 'none',
+		Banned: document.querySelectorAll('#json-view script, #json-view style, #json-view img, #json-view iframe, #json-view form, #json-view input, #json-view [style], #json-view [onclick], #json-view [onload], #json-view [onerror]').length,
+		BadFill: document.querySelectorAll('#json-view rect[fill]').length,
+		Marker: document.querySelectorAll('#json-view path[marker-end="url(#h-m)"]').length,
+		Links: [...document.querySelectorAll('#json-view a')].map(a => a.getAttribute('href')).filter(h => h === '#other.md' || h === 'https://example.org/').length,
+		Plain: [...document.querySelectorAll('#json-view .md-unlinked')].filter(n => n.textContent === 'bad link').length,
+	})`, &got))
+	if got.Ran != nil || !got.Text || !got.Visible || got.Banned != 0 || got.BadFill != 0 || got.Marker != 1 || got.Links != 2 || got.Plain != 1 {
+		t.Fatalf("hostile page drawn as %+v", got)
+	}
+}
+
+// drag presses at the center of an element and moves the mouse there in
+// steps, as a hand does, then releases.
+func drag(t *testing.T, ctx context.Context, selector string, dx, dy float64) {
+	t.Helper()
+	var box struct{ X, Y float64 }
+	run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`(() => { const r = document.querySelector(%q).getBoundingClientRect(); return { X: r.x + r.width / 2, Y: r.y + r.height / 2 }; })()`, selector), &box))
+	actions := []chromedp.Action{chromedp.MouseEvent(input.MouseMoved, box.X, box.Y), chromedp.MouseEvent(input.MousePressed, box.X, box.Y, chromedp.ButtonLeft, chromedp.ClickCount(1))}
+	for i := 1; i <= 12; i++ {
+		f := float64(i) / 12
+		actions = append(actions, chromedp.MouseEvent(input.MouseMoved, box.X+dx*f, box.Y+dy*f, chromedp.ButtonLeft), chromedp.Sleep(15*time.Millisecond))
+	}
+	actions = append(actions, chromedp.MouseEvent(input.MouseReleased, box.X+dx, box.Y+dy, chromedp.ButtonLeft, chromedp.ClickCount(1)))
+	run(t, ctx, actions...)
+}
+
+// Groups move and resize with the mouse, as in the Q5 binder. The binder is
+// static and read-only, so the arrangement is kept in this browser only: a
+// reload shows it, and another browser sees the catalog's arrangement.
+func TestBinderGroupsMoveAndResize(t *testing.T) {
+	hs := binderSite(t)
+	ctx := binderBrowser(t, 4000)
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.frame .frame-grip`, chromedp.ByQuery))
+
+	frame := func(label string) string { return fmt.Sprintf(`#groups .frame[aria-label=%q]`, label) }
+	width := func(label string) float64 {
+		var w float64
+		run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).getBoundingClientRect().width`, frame(label)), &w))
+		return w
+	}
+	top := fmt.Sprintf(`(() => { const tops = [...document.querySelectorAll('#groups .frame')].map(f => [f.getAttribute('aria-label'), f.getBoundingClientRect().top]);
+		const b = tops.find(([l]) => l === 'Binder')[1]; return tops.every(([l, t]) => l === 'Binder' || b <= t + 1); })()`)
+
+	// Resize: the corner narrows Start here from two tile columns to one.
+	before := width("Start here")
+	var tile float64
+	run(t, ctx, chromedp.Evaluate(`document.querySelector('#groups .frame .tile').getBoundingClientRect().width`, &tile))
+	// The handle is at the bottom of a tall group: bring it into the window first.
+	run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).scrollIntoView({ block: 'center' })`, frame("Start here")+" .frame-resize"), nil))
+	drag(t, ctx, frame("Start here")+" .frame-resize", -tile, 0)
+	eventually(t, ctx, "narrower", fmt.Sprintf(`document.querySelector(%q).getBoundingClientRect().width < %f`, frame("Start here"), before-tile/2), 3*time.Second)
+
+	// Move: Binder, last on the page, goes to the top left.
+	var at struct{ X, Y float64 }
+	run(t, ctx, chromedp.ScrollIntoView(frame("Binder"), chromedp.ByQuery))
+	run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`(() => { const r = document.querySelector(%q).getBoundingClientRect(), g = document.querySelector('#groups').getBoundingClientRect(); return { X: g.x + 40 - r.x, Y: g.y + 4 - r.y }; })()`, frame("Binder")+" .frame-grip"), &at))
+	drag(t, ctx, frame("Binder")+" .frame-grip", at.X, at.Y)
+	eventually(t, ctx, "Binder on top", top, 3*time.Second)
+
+	// Both are kept in this browser: a reload opens the binder arranged.
+	saved := fmt.Sprintf(` && document.querySelector(%q).getBoundingClientRect().width < %f`, frame("Start here"), before-tile/2)
+	var stored map[string]struct{ X, Y, Columns int }
+	run(t, ctx, chromedp.Evaluate(`JSON.parse(localStorage.getItem('openxcms-binder-layout'))`, &stored))
+	if stored["Start here"].Columns != 1 || stored["Binder"].Y != 0 {
+		t.Fatalf("stored arrangement %+v", stored)
+	}
+	run(t, ctx, chromedp.Reload(), chromedp.WaitVisible(`.frame .frame-grip`, chromedp.ByQuery))
+	eventually(t, ctx, "arranged after a reload", top+saved, 3*time.Second)
+	axeScan(t, ctx, "arranged binder", "main")
+
+	// Another browser, with nothing stored, sees the catalog's arrangement.
+	other := binderBrowser(t, 4000)
+	run(t, other, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.frame .frame-grip`, chromedp.ByQuery))
+	var otherWidth float64
+	run(t, other, chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).getBoundingClientRect().width`, frame("Start here")), &otherWidth))
+	if otherWidth < before-tile/2 {
+		t.Error("another browser sees this browser's arrangement")
+	}
+}

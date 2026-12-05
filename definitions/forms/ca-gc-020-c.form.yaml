@@ -1,0 +1,21 @@
+# Demo rendition of California Judicial Council form GC-020(C) (ADR 0034).
+formSpec: 4
+code: CA-GC-020-C
+edition: 1
+revised: 2005-07-01
+title: "Clerk's Certificate of Posting Notice of Hearing—Guardianship or Conservatorship"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-020(C) for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "In the matter of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, shared: minor.name, help: "Name the child whose guardianship is at issue." }
+  caseNumber: court
+sections:
+  - heading: "Details"
+    fields:
+      - { id: clerk_name, label: "Deputy clerk", type: text, shared: court.clerk, help: "Identify the clerk who certifies that the notice was posted." }
+      - { id: posting_date, label: "Date notice posted", type: date, help: "Give the date the notice was posted." }
+      - { id: hearing_date, label: "Hearing date", type: date, help: "Use the hearing date set by the court." }

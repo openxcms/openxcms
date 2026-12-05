@@ -1,0 +1,15 @@
+{
+  "name": "CA-GC-255",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-255",
+  "values": {
+    "case_number": "EX-2026-GC-403",
+    "petitioner": "Dev Rowan",
+    "minor_name": "Oak Rowan",
+    "guardian_name": "Lee Rowan",
+    "reason_for_termination": "Parent has resumed stable housing and can provide daily care.",
+    "appointment_scope": [
+      "person"
+    ]
+  }
+}

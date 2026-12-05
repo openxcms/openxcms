@@ -1,0 +1,11 @@
+# Give notice of a judgment or order: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-CV-NOTICE-ENTRY-PACKET
+title: "Give notice of a judgment or order"
+description: "Notice of entry of judgment or order, served on the other parties."
+caption: "Notice of entry: {plaintiff.name} v. {defendant.name}"
+filer: filer.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CIV-130

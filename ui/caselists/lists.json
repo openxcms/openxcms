@@ -1,0 +1,9 @@
+[
+  {"id":"recent","label":"Recently opened","group":"Lists","icon":"clock"},
+  {"id":"confidential","label":"Confidential","group":"Lists","icon":"lock","restricted":true},
+  {"id":"gc","label":"Guardianship & conservatorship","group":"Practice areas","icon":"folder","practice":"guardianship_conservatorship"},
+  {"id":"pr","label":"Probate","group":"Practice areas","icon":"folder","practice":"probate"},
+  {"id":"fl","label":"Family","group":"Practice areas","icon":"folder","practice":"family"},
+  {"id":"cv","label":"Civil","group":"Practice areas","icon":"folder","practice":"civil"},
+  {"id":"cr","label":"Criminal","group":"Practice areas","icon":"folder","practice":"criminal"}
+]

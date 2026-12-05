@@ -1,0 +1,26 @@
+# Demo rendition of Washington Courts form OPA 100 and 101 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/WA-OPA-100-AND-101/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: WA-OPA-100-AND-101
+edition: 1
+revised: 2022-01-01
+title: "Motion and Order re: Supported Decision Making"
+court: "Superior Court of Washington, County of Riverbend (fictional)"
+notice: "Demo rendition of Washington Courts form OPA 100 and 101 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.wa.gov."
+caption:
+  style: matter
+  matter: "In re the guardianship, conservatorship, or protective arrangement of"
+  parties:
+    - { id: individual, label: "Individual subject to the proceeding", type: text, required: true, shared: individual.name, help: "Name the adult the guardianship, conservatorship, or protective arrangement is for." }
+  caseNumber: filer
+sections:
+  - heading: "Supporter"
+    fields:
+      - { id: supporter, label: "Supporter", type: text, required: true, help: "Name the person who helps the individual make decisions." }
+  - heading: "Supported decision-making"
+    fields:
+      - { id: decision_areas, label: "Areas of support", type: checks, required: true, help: "Choose the areas where the individual gets support.",
+        options: [{ value: housing, label: "Housing" }, { value: health_appointments, label: "Health appointments" }, { value: finances, label: "Finances" }, { value: education, label: "Education" }] }
+      - { id: requested_order, label: "Order requested", type: text, required: true, help: "Say what order you ask the court to make." }
+      - { id: retained_authority, label: "Decisions the individual keeps", type: textarea, required: true, help: "Describe the decisions the individual keeps making." }

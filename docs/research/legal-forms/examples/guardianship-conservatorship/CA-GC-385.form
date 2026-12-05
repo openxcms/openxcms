@@ -1,0 +1,12 @@
+{
+  "name": "CA-GC-385",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-385",
+  "values": {
+    "case_number": "EX-2026-GC-413",
+    "conservatee": "Linden Dell",
+    "conservator": "Riley Dell",
+    "medical_authority": "Exclusive authority to consent to medical treatment within the scope of the order.",
+    "order_date": "2026-11-23"
+  }
+}

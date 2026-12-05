@@ -1,0 +1,11 @@
+# Ask to waive an accounting: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-GC-WAIVE-ACCOUNT-PACKET
+title: "Ask to waive an accounting"
+description: "Request that the court waive the conservator's accounting for a small estate."
+caption: "Waiver of account: conservatorship of {conservatee.name}"
+filer: conservator.name
+queue: accountings
+existingCase: true
+forms:
+  - form: CA-GC-410

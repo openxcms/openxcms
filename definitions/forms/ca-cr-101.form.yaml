@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form CR-101 from the research collection
+# (docs/research/legal-forms/criminal/CA-CR-101/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-CR-101
+edition: 1
+revised: 2026-07-01
+title: "Plea Form, With Explanations and Waiver of Rights—Felony (Criminal)"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form CR-101 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+caption:
+  style: matter
+  matter: "The People of the State of California v."
+  parties:
+    - { id: defendant, label: "Defendant", type: text, required: true, shared: defendant.name, help: "Name the person or business the case is brought against." }
+  caseNumber: filer
+sections:
+  - heading: "Plea"
+    fields:
+      - { id: count_number, label: "Count", type: number, required: true, width: half, help: "Give the number of the count in the complaint." }
+      - { id: charge, label: "Charge", type: text, required: true, help: "Give the offense charged in the count." }
+      - { id: plea, label: "Plea", type: checks, required: true, help: "Choose the plea entered.",
+        options: [{ value: guilty, label: "Guilty" }, { value: no_contest, label: "No contest" }] }
+      - { id: plea_date, label: "Date of plea", type: date, required: true, width: half, help: "Give the date the plea is entered." }
+  - heading: "Rights"
+    fields:
+      - { id: rights_waived, label: "Rights given up", type: checks, required: true, help: "Choose each right you give up by pleading.",
+        options: [{ value: jury_trial, label: "Jury trial" }, { value: confrontation, label: "Confront witnesses" }, { value: self_incrimination, label: "Remain silent" }] }

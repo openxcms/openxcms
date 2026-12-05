@@ -1,0 +1,11 @@
+# Dismiss a case: demo packet of research forms (ADR 0034).
+packetSpec: 3
+code: CA-CV-DISMISSAL-PACKET
+title: "Dismiss a case"
+description: "Request dismissal of all or part of the case."
+caption: "Dismissal: {plaintiff.name} v. {defendant.name}"
+filer: plaintiff.name
+queue: intake
+existingCase: true
+forms:
+  - form: CA-CIV-110

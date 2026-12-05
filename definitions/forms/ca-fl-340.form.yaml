@@ -1,0 +1,27 @@
+# Demo rendition of California Judicial Council form FL-340 from the research collection
+# (docs/research/legal-forms/family/CA-FL-340/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-FL-340
+edition: 1
+revised: 2025-07-01
+title: "Findings and Order After Hearing"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form FL-340 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: versus
+  parties:
+    - { id: petitioner, label: "Petitioner", type: text, shared: petitioner.name, help: "Name the person who asks the court for an order on this form." }
+    - { id: respondent, label: "Respondent", type: text, shared: respondent.name, help: "Name the other party, who may respond to the petition." }
+  caseNumber: court
+sections:
+  - heading: "Hearing"
+    fields:
+      - { id: hearing_date, label: "Hearing date", type: date, shared: court.hearing_date, width: half, help: "The date of the court hearing." }
+      - { id: orders_attached, label: "Orders attached", type: checks, help: "The order attachments that are part of this order.",
+        options: [{ value: child_custody, label: "Child custody" }, { value: parenting_time, label: "Parenting time" }, { value: child_support, label: "Child support" }, { value: spousal_support, label: "Spousal support" }] }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

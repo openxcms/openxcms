@@ -1,0 +1,25 @@
+# Development stand-in API for OPEN x CMS, behind nginx at openxcms.org/workspace/api/.
+# Installed by scripts/install-dev-service.sh. Runs only with OPENXCMS_ENV=DEV.
+[Unit]
+Description=OPEN x CMS development API server (fictional data)
+After=network.target
+
+[Service]
+Environment=OPENXCMS_ENV=DEV
+EnvironmentFile=-/etc/openxcms/form-finder.env
+WorkingDirectory=/root/openxcms
+ExecStart=/root/openxcms/bin/devserver -base /workspace -addr 127.0.0.1:9095 -preview ui/preview/clerk.preview.json
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

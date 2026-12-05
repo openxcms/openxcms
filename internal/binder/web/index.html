@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="same-origin">
+<title></title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span id="brand-symbol"></span> <span id="brand-name"></span> <span id="brand-label"></span></div>
+    <div class="project-meta" id="project-meta" hidden>
+      <label class="project-picker">
+        <select class="project-name" id="project-name" aria-label="Select project"></select>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </label>
+      <p id="project-create-status" role="status" hidden></p>
+      <div class="project-location">
+        <span class="project-path" id="project-path"></span>
+        <button class="project-edit" id="project-edit" type="button" aria-label="Edit current project" title="Edit current project">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6Z M13 6l5 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<dialog class="project-dialog" id="project-dialog" aria-labelledby="project-dialog-title">
+  <form id="project-form">
+    <h2 id="project-dialog-title">Edit project</h2>
+    <label>Name<input id="project-edit-name" required autocomplete="off"></label>
+    <label>Path<input id="project-edit-path" required autocomplete="off" spellcheck="false"></label>
+    <p>Changes are saved in this browser.</p>
+    <p id="project-save-status" role="status" hidden></p>
+    <div class="project-actions">
+      <button class="control" id="project-cancel" type="button">Cancel</button>
+      <button class="control" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<main>
+  <label class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.6" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5"/>
+      <path d="m16 16 5 5"/>
+    </svg>
+    <input type="search" id="search" placeholder="Search…"
+      aria-label="Search tiles">
+  </label>
+  <p class="layout-status" id="layout-status" role="status" hidden></p>
+
+
+  <div class="workspace">
+    <nav class="group-nav" id="group-nav" aria-label="Groups and tiles" hidden></nav>
+    <div class="group-panel">
+      <div class="groups" id="groups"></div>
+      <section class="list-module page-module" id="page-module" aria-label="Page" hidden>
+        <iframe id="page-frame" title=""></iframe>
+      </section>
+      <section class="list-module image-module" id="image-module" aria-label="Image viewer" hidden>
+        <div class="list-toolbar">
+          <label class="list-file"><input id="image-path" readonly autocomplete="off" spellcheck="false" aria-label="Image path and filename"></label>
+        </div>
+        <div class="image-view" tabindex="0" role="region" aria-label="Scrollable image"><img id="image-content" alt=""></div>
+        <p id="image-status" role="alert" hidden></p>
+      </section>
+      <section class="list-module" id="list-module" aria-label="List editor" hidden>
+        <form id="list-form" class="list-toolbar">
+          <label class="list-file"><input id="list-path" readonly required autocomplete="off" spellcheck="false" aria-label="Path and filename"></label>
+          <button class="control" id="list-save" type="submit" hidden>Save</button>
+        </form>
+        <p id="list-status" role="status" hidden></p>
+        <ul class="list-lines" id="list-lines" aria-label="List lines"></ul>
+      </section>
+      <section class="list-module test-module" id="test-module" aria-label="Test runner" hidden>
+        <div class="test-header">
+          <strong id="test-title"></strong>
+          <button class="test-run test-run-all" id="test-run-all" type="button">▶</button>
+        </div>
+        <ul class="list-lines" id="test-lines" aria-label="Tests"></ul>
+      </section>
+      <section class="list-module json-module" id="json-module" aria-label="Document" hidden>
+        <form id="json-form" class="list-toolbar">
+          <input id="json-search" type="search" placeholder="Search document…" aria-label="Search document">
+          <label class="list-file"><input id="json-path" readonly autocomplete="off" spellcheck="false" aria-label="Path and filename"></label>
+        </form>
+        <p id="json-status" role="status" hidden></p>
+        <p id="json-search-status" role="status" hidden></p>
+        <textarea id="json-text" readonly aria-label="Document text" spellcheck="false" wrap="off" hidden></textarea>
+        <div id="json-view" role="region" aria-label="Document" tabindex="0" hidden></div>
+      </section>
+      <p class="empty" hidden aria-live="polite">No matches.</p>
+    </div>
+  </div>
+  <footer class="bottom" hidden>
+    <span id="userID"></span>
+  </footer>
+</main>
+
+<script>
+  let tileData;
+  const listModule = document.querySelector('#list-module');
+  const listPath = document.querySelector('#list-path');
+  const listLines = document.querySelector('#list-lines');
+  const listStatus = document.querySelector('#list-status');
+  const listDrafts = new Map();
+  const testModule = document.querySelector('#test-module');
+  const testLines = document.querySelector('#test-lines');
+  const testRunAll = document.querySelector('#test-run-all');
+  const testSuites = new Map();
+  let activeTestSuite = null;
+
+  function updateTestControls(suite) {
+    suite.entries.forEach(entry => { entry.run.disabled = suite.batch || entry.running; });
+    if (activeTestSuite === suite) {
+      testRunAll.disabled = suite.batch || suite.pending > 0 || !suite.entries.length;
+    }
+  }
+
+  testRunAll.addEventListener('click', async () => {
+    const suite = activeTestSuite;
+    if (!suite || suite.batch || suite.pending || !suite.entries.length) return;
+    suite.batch = true;
+    updateTestControls(suite);
+    try {
+      for (const entry of suite.entries) await entry.execute();
+    } finally {
+      suite.batch = false;
+      updateTestControls(suite);
+    }
+  });
+
+  function showTestModule(tile) {
+    testModule.hidden = !tile;
+    activeTestSuite = null;
+    if (!tile) return;
+    const ui = tileData.testUI || {};
+    document.querySelector('#test-title').textContent = tile.title;
+    testRunAll.setAttribute('aria-label', ui.runAllLabel || '');
+    testRunAll.title = ui.runAllLabel || '';
+    const key = JSON.stringify([currentProject()?.key, tile.title, tile.tests]);
+    if (testSuites.has(key)) {
+      activeTestSuite = testSuites.get(key);
+      testLines.replaceChildren(...activeTestSuite.entries.map(entry => entry.row));
+      updateTestControls(activeTestSuite);
+      return;
+    }
+    const suite = { entries: [], pending: 0, batch: false };
+    activeTestSuite = suite;
+    testLines.replaceChildren();
+    (tile.tests || []).forEach((test, index) => {
+      const definition = typeof test === 'string' ? { name: test } : test;
+      const name = definition.name;
+      const row = createElement('li', 'list-line test-line');
+      const bullet = createElement('span', 'list-bullet test-bullet', '○');
+      bullet.setAttribute('aria-label', 'Not run');
+      const label = createElement('button', 'test-name test-toggle', name);
+      label.type = 'button';
+      label.setAttribute('aria-expanded', 'false');
+      const details = createElement('div', 'test-details');
+      details.id = `test-details-${testSuites.size}-${index}`;
+      label.setAttribute('aria-controls', details.id);
+      details.hidden = true;
+      const description = createElement('p', 'test-description', definition.description || '');
+      const source = createElement('pre', 'test-source');
+      const code = createElement('code', '', definition.code || '');
+      source.append(code);
+      details.append(description, source);
+      row.addEventListener('click', event => {
+        if (event.target === run || event.target.closest?.('.test-run, .test-details')) return;
+        details.hidden = !details.hidden;
+        label.setAttribute('aria-expanded', String(!details.hidden));
+      });
+      const error = createElement('span', 'test-error');
+      error.setAttribute('role', 'status');
+      error.hidden = true;
+      const ok = createElement('span', 'test-ok', ui.successLabel || '');
+      ok.hidden = true;
+      const run = createElement('button', 'test-run', '▶');
+      run.type = 'button';
+      run.setAttribute('aria-label', `Run ${name}`);
+      const entry = { row, run, running: false, execute: async () => {
+        if (entry.running) return;
+        entry.running = true;
+        suite.pending++;
+        updateTestControls(suite);
+        bullet.dataset.result = '';
+        bullet.textContent = '○';
+        bullet.setAttribute('aria-label', 'Running');
+        ok.hidden = true;
+        error.hidden = true;
+        error.textContent = '';
+        try {
+          const response = await fetch('tests/run', {
+            method: 'POST', credentials: 'include', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(30000), body: JSON.stringify({ test: name })
+          });
+          if (!response.ok) throw new Error(`Unable to run test (${response.status}).`);
+          const result = await response.json();
+          if (result.passed !== true) throw new Error('Test failed.');
+          bullet.dataset.result = 'passed';
+          bullet.textContent = '●';
+          bullet.setAttribute('aria-label', 'Passed');
+          ok.hidden = false;
+        } catch (failure) {
+          bullet.dataset.result = 'failed';
+          bullet.setAttribute('aria-label', 'Failed');
+          error.textContent = failure.message || 'Unable to run test.';
+          error.hidden = false;
+        } finally {
+          entry.running = false;
+          suite.pending--;
+          updateTestControls(suite);
+        }
+      } };
+      run.addEventListener('click', () => {
+        if (!suite.batch && !run.disabled) return entry.execute();
+      });
+      row.append(bullet, label, error, ok, run, details);
+      suite.entries.push(entry);
+      testLines.append(row);
+    });
+    testSuites.set(key, suite);
+    updateTestControls(suite);
+  }
+  let activeList = null;
+
+  function addListLine(value = '', appendRow = false) {
+    const row = createElement('li', 'list-line');
+    const bullet = createElement('span', 'list-bullet', '○');
+    bullet.setAttribute('aria-hidden', 'true');
+    const input = createElement('input');
+    input.type = 'text';
+    input.value = value;
+    row.dataset.append = String(appendRow);
+    input.placeholder = appendRow ? 'Add a line…' : '';
+    input.setAttribute('aria-label', appendRow ? 'New list item' : 'List item');
+    input.addEventListener('input', () => {
+      if (row.dataset.append === 'true' && input.value !== '') {
+        row.dataset.append = 'false';
+        input.placeholder = '';
+        input.setAttribute('aria-label', 'List item');
+        remove.hidden = false;
+        ensureListAppendRow();
+      }
+      rememberList();
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (row.dataset.append === 'true') return;
+        const index = Array.from(listLines.children).indexOf(row);
+        const following = listLines.children[index + 1];
+        if (following?.dataset.append === 'true') {
+          following.querySelector('input').focus();
+        } else {
+          const next = addListLine();
+          row.after(next.row);
+          next.input.focus();
+          rememberList();
+        }
+      }
+    });
+    const remove = createElement('button', 'list-remove', '×');
+    remove.type = 'button';
+    remove.hidden = appendRow;
+    remove.setAttribute('aria-label', 'Remove line');
+    remove.addEventListener('click', () => {
+      row.remove();
+      ensureListAppendRow();
+      rememberList();
+    });
+    row.append(bullet, input, remove);
+    listLines.append(row);
+    return { row, input };
+  }
+
+  function ensureListAppendRow() {
+    const last = listLines.children[listLines.children.length - 1];
+    if (last?.dataset.append !== 'true') addListLine('', true);
+  }
+
+  function projectFilePath(path, directory) {
+    const value = path.trim();
+    if (!value || value.startsWith('/') || !directory) return value;
+    return `${directory.replace(/\/+$/, '')}/${value}`;
+  }
+
+  function displayFilePath(path, directory) {
+    const prefix = directory ? directory.replace(/\/+$/, '') + '/' : '';
+    return prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path;
+  }
+
+  // A document's static copy: files/<path>.txt, written by cmd/binder. The
+  // .txt keeps the web server serving it as plain text, whatever its name.
+  function documentURL(path) {
+    return 'files/' + path.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/') + '.txt';
+  }
+
+  function firstLineTitle(text) {
+    const line = text.split(/\r?\n/).find(candidate => candidate.trim());
+    return line ? line.trim().replace(/^#{1,6}\s*/, '') : '';
+  }
+
+  async function loadDocumentTitles() {
+    const directory = currentProject()?.path?.trim() || '';
+    const tiles = (tileData.groups || []).flatMap(group => group.tiles || [])
+      .filter(tile => ['markdown', 'html'].includes(tile.type?.toLowerCase()) && tile.filename);
+    await Promise.all(tiles.map(async tile => {
+      try {
+        const path = projectFilePath(tile.filename, directory);
+        const response = await fetch(documentURL(path), { cache: 'no-cache', signal: AbortSignal.timeout(10000) });
+        if (!response.ok) return;
+        const text = await response.text();
+        const title = tile.type.toLowerCase() === 'html'
+          ? new DOMParser().parseFromString(text, 'text/html').querySelector('h1')?.textContent.trim()
+          : firstLineTitle(text);
+        if (title) tile.title = title;
+      } catch { /* keep the configured title if the document can't be read */ }
+    }));
+  }
+
+  function rememberList() {
+    if (!activeList) return;
+    activeList.revision++;
+    activeList.dirty = true;
+    activeList.path = projectFilePath(listPath.value, activeList.directory);
+    activeList.lines = Array.from(listLines.children)
+      .filter(row => row.dataset.append !== 'true')
+      .map(row => row.querySelector('input').value);
+    listStatus.textContent = '';
+    listStatus.hidden = true;
+  }
+
+  function showModule(tile) {
+    const isTest = tile?.type?.toLowerCase() === 'test';
+    showTestModule(isTest ? tile : null);
+    const isList = tile?.type?.toLowerCase() === 'list';
+    listModule.hidden = !isList;
+    const isJSON = ['json', 'text', 'markdown', 'html'].includes(tile?.type?.toLowerCase());
+    jsonModule.hidden = !isJSON;
+    // A Page tile is one of the binder's own pages (Table review), shown in
+    // place; its filename is a page the binder serves, never an outside URL.
+    const isPage = tile?.type?.toLowerCase() === 'page' && /^[a-z0-9-]+\.html$/.test(tile.filename || '');
+    const pageModule = document.querySelector('#page-module');
+    const pageFrame = document.querySelector('#page-frame');
+    pageModule.hidden = !isPage;
+    if (isPage) {
+      if (pageFrame.getAttribute('src') !== tile.filename) pageFrame.src = tile.filename;
+      pageFrame.title = tile.title;
+      empty.hidden = true;
+    }
+    const isImage = tile?.type?.toLowerCase() === 'image';
+    const imageModule = document.querySelector('#image-module');
+    imageModule.hidden = !isImage;
+    const image = document.querySelector('#image-content');
+    const imageStatus = document.querySelector('#image-status');
+    imageStatus.hidden = true;
+    imageStatus.textContent = '';
+    if (isImage) {
+      document.querySelector('#image-path').value = tile.filename;
+      image.alt = tile.alt || tile.description || tile.title;
+      image.onload = () => { imageStatus.hidden = true; };
+      image.onerror = () => { imageStatus.textContent = 'Unable to load image.'; imageStatus.hidden = false; };
+      image.src = 'files/' + tile.filename.split('/').map(encodeURIComponent).join('/');
+      empty.hidden = true;
+    }
+    // Any open module replaces the tile grid; a Page left beside the grid
+    // opened below it, out of view, and looked like a dead click.
+    groups.hidden = isList || isJSON || isTest || isImage || isPage;
+    document.body.classList.toggle('has-list-module', isList || isJSON || isTest || isImage || isPage);
+    if (isTest) empty.hidden = true;
+    showJSONModule(isJSON ? tile : null);
+    if (!isList) { activeList = null; return; }
+    empty.hidden = true;
+    const key = JSON.stringify([currentProject()?.key, tile.title]);
+    if (!listDrafts.has(key)) {
+      const directory = currentProject()?.path?.trim() || '';
+      listDrafts.set(key, { directory, path: projectFilePath(tile.path || tile.filename || 'list.txt', directory), lines: [], revision: 0, dirty: false, loaded: false });
+    }
+    activeList = listDrafts.get(key);
+    displayListDraft();
+    if (!activeList.dirty && !activeList.loading) {
+      activeList.loading = loadModuleFile(activeList, 'list');
+    }
+  }
+
+  listPath.addEventListener('input', rememberList);
+  document.querySelector('#list-form').addEventListener('submit', event => event.preventDefault());
+  const jsonModule = document.querySelector('#json-module');
+  const jsonPath = document.querySelector('#json-path');
+  const jsonText = document.querySelector('#json-text');
+  const jsonView = document.querySelector('#json-view');
+  const jsonSearch = document.querySelector('#json-search');
+  const jsonStatus = document.querySelector('#json-status');
+  const jsonSearchStatus = document.querySelector('#json-search-status');
+  const jsonDrafts = new Map();
+  let activeJSON = null;
+
+  function showJSONModule(tile) {
+    if (!tile) { activeJSON = null; return; }
+    empty.hidden = true;
+    const type = tile.type.toLowerCase();
+    const key = JSON.stringify([currentProject()?.key, tile.title, type]);
+    if (!jsonDrafts.has(key)) {
+      const directory = currentProject()?.path?.trim() || '';
+      jsonDrafts.set(key, {
+        type, directory, path: projectFilePath(tile.path || tile.filename || (type === 'text' ? 'document.txt' : type === 'markdown' ? 'document.md' : 'document.json'), directory),
+        text: typeof tile.text === 'string' ? tile.text : '',
+        query: '', expanded: new Set(['[]']), dirty: false, revision: 0, loaded: false
+      });
+    }
+    activeJSON = jsonDrafts.get(key);
+    displayJSONDraft();
+    if (!activeJSON.dirty && !activeJSON.loading) {
+      activeJSON.loading = loadModuleFile(activeJSON, 'json');
+    }
+  }
+
+  function displayListDraft() {
+    listPath.value = displayFilePath(activeList.path, activeList.directory);
+    listLines.replaceChildren();
+    activeList.lines.forEach(value => addListLine(value));
+    ensureListAppendRow();
+    listStatus.textContent = !activeList.dirty && activeList.loadStatus?.startsWith('Unable')
+      ? activeList.loadStatus : '';
+    listStatus.hidden = !listStatus.textContent;
+    document.querySelector('#list-save').disabled = !!activeList.loading;
+  }
+
+  function displayJSONDraft() {
+    const label = { markdown: 'Markdown', html: 'HTML', text: 'Text' }[activeJSON.type] || 'JSON';
+    jsonModule.setAttribute('aria-label', `${label} document`);
+    jsonPath.setAttribute('aria-label', `${label} path and filename`);
+    jsonView.classList.toggle('markdown-view', activeJSON.type === 'markdown' || activeJSON.type === 'html');
+    jsonPath.value = displayFilePath(activeJSON.path, activeJSON.directory);
+    jsonText.value = activeJSON.text;
+    jsonSearch.value = activeJSON.query;
+    jsonStatus.textContent = activeJSON.loadStatus?.startsWith('Unable') ? activeJSON.loadStatus : '';
+    jsonStatus.hidden = !jsonStatus.textContent;
+    showJSONView();
+  }
+
+  async function loadModuleFile(draft, type) {
+    const isList = type === 'list';
+    const endpoint = isList || ['text', 'markdown'].includes(draft.type) ? 'lists' : 'json';
+    const status = isList ? listStatus : jsonStatus;
+    const path = draft.path.trim(), revision = draft.revision;
+    const requestID = draft.loadID = (draft.loadID || 0) + 1;
+    const isActive = () => (isList ? activeList : activeJSON) === draft;
+    draft.loadStatus = '';
+    status.textContent = '';
+    status.hidden = true;
+    try {
+      const response = await fetch(documentURL(path), { cache: 'no-cache', signal: AbortSignal.timeout(10000) });
+      const result = response.ok ? { text: await response.text() } : { error: response.status === 404 ? 'file_not_found' : '' };
+      if (draft.loadID !== requestID || draft.revision !== revision) return;
+      if (response.status === 404 && result.error === 'file_not_found') {
+        draft.loaded = true;
+        draft.loadStatus = '';
+      } else {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (typeof result.text !== 'string') throw new Error('Invalid file response');
+        if (isList) {
+          const lines = result.text.split(/\r?\n/);
+          if (lines.at(-1) === '') lines.pop();
+          draft.lines = lines;
+        } else {
+          draft.text = result.text;
+          draft.expanded = new Set(['[]']);
+        }
+        draft.dirty = false;
+        draft.loaded = true;
+        draft.loadStatus = '';
+      }
+    } catch (error) {
+      if (draft.loadID !== requestID || draft.revision !== revision) return;
+      draft.loadStatus = `Unable to load the document (${error.message}).`;
+    } finally {
+      if (draft.loadID === requestID) {
+        draft.loading = null;
+        if (isActive()) {
+          if (draft.revision === revision) {
+            if (isList) displayListDraft(); else displayJSONDraft();
+          }
+        }
+      }
+    }
+  }
+
+  function rememberJSON() {
+    if (!activeJSON) return;
+    activeJSON.revision++;
+    activeJSON.path = projectFilePath(jsonPath.value, activeJSON.directory);
+    activeJSON.text = jsonText.value;
+    activeJSON.dirty = true;
+    jsonStatus.hidden = true;
+    jsonStatus.textContent = '';
+  }
+
+  // Every document shows as its view: Markdown rendered, JSON as a tree,
+  // and text as text.
+  function showJSONView() {
+    if (!activeJSON) return;
+    const isText = activeJSON.type === 'text';
+    jsonText.hidden = !isText;
+    jsonView.hidden = isText;
+    searchJSON();
+  }
+
+  // Build from the edited text, using textContent for every JSON key and value.
+  function renderJSONTree() {
+    jsonView.replaceChildren();
+    if (!activeJSON.text.trim()) { jsonSearchStatus.hidden = true; return; }
+    let value;
+    try { value = JSON.parse(activeJSON.text); }
+    catch (error) {
+      jsonView.append(createElement('p', 'json-message', `Invalid JSON: ${error.message}.`));
+      jsonSearchStatus.hidden = true;
+      return;
+    }
+    const query = activeJSON.query.trim().toLowerCase();
+    function buildNode(key, value, path) {
+      const branch = value !== null && typeof value === 'object';
+      const label = branch
+        ? `${key}: ${Array.isArray(value) ? 'Array' : 'Object'} (${Object.keys(value).length})`
+        : `${key}: ${JSON.stringify(value)}`;
+      const matches = !!query && label.toLowerCase().includes(query);
+      const children = branch ? Object.entries(value).map(([name, child]) =>
+        buildNode(name, child, [...path, name])) : [];
+      return { label, branch, matches, path: JSON.stringify(path), children,
+        visible: !query || matches || children.some(child => child.visible) };
+    }
+    const root = buildNode('$', value, []);
+    function appendNode(node, parent, inheritedMatch = false) {
+      if (!node.visible && !inheritedMatch) return;
+      const row = createElement('li', 'json-node');
+      if (node.branch) {
+        const details = createElement('details');
+        const summary = createElement('summary', node.matches ? 'json-match' : '', node.label);
+        details.open = !!query || activeJSON.expanded.has(node.path);
+        const draft = activeJSON;
+        details.addEventListener('toggle', () => {
+          if (query) return;
+          if (details.open) draft.expanded.add(node.path);
+          else draft.expanded.delete(node.path);
+        });
+        details.append(summary);
+        const list = createElement('ul', 'json-children');
+        node.children.forEach(child => appendNode(child, list, inheritedMatch || node.matches));
+        details.append(list);
+        row.append(details);
+      } else {
+        row.append(createElement('span', node.matches ? 'json-leaf json-match' : 'json-leaf', node.label));
+      }
+      parent.append(row);
+    }
+    const tree = createElement('ul', 'json-tree');
+    appendNode(root, tree);
+    jsonView.append(root.visible ? tree : createElement('p', 'json-message', 'No matches.'));
+    jsonSearchStatus.hidden = true;
+  }
+
+  // documentLink resolves a relative link in the open document against that
+  // document's own folder, and returns the catalog tile it names, if any.
+  function documentLink(href) {
+    if (!activeJSON || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//') || href.startsWith('#') || /[\u0000-\u0020\\]/.test(href)) return null;
+    let path = href.split('#')[0].split('?')[0];
+    try { path = decodeURI(path); } catch { return null; }
+    if (!path) return null;
+    const parts = path.startsWith('/') ? [] : activeJSON.path.split('/').slice(0, -1);
+    for (const part of path.split('/')) {
+      if (part === '..') { if (!parts.length) return null; parts.pop(); }
+      else if (part && part !== '.') parts.push(part);
+    }
+    const filename = parts.join('/');
+    for (const group of tileData.groups || []) {
+      const tile = (group.tiles || []).find(candidate => candidate.filename === filename);
+      if (tile) return { group, tile };
+    }
+    return null;
+  }
+
+  function appendMarkdownInline(parent, source, depth = 0) {
+    if (depth > 12) { parent.append(createElement('span', '', source)); return; }
+    const tokens = /(`+)([\s\S]*?)\1|\[([^\]]+)\]\(([^\s)]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*|_([^_]+)_|~~([^~]+)~~/g;
+    let offset = 0;
+    for (const match of source.matchAll(tokens)) {
+      if (match.index > offset) parent.append(createElement('span', '', source.slice(offset, match.index)));
+      if (match[1]) parent.append(createElement('code', '', match[2]));
+      else if (match[3]) {
+        // Accept web, mail, relative and fragment links; reject executable schemes.
+        const href = match[4];
+        const target = documentLink(href);
+        if (/^(?:https?:|mailto:)/i.test(href) || href.startsWith('#')) {
+          const link = createElement('a');
+          link.setAttribute('href', href);
+          appendMarkdownInline(link, match[3], depth + 1);
+          parent.append(link);
+        } else if (target) {
+          // Another document in the binder: open it here, as its tile does.
+          const link = createElement('a');
+          link.setAttribute('href', '#' + encodeURI(target.tile.filename));
+          link.addEventListener('click', event => {
+            event.preventDefault();
+            selectGroup(target.group, target.tile);
+          });
+          appendMarkdownInline(link, match[3], depth + 1);
+          parent.append(link);
+        } else {
+          // A relative link the binder does not serve (a schema, source
+          // code, a research dossier) would only 404: show its text.
+          const text = createElement('span', 'md-unlinked');
+          appendMarkdownInline(text, match[3], depth + 1);
+          parent.append(text);
+        }
+      } else {
+        const node = createElement(match[5] || match[6] ? 'strong' : match[9] ? 'del' : 'em');
+        appendMarkdownInline(node, match[5] || match[6] || match[7] || match[8] || match[9], depth + 1);
+        parent.append(node);
+      }
+      offset = match.index + match[0].length;
+    }
+    if (offset < source.length) parent.append(createElement('span', '', source.slice(offset)));
+  }
+
+  function renderMarkdown() {
+    jsonView.replaceChildren();
+    const lines = activeJSON.text.replace(/\r\n?/g, '\n').split('\n');
+    function renderBlocks(lines, parent, depth = 0) {
+      if (depth > 12) { parent.append(createElement('p', '', lines.join('\n'))); return; }
+      const special = line => /^(?:\s*$| {0,3}#{1,6}\s| {0,3}(?:`{3,}|~{3,})| {0,3}>|\s*(?:[-+*]|\d+[.)])\s| {0,3}(?:[-*_]\s*){3,}$)/.test(line);
+      for (let i = 0; i < lines.length;) {
+        const line = lines[i];
+        if (!line.trim()) { i++; continue; }
+        const fence = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+        if (fence) {
+          const code = [], end = new RegExp('^ {0,3}' + fence[1][0] + '{' + fence[1].length + ',}\\s*$');
+          i++;
+          while (i < lines.length && !end.test(lines[i])) code.push(lines[i++]);
+          if (i < lines.length) i++;
+          const pre = createElement('pre'); pre.append(createElement('code', '', code.join('\n'))); parent.append(pre); continue;
+        }
+        const heading = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*$/);
+        if (heading) { const node = createElement(`h${heading[1].length}`); appendMarkdownInline(node, heading[2]); parent.append(node); i++; continue; }
+        if (i + 1 < lines.length && /^ {0,3}(?:=+|-+)\s*$/.test(lines[i + 1])) {
+          const node = createElement(lines[i + 1].trim()[0] === '=' ? 'h1' : 'h2'); appendMarkdownInline(node, line); parent.append(node); i += 2; continue;
+        }
+        if (/^ {0,3}(?:[-*_]\s*){3,}$/.test(line)) { parent.append(createElement('hr')); i++; continue; }
+        if (/^ {0,3}>/.test(line)) {
+          const quote = [], node = createElement('blockquote');
+          while (i < lines.length && /^ {0,3}>/.test(lines[i])) quote.push(lines[i++].replace(/^ {0,3}> ?/, ''));
+          renderBlocks(quote, node, depth + 1); parent.append(node); continue;
+        }
+        const listItem = line.match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/);
+        if (listItem) {
+          const indent = listItem[1].length, ordered = /^\d/.test(listItem[2]);
+          const list = createElement(ordered ? 'ol' : 'ul');
+          if (ordered) list.setAttribute('start', String(parseInt(listItem[2], 10)));
+          while (i < lines.length) {
+            const match = lines[i].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/);
+            if (!match || match[1].length !== indent || /^\d/.test(match[2]) !== ordered) break;
+            const item = createElement('li'); appendMarkdownInline(item, match[3]); i++;
+            const nested = [];
+            while (i < lines.length && lines[i].trim() && (lines[i].match(/^\s*/)[0].length > indent)) nested.push(lines[i++].slice(indent + 2));
+            if (nested.length) renderBlocks(nested, item, depth + 1);
+            list.append(item);
+          }
+          parent.append(list); continue;
+        }
+        if (i + 1 < lines.length && line.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+          const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(value => value.trim());
+          const table = createElement('table'), head = createElement('thead'), row = createElement('tr');
+          for (const value of cells(line)) { const cell = createElement('th'); appendMarkdownInline(cell, value); row.append(cell); }
+          head.append(row); table.append(head); i += 2;
+          const body = createElement('tbody');
+          while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+            const row = createElement('tr');
+            for (const value of cells(lines[i++])) { const cell = createElement('td'); appendMarkdownInline(cell, value); row.append(cell); }
+            body.append(row);
+          }
+          table.append(body); parent.append(table); continue;
+        }
+        const paragraph = [line]; i++;
+        while (i < lines.length && !special(lines[i]) && !(i + 1 < lines.length && /^ {0,3}(?:=+|-+)\s*$/.test(lines[i + 1]))) paragraph.push(lines[i++]);
+        const node = createElement('p'); appendMarkdownInline(node, paragraph.join('\n')); parent.append(node);
+      }
+    }
+    renderBlocks(lines, jsonView);
+    markMatches();
+  }
+
+  // markMatches marks the rendered document's leaves that hold the search
+  // text, and scrolls the first into view.
+  function markMatches() {
+    const query = activeJSON.query.trim().toLowerCase();
+    jsonSearchStatus.hidden = !query;
+    if (query) {
+      const find = node => {
+        if (!node.children.length && node.textContent.toLowerCase().includes(query)) {
+          node.classList.add('json-match'); return node;
+        }
+        let first = null;
+        for (const child of node.children) first = find(child) || first;
+        return first;
+      };
+      const match = find(jsonView);
+      jsonSearchStatus.textContent = match ? '' : 'No matches.';
+      jsonSearchStatus.hidden = !!match;
+      match?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
+  // An HTML document is drawn, not run: it is parsed inert, and only the
+  // elements and attributes below are copied into the view. Scripts, styles,
+  // frames, forms, event handlers, and style attributes never reach the page,
+  // so a page's own CSS cannot restyle the binder. Inline SVG diagrams keep
+  // their drawing attributes; a url() may only name a fragment (a marker).
+  // Links resolve as in Markdown: to a tile, to the web, or to plain text.
+  const htmlElements = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+    'a', 'strong', 'b', 'em', 'i', 'code', 'pre', 'kbd', 'blockquote', 'hr', 'br', 'span', 'div', 'section',
+    'article', 'figure', 'figcaption', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'sub', 'sup', 'del', 'small']);
+  const htmlAttributes = new Set(['id', 'colspan', 'rowspan', 'scope', 'start', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'lang']);
+  const svgElements = new Set(['svg', 'g', 'defs', 'marker', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan', 'title', 'desc']);
+  const svgAttributes = new Set(['id', 'viewBox', 'width', 'height', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'd', 'points',
+    'dx', 'dy', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'stroke-opacity', 'opacity',
+    'marker-start', 'marker-mid', 'marker-end', 'markerWidth', 'markerHeight', 'refX', 'refY', 'orient', 'transform',
+    'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'preserveAspectRatio', 'role', 'aria-labelledby', 'aria-label', 'aria-hidden']);
+  function appendSafeHTML(parent, source, depth = 0) {
+    for (const node of source.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) { parent.append(document.createTextNode(node.data)); continue; }
+      if (node.nodeType !== Node.ELEMENT_NODE || depth > 64) continue;
+      const svg = node.namespaceURI === svgNamespace;
+      const tag = svg ? node.localName : node.localName.toLowerCase();
+      if (svg ? !svgElements.has(tag) : !htmlElements.has(tag)) {
+        // Unknown but harmless wrappers keep their text; dangerous ones go whole.
+        if (!svg && !['script', 'style', 'template', 'iframe', 'object', 'embed', 'form', 'noscript', 'head', 'title', 'link', 'meta'].includes(tag)) appendSafeHTML(parent, node, depth + 1);
+        continue;
+      }
+      let element;
+      if (!svg && tag === 'a') {
+        const href = node.getAttribute('href') || '';
+        const target = documentLink(href);
+        if (/^(?:https?:|mailto:)/i.test(href) || href.startsWith('#')) {
+          element = createElement('a'); element.setAttribute('href', href);
+        } else if (target) {
+          element = createElement('a');
+          element.setAttribute('href', '#' + encodeURI(target.tile.filename));
+          element.addEventListener('click', event => { event.preventDefault(); selectGroup(target.group, target.tile); });
+        } else {
+          element = createElement('span', 'md-unlinked');
+        }
+      } else {
+        element = svg ? document.createElementNS(svgNamespace, tag) : document.createElement(tag);
+        for (const attribute of node.attributes) {
+          const name = attribute.name, value = attribute.value;
+          if (!(svg ? svgAttributes : htmlAttributes).has(name)) continue;
+          if (/url\(/i.test(value) && !/^url\(#[\w-]+\)$/.test(value.trim())) continue;
+          element.setAttribute(name, value);
+        }
+      }
+      appendSafeHTML(element, node, depth + 1);
+      parent.append(element);
+    }
+  }
+
+  function renderHTML() {
+    jsonView.replaceChildren();
+    const page = new DOMParser().parseFromString(activeJSON.text, 'text/html');
+    appendSafeHTML(jsonView, page.body);
+    markMatches();
+  }
+
+  function searchJSON(focusMatch = false) {
+    if (!activeJSON) return;
+    activeJSON.query = jsonSearch.value;
+    if (activeJSON.type !== 'text') {
+      if (activeJSON.type === 'markdown') renderMarkdown();
+      else if (activeJSON.type === 'html') renderHTML();
+      else renderJSONTree();
+      return;
+    }
+    const query = activeJSON.query;
+    jsonSearchStatus.hidden = !query;
+    if (!query) return;
+    const index = jsonText.value.toLowerCase().indexOf(query.toLowerCase());
+    if (index < 0) { jsonSearchStatus.textContent = 'No matches.'; return; }
+    jsonText.setSelectionRange(index, index + query.length);
+    const preceding = jsonText.value.slice(0, index).split('\n');
+    jsonSearchStatus.textContent = `First match: line ${preceding.length}, column ${preceding.at(-1).length + 1}. Press Enter to go there.`;
+    // Move the first match into view without taking focus from the search box.
+    const lineHeight = parseFloat(getComputedStyle(jsonText).lineHeight) || 20;
+    jsonText.scrollTop = Math.max(0, (preceding.length - 2) * lineHeight);
+    jsonText.scrollLeft = Math.max(0, (preceding.at(-1).length - 10) * lineHeight * 0.6);
+    if (focusMatch) jsonText.focus();
+  }
+
+  jsonText.addEventListener('input', rememberJSON);
+  jsonPath.addEventListener('input', rememberJSON);
+  jsonSearch.addEventListener('input', () => searchJSON());
+  jsonSearch.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); searchJSON(true); }
+  });
+  document.querySelector('#json-form').addEventListener('submit', event => event.preventDefault());
+  const groups = document.querySelector('#groups');
+  const search = document.querySelector('#search');
+  const empty = document.querySelector('.empty');
+  const navigation = document.querySelector('#group-nav');
+  let selectedGroup = null;
+  let selectedTile = null;
+  let groupIsSelected = false;
+  let tileButtons = [];
+  let groupButtons = [];
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  let projects = [];
+  let projectState = { selected: null, edits: {} };
+  let projectStorageKey;
+  const createProjectValue = '__create_project__';
+  const projectPicker = document.querySelector('#project-name');
+  const projectDialog = document.querySelector('#project-dialog');
+  const projectNameInput = document.querySelector('#project-edit-name');
+  const projectPathInput = document.querySelector('#project-edit-path');
+
+  function currentProject() {
+    return projects.find(project => project.key === projectState.selected);
+  }
+
+  function saveProjectState() {
+    try {
+      localStorage.setItem(projectStorageKey, JSON.stringify(projectState));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function renderProjects() {
+    const createOption = createElement('option', '', '+ Create Project');
+    createOption.value = createProjectValue;
+    projectPicker.replaceChildren(...projects.map(project => {
+      const option = createElement('option', '', project.name);
+      option.value = project.key;
+      return option;
+    }), createOption);
+    projectPicker.value = projectState.selected;
+    document.querySelector('#project-path').textContent = currentProject()?.path || '';
+  }
+
+  function loadProjects() {
+    projectStorageKey = `openxcms.binder.projects:${document.querySelector('#userID').textContent}`;
+    try {
+      const saved = JSON.parse(localStorage.getItem(projectStorageKey));
+      if (saved && typeof saved.edits === 'object' && saved.edits !== null)
+        projectState = saved;
+    } catch { /* Use the configured projects when browser storage is unavailable. */ }
+    projects = (tileData.projects || []).map(project => {
+      const key = String(project.id ?? JSON.stringify([project.name, project.path]));
+      const edit = projectState.edits[key];
+      const override = {};
+      if (edit && typeof edit.name === 'string' && edit.name.trim()) override.name = edit.name;
+      // A path edit holds only while the configured path is the one it was
+      // made against. When data.json moves the project (the 2026-11-28 move
+      // to Q5-docs), the configured path wins: an older override would send
+      // every save to a directory the server no longer serves (HTTP 400). An
+      // edit saved before `configured` was recorded predates that move.
+      if (edit && typeof edit.path === 'string' && edit.path.trim() &&
+          typeof edit.configured === 'string' && edit.configured === project.path) override.path = edit.path;
+      return { ...project, ...override, configured: project.path, key };
+    });
+    if (!currentProject()) projectState.selected = projects[0]?.key || null;
+    renderProjects();
+  }
+
+  projectPicker.addEventListener('change', async () => {
+    if (projectPicker.value === createProjectValue) {
+      const status = document.querySelector('#project-create-status');
+      renderProjects();
+      projectPicker.disabled = true;
+      status.textContent = 'Creating project…';
+      status.hidden = false;
+      try {
+        const response = await fetch('projects', {
+          method: 'POST', credentials: 'include', cache: 'no-store',
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const project = await response.json();
+        if (!project || typeof project.id !== 'string' ||
+            typeof project.name !== 'string' || typeof project.path !== 'string')
+          throw new Error('Invalid project response');
+        tileData.projects = [...(tileData.projects || []), project];
+        projectState.selected = project.id;
+        saveProjectState();
+        loadProjects();
+        showModule(selectedTile);
+        status.hidden = true;
+      } catch {
+        status.textContent = 'Unable to create project. Reload to check the saved list before trying again.';
+      } finally {
+        projectPicker.disabled = false;
+      }
+      return;
+    }
+    projectState.selected = projectPicker.value;
+    renderProjects();
+    showModule(selectedTile);
+    saveProjectState();
+  });
+  document.querySelector('#project-edit').addEventListener('click', () => {
+    const project = currentProject();
+    if (!project) return;
+    projectNameInput.value = project.name;
+    projectPathInput.value = project.path;
+    projectNameInput.setCustomValidity('');
+    projectPathInput.setCustomValidity('');
+    document.querySelector('#project-save-status').hidden = true;
+    projectDialog.showModal();
+    projectNameInput.focus();
+  });
+  document.querySelector('#project-cancel').addEventListener('click', () => projectDialog.close());
+  [projectNameInput, projectPathInput].forEach(input => {
+    input.addEventListener('input', () => input.setCustomValidity(''));
+  });
+  document.querySelector('#project-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const project = currentProject();
+    if (!project) return;
+    for (const input of [projectNameInput, projectPathInput]) {
+      input.setCustomValidity(input.value.trim() ? '' : 'Enter a value.');
+      if (!input.reportValidity()) return;
+    }
+    const edit = { name: projectNameInput.value.trim() };
+    const path = projectPathInput.value.trim();
+    // Only a path that differs from the configured one is an edit, and it
+    // records which configured path it replaced (loadProjects).
+    if (path !== project.configured) Object.assign(edit, { path, configured: project.configured });
+    projectState.edits[project.key] = edit;
+    Object.assign(project, edit, { path });
+    renderProjects();
+    if (saveProjectState()) projectDialog.close();
+    else {
+      const status = document.querySelector('#project-save-status');
+      status.textContent = 'Updated for this visit. Browser storage is unavailable, so changes will not survive a reload.';
+      status.hidden = false;
+    }
+  });
+
+  function createElement(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  // ---- Every tile has a drawing ----
+  //
+  // A tile draws its own `icon` (shapes, as data.json has always held them),
+  // or names one of the catalog's `thumbnails` -- `"thumbnail": "compass"`, or
+  // `"icon": "compass"` -- and a tile with neither is given one, so a new tile
+  // never arrives blank. A given drawing is the first one, counting on from a
+  // hash of the title, that no other tile is using yet; the choice depends only
+  // on the catalog, so a tile keeps its drawing from one visit to the next.
+  // Only when every drawing is taken do two tiles share one.
+  const tileShapes = new WeakMap();
+  const FALLBACK_SHAPES = [{ tag: 'path', attributes: { d: 'M6 3h9l4 4v14H6V3Zm9 0v4h4M9 11h7M9 15h7M9 19h4' } }];
+
+  function eachTile(tiles, visit) {
+    (tiles || []).forEach(tile => { visit(tile); if (tile.tiles) eachTile(tile.tiles, visit); });
+  }
+  function titleHash(text) {
+    let hash = 2166136261;
+    for (const c of String(text || '')) hash = Math.imul(hash ^ c.codePointAt(0), 16777619) >>> 0;
+    return hash;
+  }
+  function assignTileDrawings() {
+    const library = tileData?.thumbnails && typeof tileData.thumbnails === 'object' ? tileData.thumbnails : {};
+    const names = Object.keys(library).filter(name => Array.isArray(library[name]) && library[name].length);
+    const named = tile => {
+      const name = typeof tile.icon === 'string' ? tile.icon : tile.thumbnail;
+      return typeof name === 'string' && names.includes(name) ? name : null;
+    };
+    const used = new Set(), waiting = [];
+    (tileData?.groups || []).forEach(group => eachTile(group.tiles, tile => {
+      const name = named(tile);
+      if (Array.isArray(tile.icon) && tile.icon.length) tileShapes.set(tile, tile.icon);
+      else if (name) { tileShapes.set(tile, library[name]); used.add(name); }
+      else waiting.push(tile);
+    }));
+    for (const tile of waiting) {
+      if (!names.length) { tileShapes.set(tile, FALLBACK_SHAPES); continue; }
+      const start = titleHash(tile.title) % names.length;
+      let pick = names[start];
+      for (let step = 0; step < names.length; step++) {
+        const candidate = names[(start + step) % names.length];
+        if (!used.has(candidate)) { pick = candidate; break; }
+      }
+      used.add(pick);
+      tileShapes.set(tile, library[pick]);
+    }
+  }
+
+  // ---- Arranging groups ----
+  //
+  // On the full home page each group has a place: a column and a row on a
+  // grid whose units are fractions of one tile slot (a tile and the gap after
+  // it): a quarter across and an eighth down. Positions therefore scale with
+  // the tile size, and a narrower screen only pulls in whatever would cross
+  // its right edge. A group's `layout` in data.json is {x, y, columns}:
+  // where it sits, and how many tiles wide it is; its height follows from
+  // that and its tile count.
+  //
+  // Groups settle: each rises until it rests on a group above it in any of
+  // its columns, or reaches the top. Dragging a group by its top grip, or
+  // widening or narrowing it by its bottom-right handle, first moves every
+  // group it would overlap to just below it (and whatever those then overlap,
+  // in turn), and then everything settles. Dropping a group below another
+  // therefore puts it directly beneath, and what was there moves down out of
+  // its way. The result is kept in this browser (localStorage), by group
+  // label, over the catalog's layouts; Escape cancels. A search or an opened
+  // group shows a subset, which flows as before and cannot be arranged.
+  const GROUP_GAP = [1.5, 2];   // rem across and down, as .groups' gap was
+  const LAYOUT_KEY = 'openxcms-binder-layout';
+  let suppressFrameClick = false;
+  const frameGroups = new Map();   // rendered .frame -> its group in tileData
+  let arrangement = null;          // {unit: [px, px], columns, items: Map(group -> item)}
+
+  // The arrangement this browser saved: { "<group label>": {x, y, columns} }.
+  function storedLayouts() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY));
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch { return {}; }
+  }
+  function validLayout(l) {
+    return !!l && [l.x, l.y, l.columns].every(Number.isInteger) && l.x >= 0 && l.y >= 0 && l.x <= 100000 && l.y <= 100000 && l.columns >= 1 && l.columns <= 64;
+  }
+  function applyStoredLayouts() {
+    const saved = storedLayouts();
+    for (const group of tileData.groups || []) {
+      const l = saved[group.label];
+      if (validLayout(l)) group.layout = { x: l.x, y: l.y, columns: l.columns };
+    }
+  }
+  // Moving and resizing groups is kept in this browser only. The binder is
+  // static and read-only: nothing is sent anywhere.
+  function groupsMovable() {
+    return !!tileData && !search.value.trim() && selectedGroup?.type?.toLowerCase() !== 'group';
+  }
+  function showLayoutStatus(text) {
+    const status = document.querySelector('#layout-status');
+    status.textContent = text;
+    status.hidden = !text;
+    clearTimeout(showLayoutStatus.timer);
+    if (text) showLayoutStatus.timer = setTimeout(() => { status.hidden = true; }, 6000);
+  }
+
+  // How many tiles wide a group is: what it was given, within 1 and its tile
+  // count, or two (one for a group of one), as the page has always shown it.
+  function groupColumns(group) {
+    const most = Math.max(1, (group.tiles || []).length);
+    const given = group.layout?.columns;
+    return Number.isInteger(given) && given >= 1 ? Math.min(given, most) : Math.min(2, most);
+  }
+  function setFrameColumns(frame, columns) {
+    frame.querySelector('.tiles').style.gridTemplateColumns = `repeat(${columns}, var(--tile-size))`;
+  }
+  function remPixels() {
+    return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  }
+  // The grid's units in pixels, from a tile actually on the page.
+  function gridUnit() {
+    const tile = groups.querySelector('.tile'), grid = groups.querySelector('.tiles');
+    const gap = grid ? parseFloat(getComputedStyle(grid).columnGap) || 0 : 0;
+    const slot = (tile ? tile.offsetWidth : 12 * remPixels()) + gap;
+    return [slot / 4, slot / 8];
+  }
+  // A frame's footprint in units, its gap to the next group included.
+  function frameSize(frame, unit) {
+    const rem = remPixels();
+    return [Math.max(1, Math.ceil((frame.offsetWidth + GROUP_GAP[0] * rem) / unit[0])),
+            Math.max(1, Math.ceil((frame.offsetHeight + GROUP_GAP[1] * rem) / unit[1]))];
+  }
+
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  // Where every group ends up. `moving`, when given, is placed at `at` first;
+  // what it overlaps goes below it, and so on down; then all settle. Only a
+  // group whose top is at or below the moving one's top makes way: one that
+  // starts above it stays, and the moving group settles beneath it. A group
+  // dropped into the gap under another (each footprint includes that gap)
+  // therefore lands below it instead of pushing it down.
+  function settle(items, columns, moving = null, at = null) {
+    const list = items.map(item => ({ ...item }));
+    const clampX = item => { item.x = Math.min(Math.max(0, item.x), Math.max(0, columns - item.w)); };
+    list.forEach(clampX);
+    const mover = moving && list.find(item => item.group === moving);
+    if (mover && at) {
+      mover.x = at.x; mover.y = Math.max(0, at.y);
+      clampX(mover);
+      const pushed = [mover];
+      const stays = new Set(list.filter(item => item !== mover && item.y < mover.y));
+      while (pushed.length) {
+        const above = pushed.shift();
+        for (const item of list) {
+          if (item === above || item === mover || stays.has(item) || !overlaps(item, above)) continue;
+          item.y = above.y + above.h;
+          pushed.push(item);
+        }
+      }
+    }
+    list.sort((a, b) => a.y - b.y || (a === mover ? -1 : b === mover ? 1 : a.x - b.x));
+    const placed = [];
+    for (const item of list) {
+      item.y = 0;
+      for (let hit; (hit = placed.find(other => overlaps(item, other))); ) item.y = hit.y + hit.h;
+      placed.push(item);
+    }
+    return list;
+  }
+
+  // The page's groups as items, where data.json puts them; groups it gives
+  // no place (all of them, before the first arrangement) flow in reading
+  // order after those that have one, and then everything settles.
+  function initialItems(frames, unit, columns) {
+    const items = [], unplaced = [];
+    for (const frame of frames) {
+      const group = frameGroups.get(frame);
+      const [w, h] = frameSize(frame, unit);
+      const item = { group, frame, w, h, x: 0, y: 0, columns: groupColumns(group) };
+      const layout = group.layout;
+      if (layout && Number.isInteger(layout.x) && Number.isInteger(layout.y)) { item.x = layout.x; item.y = layout.y; }
+      else unplaced.push(item);
+      items.push(item);
+    }
+    let x = 0, y = items.filter(item => !unplaced.includes(item)).reduce((low, item) => Math.max(low, item.y + item.h), 0);
+    let row = 0;
+    for (const item of unplaced) {
+      if (x && x + item.w > columns) { x = 0; y += row; row = 0; }
+      item.x = x; item.y = y;
+      x += item.w; row = Math.max(row, item.h);
+    }
+    return settle(items, columns);
+  }
+
+  // `reorder` puts the frames in reading order in the document as well, which
+  // takes them out and back in: never during a gesture, because taking out
+  // the frame being dragged would end its pointer capture.
+  function applyArrangement(list, { except = null, reorder = true } = {}) {
+    const [ux, uy] = arrangement.unit;
+    let bottom = 0;
+    for (const item of list) {
+      arrangement.items.set(item.group, item);
+      bottom = Math.max(bottom, item.y + item.h);
+      if (item.frame === except) continue;
+      item.frame.style.left = `${item.x * ux}px`;
+      item.frame.style.top = `${item.y * uy}px`;
+    }
+    groups.style.height = `${bottom * uy}px`;
+    // Reading order follows the page: top to bottom, then left to right.
+    if (!reorder) return;
+    const order = [...list].sort((a, b) => a.y - b.y || a.x - b.x).map(item => item.frame);
+    if (order.some((frame, i) => groups.children[i] !== frame)) {
+      const keep = [...groups.children].filter(child => !order.includes(child));
+      groups.replaceChildren(...order, ...keep);
+    }
+  }
+
+  function arrangeGroups() {
+    const frames = [...groups.querySelectorAll(':scope > .frame')];
+    if (!groupsMovable() || !frames.length) {
+      groups.classList.remove('is-arranged');
+      groups.style.height = '';
+      frames.forEach(frame => { frame.style.left = frame.style.top = ''; });
+      arrangement = null;
+      return;
+    }
+    groups.classList.add('is-arranged', 'is-settling');
+    const unit = gridUnit();
+    const columns = Math.max(1, Math.floor((groups.clientWidth + GROUP_GAP[0] * remPixels()) / unit[0]));
+    arrangement = { unit, columns, items: new Map(), width: groups.clientWidth };
+    applyArrangement(initialItems(frames, unit, columns));
+    // No animation into the first arrangement, only for what the reader moves.
+    requestAnimationFrame(() => groups.classList.remove('is-settling'));
+  }
+  new ResizeObserver(() => {
+    if (!arrangement || groups.querySelector('.frame.is-dragging, .frame.is-resizing')) return;
+    if (Math.abs(groups.clientWidth - (arrangement.width || 0)) < 1) return;
+    arrangement.width = groups.clientWidth;
+    arrangeGroups();
+  }).observe(groups);
+
+  // A placeholder showing where the group being moved or resized will land.
+  function placeholderFor(item) {
+    let marker = groups.querySelector('.group-placeholder');
+    if (!marker) { marker = createElement('div', 'group-placeholder'); groups.append(marker); }
+    const [ux, uy] = arrangement.unit;
+    Object.assign(marker.style, { left: `${item.x * ux}px`, top: `${item.y * uy}px`,
+      width: `${item.frame.offsetWidth}px`, height: `${item.frame.offsetHeight}px` });
+    return marker;
+  }
+
+  // One pointer gesture on a frame's grip or handle: `step` turns each move
+  // into a new arrangement, which is shown at once and saved on release.
+  function frameGesture(event, frame, kind, step) {
+    if (event.button !== 0 || !arrangement || !groupsMovable()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const group = frameGroups.get(frame);
+    const start = [...arrangement.items.values()].map(item => ({ ...item }));
+    const startColumns = groupColumns(group);
+    let result = start;
+    frame.classList.add(kind);
+    // The gesture follows this pointer wherever it goes: the listeners are on
+    // the window, so nothing that happens to the handle can strand a drag.
+    const pointer = event.pointerId;
+    const move = moveEvent => {
+      if (moveEvent.pointerId !== pointer) return;
+      result = step(moveEvent, start) || result;
+      applyArrangement(result, { except: kind === 'is-dragging' ? frame : null, reorder: false });
+      placeholderFor(result.find(item => item.group === group));
+    };
+    let finished = false;
+    const finish = async commit => {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', cancel);
+      document.removeEventListener('keydown', escape, true);
+      suppressFrameClick = true;
+      setTimeout(() => { suppressFrameClick = false; }, 0);
+      frame.classList.remove(kind);
+      groups.querySelector('.group-placeholder')?.remove();
+      const changed = commit && result.some(item => {
+        const was = start.find(other => other.group === item.group);
+        return item.x !== was.x || item.y !== was.y || item.columns !== was.columns;
+      });
+      if (!changed) {
+        setFrameColumns(frame, startColumns);
+        applyArrangement(start);
+        return;
+      }
+      applyArrangement(result);
+      await saveArrangement(result, start);
+    };
+    const drop = upEvent => { if (upEvent.pointerId === pointer) finish(true); };
+    const cancel = cancelEvent => { if (!cancelEvent?.pointerId || cancelEvent.pointerId === pointer) finish(false); };
+    const escape = keyEvent => { if (keyEvent.key === 'Escape') { keyEvent.preventDefault(); finish(false); } };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', cancel);
+    document.addEventListener('keydown', escape, true);
+  }
+
+  function startGroupDrag(event, frame) {
+    const box = groups.getBoundingClientRect(), rect = frame.getBoundingClientRect();
+    const offset = [event.clientX - rect.left, event.clientY - rect.top];
+    frameGesture(event, frame, 'is-dragging', (moveEvent, start) => {
+      const [ux, uy] = arrangement.unit;
+      const left = moveEvent.clientX - offset[0] - box.left, top = moveEvent.clientY - offset[1] - box.top;
+      frame.style.left = `${left}px`;
+      frame.style.top = `${top}px`;
+      return settle(start, arrangement.columns, frameGroups.get(frame),
+        { x: Math.round(left / ux), y: Math.round(top / uy) });
+    });
+  }
+
+  function startGroupResize(event, frame) {
+    const group = frameGroups.get(frame);
+    const most = Math.max(1, group.tiles.length);
+    let shown = groupColumns(group);
+    frameGesture(event, frame, 'is-resizing', (moveEvent, start) => {
+      const tile = frame.querySelector('.tile'), grid = frame.querySelector('.tiles');
+      const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+      const slot = tile.offsetWidth + gap;
+      const left = grid.getBoundingClientRect().left;
+      // As many tiles as the pointer reaches past, by more than half a tile.
+      let columns = Math.round((moveEvent.clientX - left + gap) / slot);
+      const room = Math.max(1, Math.floor((arrangement.columns * arrangement.unit[0] - (frame.offsetWidth - grid.offsetWidth)) / slot));
+      columns = Math.min(Math.max(1, columns), most, room);
+      if (columns === shown) return null;
+      shown = columns;
+      setFrameColumns(frame, columns);
+      const [w, h] = frameSize(frame, arrangement.unit);
+      const resized = start.map(item => item.group === group ? { ...item, w, h, columns } : item);
+      const self = resized.find(item => item.group === group);
+      return settle(resized, arrangement.columns, group, { x: self.x, y: self.y });
+    });
+  }
+
+  function saveArrangement(result, start) {
+    const by = new Map(result.map(item => [item.group, item]));
+    const saved = storedLayouts();
+    tileData.groups.forEach(group => {
+      const item = by.get(group);
+      if (!item) return;
+      group.layout = { x: item.x, y: item.y, columns: item.columns };
+      saved[group.label] = group.layout;
+    });
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(saved));
+      showLayoutStatus('');
+    } catch (error) {
+      showLayoutStatus(`This browser could not keep the arrangement (${error.message}).`);
+    }
+  }
+
+  function createTile(tile, group) {
+    const article = createElement('button', 'tile');
+    article.type = 'button';
+    article.setAttribute('aria-label', tile.title);
+    article.setAttribute('aria-controls', 'group-nav');
+    article.addEventListener('click', () => selectGroup(group, tile));
+    tileButtons.push({ button: article, group, tile });
+    const label = createElement('div', 'label');
+    const icon = document.createElementNS(svgNamespace, 'svg');
+    icon.setAttribute('class', 'tile-icon');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+
+    (tileShapes.get(tile) || FALLBACK_SHAPES).forEach(shape => {
+      const element = document.createElementNS(svgNamespace, shape.tag);
+      Object.entries(shape.attributes).forEach(([name, value]) => {
+        element.setAttribute(name, value);
+      });
+      icon.append(element);
+    });
+
+    label.append(
+      createElement('strong', '', tile.title),
+      icon,
+      createElement('small', '', tile.description)
+    );
+    // A description shows at most three lines (styles.css); the whole of it
+    // is the tile's tooltip.
+    if (tile.description) article.title = tile.description;
+    article.append(label);
+    return article;
+  }
+
+  function selectGroup(group, tile = null, selectFrame = false) {
+    if (tile?.type?.toLowerCase() === 'group') { group = tile; tile = null; selectFrame = true; }
+    selectedGroup = group;
+    selectedTile = tile;
+    groupIsSelected = selectFrame;
+    navigation.hidden = false;
+    document.body.classList.add('has-group-nav');
+    renderNavigation();
+    updateSelection();
+    renderGroups();
+    showModule(tile);
+  }
+
+  function updateSelection() {
+    tileButtons.forEach(({ button, group, tile }) => {
+      const selected = group === selectedGroup && tile === selectedTile;
+      button.classList.toggle('is-selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    groupButtons.forEach(({ button, frame, group }) => {
+      frame.classList.toggle('is-selected', group === selectedGroup && groupIsSelected);
+      button.setAttribute('aria-expanded', String(containsGroup(group, selectedGroup)));
+    });
+  }
+
+  function containsGroup(group, target) {
+    return group === target || (group.tiles || []).some(tile =>
+      tile.type?.toLowerCase() === 'group' && containsGroup(tile, target));
+  }
+
+  function renderNavigation() {
+    const list = createElement('ul', 'nav-groups');
+    function appendGroup(group, parent, path) {
+      const item = createElement('li');
+      const expanded = containsGroup(group, selectedGroup);
+      const label = group.label || group.title;
+      const button = createElement('button', 'nav-row nav-group', label);
+      button.type = 'button';
+      button.title = label;
+      button.setAttribute('aria-expanded', String(expanded));
+      button.setAttribute('aria-controls', `nav-tiles-${path}`);
+      button.classList.toggle('is-selected', group === selectedGroup && groupIsSelected);
+      button.id = `nav-group-${path}`;
+      button.addEventListener('click', () => {
+        selectGroup(group, null, true);
+        document.querySelector(`#nav-group-${path}`)?.focus();
+      });
+      item.append(button);
+      const children = createElement('ul', 'nav-tiles');
+      children.id = `nav-tiles-${path}`;
+      children.hidden = !expanded;
+      if (expanded) (group.tiles || []).forEach((tile, index) => {
+        if (tile.type?.toLowerCase() === 'group') {
+          appendGroup(tile, children, `${path}-${index}`);
+          return;
+        }
+        const child = createElement('li');
+        const tileButton = createElement('button', 'nav-row nav-tile', tile.title);
+        tileButton.type = 'button';
+        tileButton.title = tile.title;
+        const selected = tile === selectedTile;
+        tileButton.classList.toggle('is-selected', selected);
+        if (selected) tileButton.setAttribute('aria-current', 'true');
+        tileButton.id = `nav-tile-${path}-${index}`;
+        tileButton.addEventListener('click', () => {
+          selectGroup(group, tile);
+          document.querySelector(`#nav-tile-${path}-${index}`)?.focus();
+        });
+        child.append(tileButton);
+        children.append(child);
+      });
+      item.append(children);
+      parent.append(item);
+    }
+    tileData.groups.forEach((group, index) => appendGroup(group, list, String(index)));
+    const home = tileData.navigation?.home;
+    if (home) {
+      const button = createElement('button', 'nav-row nav-home');
+      button.type = 'button';
+      button.id = 'nav-home';
+      button.setAttribute('aria-label', home.label);
+      if (!selectedGroup && !selectedTile) button.setAttribute('aria-current', 'page');
+      const icon = document.createElementNS(svgNamespace, 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      (home.icon || []).forEach(shape => {
+        const element = document.createElementNS(svgNamespace, shape.tag);
+        Object.entries(shape.attributes).forEach(([name, value]) => element.setAttribute(name, value));
+        icon.append(element);
+      });
+      button.append(icon, createElement('span', '', home.label));
+      button.addEventListener('click', () => {
+        search.value = '';
+        selectGroup(null);
+        document.querySelector('#nav-home')?.focus();
+      });
+      navigation.replaceChildren(button, list);
+    } else navigation.replaceChildren(list);
+  }
+
+  function tileMatches(tile, query) {
+    return `${tile.title} ${tile.description || ''} ${(tile.tags || []).join(' ')}`.toLowerCase().includes(query) ||
+      (tile.type?.toLowerCase() === 'group' && (tile.tiles || []).some(child => tileMatches(child, query)));
+  }
+
+  function renderGroups() {
+    const query = search.value.trim().toLowerCase();
+    const fragment = document.createDocumentFragment();
+    let total = 0;
+    tileButtons = [];
+    groupButtons = [];
+    frameGroups.clear();
+
+    const visibleGroups = selectedGroup?.type?.toLowerCase() === 'group' ? [selectedGroup] : tileData.groups;
+    visibleGroups.forEach(group => {
+      const label = group.label || group.title;
+      const groupMatches = label.toLowerCase().includes(query);
+      const tiles = group.tiles.filter(tile => {
+        return groupMatches || tileMatches(tile, query);
+      });
+      if (!tiles.length) return;
+
+      const frame = createElement('section', 'frame');
+      frame.tabIndex = 0;
+      frame.setAttribute('role', 'group');
+      frame.setAttribute('aria-label', label);
+      frame.addEventListener('click', event => {
+        if (suppressFrameClick || event.target.closest('.frame-grip, .frame-resize')) return;
+        if (!event.target.closest('button')) selectGroup(group, null, true);
+      });
+      frameGroups.set(frame, group);
+      frame.addEventListener('keydown', event => {
+        if (event.target === frame && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          selectGroup(group, null, true);
+        }
+      });
+      // This count controls layout only; no numeric badge is displayed.
+      frame.dataset.count = String(tiles.length);
+      const heading = createElement('div', 'frame-heading');
+      const title = createElement('h2');
+      const groupButton = createElement('button', 'group-button', label);
+      groupButton.type = 'button';
+      groupButton.setAttribute('aria-controls', 'group-nav');
+      groupButton.addEventListener('click', () => selectGroup(group));
+      groupButtons.push({ button: groupButton, frame, group });
+      title.append(groupButton);
+      heading.append(title);
+      const tileGrid = createElement('div', 'tiles');
+      tiles.forEach(tile => tileGrid.append(createTile(tile, group)));
+      frame.append(heading, tileGrid);
+      setFrameColumns(frame, Math.min(groupColumns(group), tiles.length));
+      // On the full home page, a grip on the frame's top edge moves the group
+      // and a handle at its bottom right resizes it (arrangeGroups); both
+      // show on hover, and what they do is saved to data.json.
+      if (groupsMovable()) {
+        const grip = createElement('span', 'frame-grip');
+        grip.setAttribute('aria-hidden', 'true');
+        grip.title = 'Drag to move this group';
+        grip.addEventListener('pointerdown', event => startGroupDrag(event, frame));
+        const resize = createElement('span', 'frame-resize');
+        resize.setAttribute('aria-hidden', 'true');
+        resize.title = 'Drag to resize this group';
+        resize.addEventListener('pointerdown', event => startGroupResize(event, frame));
+        frame.append(grip, resize);
+      }
+      if (group.footer) frame.append(createElement('footer', '', group.footer));
+      fragment.append(frame);
+      total += tiles.length;
+    });
+
+    groups.replaceChildren(fragment);
+    arrangeGroups();
+    empty.hidden = !listModule.hidden || !jsonModule.hidden || !document.querySelector('#image-module').hidden || total > 0;
+    updateSelection();
+  }
+
+  async function loadData() {
+    search.disabled = true;
+    empty.hidden = true;
+    try {
+      const response = await fetch('data.json', { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`Unable to load data: ${response.status}`);
+      tileData = await response.json();
+      applyStoredLayouts();
+      const branding = tileData.branding || {};
+      document.title = branding.title || '';
+      document.querySelector('#brand-symbol').textContent = branding.symbol || '';
+      document.querySelector('#brand-name').textContent = branding.name || '';
+      document.querySelector('#brand-label').textContent = branding.label || '';
+      loadProjects();
+      await loadDocumentTitles();
+      assignTileDrawings();
+      renderGroups();
+      empty.textContent = 'No matches.';
+      search.addEventListener('input', renderGroups);
+      search.disabled = false;
+    } catch (error) {
+      empty.textContent = 'Unable to load data.';
+      empty.hidden = false;
+      console.error(error);
+    }
+  }
+
+  async function initialize() {
+    search.disabled = true;
+    document.querySelector('#userID').textContent = 'public';
+    document.querySelector('#userID').hidden = true;
+    await loadData();
+  }
+
+  initialize();
+</script>
+</body>
+</html>

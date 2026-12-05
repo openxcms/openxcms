@@ -1,0 +1,17 @@
+{
+  "name": "CA-GC-212",
+  "version": 1,
+  "transactionId": "EXAMPLE-CA-GC-212",
+  "values": {
+    "case_number": "EX-2026-GC-401",
+    "proposed_guardian": "Tamsin Alder",
+    "minor_name": "Milo Alder",
+    "relationship_to_minor": "Aunt",
+    "previous_guardianship": [
+      "no"
+    ],
+    "criminal_conviction": [
+      "no"
+    ]
+  }
+}

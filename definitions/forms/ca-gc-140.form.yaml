@@ -1,0 +1,28 @@
+# Demo rendition of California Judicial Council form GC-140 from the research collection
+# (docs/research/legal-forms/guardianship-conservatorship/CA-GC-140/), ADR 0034. It holds the legal facts
+# OPEN x CMS tracks, not every box on the official form.
+formSpec: 4
+code: CA-GC-140
+edition: 1
+revised: 2009-01-01
+title: "Order Appointing Temporary Guardian"
+court: "Superior Court of California, County of Riverbend (fictional)"
+notice: "Demo rendition of California Judicial Council form GC-140 for OPEN x CMS. Not the official form; do not file it. Get the official form from courts.ca.gov."
+issuer: court
+caption:
+  style: matter
+  matter: "Guardianship of"
+  parties:
+    - { id: minor_name, label: "Minor", type: text, shared: minor.name, help: "Give the full name of the child the guardianship concerns." }
+  caseNumber: court
+sections:
+  - heading: "Appointment"
+    fields:
+      - { id: temporary_guardian, label: "Temporary guardian", type: text, shared: guardian.name, help: "Name the person appointed as temporary guardian until the hearing." }
+      - { id: scope, label: "Scope", type: checks, help: "Choose what the request covers.",
+        options: [{ value: person, label: "Person" }, { value: estate, label: "Estate" }] }
+      - { id: expiration_date, label: "Expiration date", type: date, shared: court.hearing_date, width: half, help: "The date the order ends unless extended." }
+  - heading: "Order"
+    fields:
+      - { id: order_date, label: "Date of order", type: date, shared: court.today, width: half, help: "The date the court made this order." }
+      - { id: judicial_officer, label: "Judicial officer", type: text, shared: court.judge, help: "The court fills in the judge or commissioner who signs this order." }

@@ -1,0 +1,92 @@
+name: Issue Windows court browser
+on:
+  workflow_dispatch:
+    inputs:
+      assignment:
+        description: Opaque issuance ticket for one recipient (no personal information)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: windows-2022
+    env:
+      OPENXCMS_ENV: DEV
+      CEF_DIST: cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windows64_minimal
+      CEF_ARCHIVE_SHA1: 2b5634cb982bdac9463a161e009240fcb2601726
+      WORKSPACE_URL: ${{ vars.CEF_WORKSPACE_URL }}
+      ASSIGNMENT: ${{ inputs.assignment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Allocate a build UUID for this issuance
+        id: issue
+        shell: pwsh
+        run: |
+          if ($env:ASSIGNMENT -cnotmatch '\A[A-Za-z0-9_-]{1,64}\z') {
+            throw 'Use a 1-64 character opaque ticket containing letters, digits, underscores or hyphens.'
+          }
+          if ($env:WORKSPACE_URL -cnotmatch '\Ahttps://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?\z') {
+            throw 'Set the CEF_WORKSPACE_URL repository variable to the HTTPS workspace.'
+          }
+          $id = [Guid]::NewGuid().ToString('D')
+          "BUILD_ID=$id" >> $env:GITHUB_ENV
+          "id=$id" >> $env:GITHUB_OUTPUT
+
+      - name: Fetch the pinned CEF distribution
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'cef.tar.bz2'
+          $file = [Uri]::EscapeDataString("$env:CEF_DIST.tar.bz2")
+          Invoke-WebRequest "https://cef-builds.spotifycdn.com/$file" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA1).Hash -ne $env:CEF_ARCHIVE_SHA1) {
+            throw 'CEF archive differs from the pinned upstream checksum.'
+          }
+          tar -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build the application and navigation test
+        shell: pwsh
+        run: |
+          $sdk = Join-Path $env:RUNNER_TEMP $env:CEF_DIST
+          cmake -S CEF -B out -G 'Visual Studio 17 2022' -A x64 "-DCEF_ROOT:PATH=$sdk" "-DCOURT_BUILD_ID=$env:BUILD_ID" "-DCOURT_WORKSPACE_URL=$env:WORKSPACE_URL"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build out --config Release --target CourtBrowser navigation_test
+
+      - name: Check the origin policy and the personalized binary
+        shell: pwsh
+        run: |
+          $package = (Resolve-Path out/package).Path
+          $env:PATH = "$package;$env:PATH"
+          & ./out/Release/navigation_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dll = Join-Path $package 'CourtBrowser.dll'
+          $bytes = [IO.File]::ReadAllBytes($dll)
+          if (-not [Text.Encoding]::ASCII.GetString($bytes).Contains($env:BUILD_ID)) {
+            throw 'The issued UUID is missing from the application DLL.'
+          }
+          foreach ($required in 'CourtBrowser.exe','libcef.dll','resources.pak','locales/en-US.pak') {
+            if (-not (Test-Path (Join-Path $package $required))) { throw "Package lacks $required" }
+          }
+          Copy-Item LICENSE "$package/OpenXCMS-LICENSE.txt"
+          [ordered]@{
+            assignment = $env:ASSIGNMENT
+            build_id = $env:BUILD_ID
+            commit = $env:GITHUB_SHA
+            run = $env:GITHUB_RUN_ID
+            attempt = $env:GITHUB_RUN_ATTEMPT
+            cef = $env:CEF_DIST
+            application_sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash
+          } | ConvertTo-Json | Set-Content "$package/issuance.json" -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CourtBrowser-windows-x64-${{ steps.issue.outputs.id }}
+          path: out/package/
+          if-no-files-found: error
+          retention-days: 7
