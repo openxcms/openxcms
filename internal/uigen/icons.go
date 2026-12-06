@@ -38,6 +38,7 @@ var Icons = map[string]string{
 	"send":         `<path d="M4 12 20 4l-5 16-3.5-6.5Z"/><path d="M11.5 13.5 20 4"/>`,
 	"home":         `<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>`,
 	"edit":         `<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="M13.5 6.5l4 4"/>`,
+	"theme":        `<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>`,
 	"dot":          `<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>`,
 	// The Bookmark button draws bookmark when off and bookmarkFilled when on.
 	"bookmark":       `<path d="M6.5 3.5h11a.5.5 0 0 1 .5.5v16.5l-6-4.5-6 4.5V4a.5.5 0 0 1 .5-.5Z"/>`,

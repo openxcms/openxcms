@@ -1,11 +1,11 @@
 // OPEN x CMS court forms: apply the user's theme before the page draws.
-// The choice is the workspace's (localStorage natcms.theme, set from its
-// View menu or this page's toggle); without one, the page keeps the
+// The choice is the workspace's (localStorage openxcms.theme, set from its
+// View menu or its rail, or this page's toggle); without one, the page keeps the
 // workspace's first theme from <html data-theme>. Loaded synchronously in
 // <head> so the page never flashes the other theme.
 (() => {
   'use strict';
-  const KEY = 'natcms.theme';
+  const KEY = 'openxcms.theme'; // brand.ThemeKey
   const root = document.documentElement;
   const apply = t => {
     if (t !== 'dark' && t !== 'light') return;

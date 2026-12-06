@@ -112,6 +112,7 @@ shell:
       view: messages
       badge: { source: /api/v1/notices, value: "{count}" }   # unread messages and unseen notes
   railBottom:
+    - { id: theme, icon: theme, label: Light or dark theme, command: app.theme }
     - { id: settings, icon: settings, label: Settings, command: app.settings }
 
   # Bookmarks: the user's own marks on records, stored as user notes. Detail
@@ -145,7 +146,7 @@ commands:
   app.print: { label: Print, icon: print, shortcut: Ctrl+P, action: print }
   app.signOut: { label: Sign out, icon: signout, action: signOut }
   app.settings: { label: Settings, icon: settings, action: settings }
-  app.theme: { label: Light or dark theme, icon: dot, action: toggleTheme }
+  app.theme: { label: Light or dark theme, icon: theme, action: toggleTheme }
   app.shortcuts: { label: Keyboard shortcuts, icon: help, shortcut: "Shift+?", action: shortcuts }
   app.about: { label: About OPEN x CMS, icon: help, action: about }
 

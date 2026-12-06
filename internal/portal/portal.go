@@ -223,12 +223,13 @@ func Generate(s *Spec, opt Options) (map[string][]byte, error) {
 			mark = `<span class="foot-brand">` + mark + `</span>`
 		}
 		return fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s">
+<html lang="%s" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>%s · %s</title>
 <link rel="stylesheet" href="%sportal.css?v=%s">
+%s
 <script id="portal-config" type="application/json">%s</script>
 <script defer src="%sportal.js?v=%s"></script>
 </head>
@@ -237,7 +238,7 @@ func Generate(s *Spec, opt Options) (map[string][]byte, error) {
 <footer class="portal-foot"><span class="foot-powered">%s</span> %s<span class="foot-note">%s</span></footer>
 </body>
 </html>
-`, esc(opt.Lang), esc(title), esc(state), up, ver, cfgText, up, ver, kind, body, m("poweredBy"), mark, m("fictional")), nil
+`, esc(opt.Lang), esc(title), esc(state), up, ver, brand.ThemeScript, cfgText, up, ver, kind, body, m("poweredBy"), mark, m("fictional")), nil
 	}
 
 	nameLink := func(href string) string {

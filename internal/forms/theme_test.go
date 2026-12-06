@@ -126,7 +126,7 @@ func TestFormsPageFollowsTheTheme(t *testing.T) {
 			t.Errorf("the page lacks %s", want)
 		}
 	}
-	if !strings.Contains(string(files["theme.js"]), "natcms.theme") {
-		t.Error("theme.js does not read the workspace's natcms.theme choice")
+	if !strings.Contains(string(files["theme.js"]), "openxcms.theme") {
+		t.Error("theme.js does not read the workspace's openxcms.theme choice")
 	}
 }

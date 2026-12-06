@@ -132,7 +132,7 @@ func TestCatalogTranslates(t *testing.T) {
 			t.Errorf("%s is missing %q", name, want)
 		}
 	}
-	if !strings.Contains(string(files["index.html"]), `<html lang="es">`) || !strings.Contains(string(files["index.html"]), "Celia Moreno · Juez<") {
+	if !strings.Contains(string(files["index.html"]), `<html lang="es" data-theme="dark">`) || !strings.Contains(string(files["index.html"]), "Celia Moreno · Juez<") {
 		t.Error("start page is not in Spanish")
 	}
 }

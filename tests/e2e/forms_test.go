@@ -172,13 +172,13 @@ func TestFormsFollowTheWorkspaceTheme(t *testing.T) {
 	axeScan(t, ctx, "packet in the dark theme", "#packet-"+gcPacket)
 
 	run(t, ctx, chromedp.Click(`#theme-toggle`, chromedp.ByQuery))
-	eventually(t, ctx, "light paper", theme+` === 'light' && `+paper+` === 'rgb(255, 255, 255)' && localStorage.getItem('natcms.theme') === 'light' && document.querySelector('#theme-toggle').textContent === 'Dark theme'`, 2*time.Second)
+	eventually(t, ctx, "light paper", theme+` === 'light' && `+paper+` === 'rgb(255, 255, 255)' && localStorage.getItem('openxcms.theme') === 'light' && document.querySelector('#theme-toggle').textContent === 'Dark theme'`, 2*time.Second)
 	axeScan(t, ctx, "packet in the light theme", "#packet-"+gcPacket)
 
 	// The workspace's choice (the same key) applies when the page loads.
 	run(t, ctx, chromedp.Reload(), chromedp.WaitVisible(`#packet-`+gcPacket+` .paper`, chromedp.ByQuery))
 	eventually(t, ctx, "light theme kept", theme+` === 'light'`, 2*time.Second)
-	run(t, ctx, chromedp.Evaluate(`localStorage.setItem('natcms.theme', 'dark')`, nil), chromedp.Reload(),
+	run(t, ctx, chromedp.Evaluate(`localStorage.setItem('openxcms.theme', 'dark')`, nil), chromedp.Reload(),
 		chromedp.WaitVisible(`#packet-`+gcPacket+` .paper`, chromedp.ByQuery))
 	eventually(t, ctx, "the workspace's dark theme", theme+` === 'dark' && `+paper+` === 'rgb(31, 32, 38)'`, 2*time.Second)
 }

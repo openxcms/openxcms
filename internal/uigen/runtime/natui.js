@@ -12,7 +12,7 @@
   const MENU_ITEM_H = 30; // MenuItemHeight in render.go
   const API = cfg.apiBase || ''; // prefix for every API path, e.g. "/workspace"
   // The user's theme, if they chose one; else the spec's (html data-theme).
-  const THEME_KEY = 'natcms.theme';
+  const THEME_KEY = 'openxcms.theme'; // brand.ThemeKey
   try {
     const t = localStorage.getItem(THEME_KEY);
     if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;

@@ -82,6 +82,35 @@ func TestLightTheme(t *testing.T) {
 	eventually(t, ctx, "dark again", theme+` === 'dark'`, 2*time.Second)
 }
 
+// TestRailThemeToggle: the theme toggle sits at the bottom of the rail,
+// directly above Settings, and switches between dark and light. The demo
+// start page and the public portal follow the choice, so the light theme
+// is light everywhere, and pass axe in it.
+func TestRailThemeToggle(t *testing.T) {
+	base := site(t, true)
+	ctx := browser(t, base, rosaID)
+	theme := `document.documentElement.dataset.theme`
+	var order []string
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.rail-bottom .rail-item')].map(n => n.dataset.railId)`, &order))
+	if strings.Join(order, ",") != "theme,settings" {
+		t.Fatalf("rail bottom = %v, want the theme toggle above settings", order)
+	}
+	eventually(t, ctx, "dark by default", theme+` === 'dark'`, 2*time.Second)
+	run(t, ctx, clickCommand(`.rail-item[data-rail-id="theme"]`))
+	eventually(t, ctx, "light theme", theme+` === 'light' && localStorage.getItem('openxcms.theme') === 'light'`, 2*time.Second)
+	bg := `getComputedStyle(document.body).backgroundColor`
+	for _, page := range []struct{ path, ready string }{{"/try/", ".tiles"}, {"/workspace/portal/", "#q"}} {
+		run(t, ctx, chromedp.Navigate(base+page.path), chromedp.WaitVisible(page.ready, chromedp.ByQuery))
+		eventually(t, ctx, page.path+" light", theme+` === 'light' && ['rgb(255, 255, 255)', 'rgb(248, 248, 250)'].includes(`+bg+`)`, 2*time.Second)
+		axeScan(t, ctx, page.path+" in the light theme", "body")
+	}
+	run(t, ctx, chromedp.Navigate(base+"/workspace/"), chromedp.WaitVisible(`#view-dashboard .tile-row`, chromedp.ByQuery))
+	run(t, ctx, clickCommand(`.rail-item[data-rail-id="theme"]`))
+	eventually(t, ctx, "dark again", theme+` === 'dark'`, 2*time.Second)
+	run(t, ctx, chromedp.Navigate(base+"/try/"), chromedp.WaitVisible(".tiles", chromedp.ByQuery))
+	eventually(t, ctx, "/try/ dark again", theme+` === 'dark' && `+bg+` === 'rgb(25, 25, 27)'`, 2*time.Second)
+}
+
 // TestFileAnAccountOpensThePacketFilledIn: the workspace's File an account
 // opens the account packet with the selected case's number, and the forms
 // page fills it in.

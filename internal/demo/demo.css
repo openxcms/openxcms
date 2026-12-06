@@ -1,9 +1,19 @@
-/* OPEN x CMS demo pages: the clerk workspace's dark tokens. */
-:root {
-  --chrome: #151517; --bg: #19191b; --card: #232327; --card-hover: #2b2b31; --border: #34343a;
-  --text: #ececf1; --muted: #a9a9b4; --accent: #6aa8ff; --focus: #9ec5ff;
+/* OPEN x CMS demo pages: the clerk workspace's tokens. The theme is the
+   workspace's (html data-theme, set from localStorage openxcms.theme); dark
+   by default. */
+:root, html[data-theme="dark"] {
+  --chrome: #151517; --bg: #19191b; --card: #232327; --card-hover: #2b2b31; --border: #34343a; --border-hover: #4a4a52;
+  --text: #ececf1; --muted: #a9a9b4; --accent: #6aa8ff; --accent-text: #10213a; --focus: #9ec5ff;
+  --note-bg: #3a2d14; --note-border: #6b5420; --avatar: #3a3a42; --icon-bg: #2c3442; --icon-planned: #2c2c32; --field-border: #777780;
   color-scheme: dark;
 }
+html[data-theme="light"] {
+  --chrome: #ececf0; --bg: #f8f8fa; --card: #ffffff; --card-hover: #f0f0f4; --border: #c4c4cc; --border-hover: #8e8e98;
+  --text: #18181c; --muted: #55555f; --accent: #1d5bb8; --accent-text: #ffffff; --focus: #1d5bb8;
+  --note-bg: #fff4dc; --note-border: #c99a2e; --avatar: #e6e6ec; --icon-bg: #dbe7f7; --icon-planned: #e6e6ec; --field-border: #8e8e98;
+  color-scheme: light;
+}
+html[data-theme="light"] .product-logo { --logo-hi: #2f6fcc; --logo-mid: #1d5bb8; --logo-core: #157a5e; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent); }
@@ -18,28 +28,28 @@ a { color: var(--accent); }
 main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
 h1 { font-size: 22px; margin: 0 0 8px; }
 h2 { font-size: 16px; margin: 28px 0 12px; color: var(--muted); font-weight: 600; }
-.fictional { color: var(--text); background: #3a2d14; border: 1px solid #6b5420; border-radius: 6px; padding: 8px 12px; display: inline-block; }
+.fictional { color: var(--text); background: var(--note-bg); border: 1px solid var(--note-border); border-radius: 6px; padding: 8px 12px; display: inline-block; }
 
 .tiles { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .tiles > li { display: flex; }
 .tile { flex: 1; display: flex; gap: 14px; align-items: flex-start; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
-a.tile:hover { background: var(--card-hover); border-color: #4a4a52; }
+a.tile:hover { background: var(--card-hover); border-color: var(--border-hover); }
 a.tile:hover .tile-title { color: var(--accent); }
 .tile-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .tile-title { font-size: 17px; font-weight: 600; }
 .tile-who { color: var(--text); }
 .tile-desc { color: var(--muted); }
-.avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #3a3a42; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; object-fit: cover; }
-.tile-icon { flex: none; width: 48px; height: 48px; border-radius: 10px; background: #2c3442; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+.avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--avatar); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; object-fit: cover; }
+.tile-icon { flex: none; width: 48px; height: 48px; border-radius: 10px; background: var(--icon-bg); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
 .tile.planned { border-style: dashed; }
-.tile.planned .tile-icon { background: #2c2c32; color: var(--muted); }
+.tile.planned .tile-icon { background: var(--icon-planned); color: var(--muted); }
 .soon { align-self: flex-start; margin-top: 4px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 
 .form-finder { max-width: 740px; margin-top: 12px; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
 .form-finder label { display: block; font-size: 17px; font-weight: 600; }
 .form-finder p { margin: 4px 0 12px; color: var(--muted); }
-.form-finder textarea { display: block; width: 100%; min-height: 74px; margin-bottom: 12px; padding: 10px; resize: vertical; font: inherit; color: var(--text); background: var(--bg); border: 1px solid #777780; border-radius: 6px; }
-.form-finder button { padding: 7px 13px; font: inherit; font-weight: 600; color: #10213a; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+.form-finder textarea { display: block; width: 100%; min-height: 74px; margin-bottom: 12px; padding: 10px; resize: vertical; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--field-border); border-radius: 6px; }
+.form-finder button { padding: 7px 13px; font: inherit; font-weight: 600; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
 .form-finder button:disabled { cursor: wait; }
 .form-finder [role="status"] { margin: 12px 0 0; }
 .form-finder [role="status"]:empty { margin: 0; }

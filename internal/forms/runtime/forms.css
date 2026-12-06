@@ -1,5 +1,5 @@
 /* OPEN x CMS court forms. The page follows the workspace's theme (the
-   natcms.theme choice, see theme.js), with the workspace's tokens for each.
+   openxcms.theme choice, see theme.js), with the workspace's tokens for each.
    The forms are paper in both: dark paper with light ink in the dark theme,
    white paper with dark ink in the light theme, and always white in print.
    TestFormThemeContrast checks every text and line color below. */

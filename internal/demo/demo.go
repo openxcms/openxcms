@@ -441,12 +441,13 @@ func page(opt Options, up, title, heading, intro, fictional, barLink, body strin
 		mark = `<span class="brand">` + mark + `</span>`
 	}
 	return fmt.Sprintf(`<!DOCTYPE html>
-<html lang="%s">
+<html lang="%s" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>%s · OPEN x CMS</title>
 <link rel="stylesheet" href="%sdemo.css">
+%s
 </head>
 <body>
 <header class="bar">%s<span class="bar-title">%s</span><span class="bar-spacer"></span>%s</header>
@@ -457,7 +458,7 @@ func page(opt Options, up, title, heading, intro, fictional, barLink, body strin
 %s</main>
 </body>
 </html>
-`, esc(opt.Lang), esc(title), up, mark, esc(title), barLink, esc(heading), esc(intro), esc(fictional), body)
+`, esc(opt.Lang), esc(title), up, brand.ThemeScript, mark, esc(title), barLink, esc(heading), esc(intro), esc(fictional), body)
 }
 
 // icons are 24×24 outline glyphs for tiles.

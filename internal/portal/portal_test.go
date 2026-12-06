@@ -93,7 +93,7 @@ func TestCatalogTranslates(t *testing.T) {
 		t.Fatal(err)
 	}
 	index := string(files["index.html"])
-	for _, want := range []string{`<html lang="es">`, ">Buscar</button>", ">Búsqueda avanzada</a>", "Portal de acceso público"} {
+	for _, want := range []string{`<html lang="es" data-theme="dark">`, ">Buscar</button>", ">Búsqueda avanzada</a>", "Portal de acceso público"} {
 		if !strings.Contains(index, want) {
 			t.Errorf("missing %q", want)
 		}
