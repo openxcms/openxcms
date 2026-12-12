@@ -1,0 +1,24 @@
+# Fictional charging instrument for the demo, one defendant and one count.
+packetSpec: 4
+code: CR-COMPLAINT-PACKET
+title: File a criminal complaint
+description: As a fictional prosecutor, file one felony count against one defendant for clerk review.
+caption: "{prosecution.name} v. {defendant.name}"
+filer: filer.name
+queue: intake
+caseNumberPrefix: CR
+caseType: Criminal, felony
+practice: criminal
+parties:
+  - { role: Prosecution, name: prosecution.name }
+  - { role: Defendant, name: defendant.name }
+opens:
+  caseType: CR-FELONY
+  event: file_charge
+  fields:
+    - { field: offense_date, shared: allegation.date }
+  participants:
+    - { id: prosecution, role: prosecution, name: prosecution.name }
+    - { id: defendant, role: defendant, name: defendant.name }
+forms:
+  - form: CR-COMPLAINT

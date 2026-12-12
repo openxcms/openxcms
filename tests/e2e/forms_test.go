@@ -122,7 +122,8 @@ func TestFilePacketAndIssueCourtDocuments(t *testing.T) {
 	}
 	var order string
 	run(t, clerk, chromedp.Evaluate(`fetch('`+docs[4]+`').then(r => r.text())`, &order, awaitPromise))
-	for _, want := range []string{"<svg", "-900001", "Avery Q. Testperson", "Hon. Casey Placeholder"} {
+	// No presiding officer was assigned before issuance (ADR 0035).
+	for _, want := range []string{"<svg", "-900001", "Avery Q. Testperson", "To be assigned"} {
 		if !strings.Contains(order, want) {
 			t.Errorf("issued order is missing %q", want)
 		}

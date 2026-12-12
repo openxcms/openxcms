@@ -16,10 +16,11 @@ The [requirements](../requirements/README.md) say *what* a court needs, area by 
 | [UC-08](08-appoint-a-conservator.md) | Appoint a conservator, from petition to letters | Guardianship and conservatorship | Complex |
 | [UC-09](09-probate-an-estate.md) | Probate an estate, from petition to discharge | Probate | Complex |
 | [UC-10](10-seal-a-case-and-break-glass.md) | Seal a case, and open it again with break-glass access | Any | Complex |
+| [UC-11](11-criminal-complaint-and-plea.md) | File a criminal complaint and a plea form | Criminal | Medium |
 
 ## How to read them
 
-- **Actors** are the roles in [roles](../roles.md): the clerk, the probate examiner, the judge, and the hearing coordinator. People outside the court are the filer, a party, and the public. The demo's users are Rosa Okafor (clerk), Daniel Whitfield (examiner), and Celia Moreno (judge).
+- **Actors** include court staff, judicial officers, filers, parties and the public. The [demo users](../roles.md#development-users) include Kenji Nakamura (Civil clerk), Valentina Cruz (Criminal clerk), Rosa Okafor (Probate clerk), Daniel Whitfield (examiner) and Celia Moreno (judge).
 - **Steps** are numbered. Each says who acts, what they do, and what the system does, naming the command where there is one, such as `filing.accept`.
 - **Behind the scenes** traces the path a step takes ([architecture](../architecture.html)). A command goes from the API to the queue database, then to the command processor and the primary. Its outcome comes back over the websocket, and the next read waits for the replica to replay the commit.
 - **Not built yet** is honest about the gap between the use case and the code today. Some steps run only in the [development server](../dev-server.md), and some are only designed.

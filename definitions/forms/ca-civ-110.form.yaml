@@ -17,7 +17,7 @@ caption:
 sections:
   - heading: "Dismissal"
     fields:
-      - { id: dismissal_type, label: "Dismissal", type: checks, required: true, help: "Choose whether the case is dismissed with or without prejudice.",
+      - { id: dismissal_type, shared: dismissal.type, label: "Dismissal", type: checks, required: true, help: "Choose whether the case is dismissed with or without prejudice.",
         options: [{ value: with_prejudice, label: "With prejudice" }, { value: without_prejudice, label: "Without prejudice" }] }
-      - { id: scope, label: "Scope", type: checks, required: true, help: "Choose what the request covers.",
+      - { id: scope, shared: dismissal.scope, label: "Scope", type: checks, required: true, help: "Choose what the request covers.",
         options: [{ value: entire_action, label: "Entire action" }, { value: complaint_only, label: "Complaint only" }, { value: cross_complaint_only, label: "Cross-complaint only" }] }

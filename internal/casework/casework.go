@@ -274,7 +274,10 @@ func rejection(err error) (any, string, error) {
 	if errors.As(err, &r) {
 		return nil, r.Message, nil
 	}
-	return nil, "", err
+	// A deadline rule can run past the court's published calendar.
+	// Report this the same way as issuance and manual extensions.
+	why, err := uncovered(err)
+	return nil, why, err
 }
 
 var reCalendar = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)

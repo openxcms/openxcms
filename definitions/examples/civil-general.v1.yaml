@@ -1,0 +1,109 @@
+# Fictional development example only. One plaintiff and one defendant.
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: CV-GENERAL
+  practiceArea: civil
+  title: "Civil, general"
+version:
+  number: 1
+  effective: { from: "2027-01-01" }
+  initialState: pending
+  changeNote: Demonstrate complaint, personal service, answer and default request intake.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: plaintiff, kind: participant }
+  - { code: defendant, kind: participant }
+  - { code: counsel, kind: appearance }
+
+fields:
+  - { code: amount_demanded, type: money, label: Amount demanded }
+  - code: service_date
+    type: date
+    label: Date served
+    validation: input.service_date <= today
+
+states:
+  - { code: pending, name: Awaiting service, meaning: Complaint filed and summons issued. }
+  - { code: served, name: Awaiting response, meaning: Proof of personal service accepted. }
+  - { code: answered, name: Answer filed, meaning: The defendant has answered the complaint. }
+  - { code: default_review, name: Default requested, meaning: The request awaits review. No default or judgment has been entered. }
+
+events:
+  - code: file_complaint
+    name: File civil complaint
+    from: []
+    to: pending
+    actors: [clerk]
+    fieldBindings:
+      - { field: amount_demanded, access: write, roles: [clerk] }
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.filing.items.exists(i, i.kind == 'issued' && i.review == 'accepted') &&
+      size(input.participants) == 2 &&
+      input.participants.exists(p, p.role == 'plaintiff') &&
+      input.participants.exists(p, p.role == 'defendant')
+    effects:
+      - { type: docketEntry, text: Complaint filed and summons issued., documents: all }
+
+  - code: file_service
+    name: File proof of personal service of the summons and complaint
+    from: [pending]
+    to: served
+    actors: [clerk]
+    fieldBindings:
+      - { field: service_date, access: required, roles: [clerk] }
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.methods == ['personal_service'] &&
+      'summons' in input.servedDocuments && 'complaint' in input.servedDocuments
+    effects:
+      - { type: docketEntry, text: Proof of personal service filed., documents: all }
+      - { type: deadline, rule: response_due, responsible: defendant }
+
+  - code: request_default
+    name: File default request after the response deadline
+    from: [served]
+    to: default_review
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      'entry_of_default' in input.requests &&
+      case.deadlines.exists(d, d.rule == 'response_due' && d.responsible == 'defendant' && d.due < today)
+    effects:
+      - { type: docketEntry, text: Request for entry of default filed., documents: all }
+      - { type: openTask, queue: default_review, title: Review request for entry of default }
+
+  - code: file_answer
+    name: File answer to complaint
+    from: [pending, served, default_review]
+    to: answered
+    actors: [clerk]
+    guard: input.filing.items.exists(i, i.lead && i.review == 'accepted')
+    effects:
+      - { type: docketEntry, text: Answer filed., documents: all }
+      - { type: completeTasks, queue: default_review }
+
+  - code: request_dismissal
+    name: File dismissal request
+    from: [pending, served, answered, default_review]
+    to: keep
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      size(input.dismissalType) == 1 && size(input.scope) == 1
+    effects:
+      - { type: docketEntry, text: Request for dismissal filed., documents: all }
+      - { type: openTask, queue: civil_review, title: Review dismissal request and affected claims }
+
+rules:
+  - code: response_due
+    authority: Fictional Riverbend Civil Rule 1
+    result:
+      type: dueDate
+      from: input.service_date
+      add: { days: 30 }
+      calendar: court
+      roll: next_court_day

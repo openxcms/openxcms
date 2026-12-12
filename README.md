@@ -12,6 +12,7 @@ The project is in design. The first release is a [Guardian & Conservatorship pil
 - [Canonical court-domain model](docs/court-domain-model.md): shared vocabulary and records.
 - [Architecture decision records](docs/adr/README.md): what was decided and why.
 - [Case type definitions](docs/case-type-definitions.md): the configuration format the engine runs.
+- [Civil and Criminal examples](docs/forms.md#civil-and-criminal-examples) show how to run fictional filings through the shared engine.
 
 ## Design documents
 

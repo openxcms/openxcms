@@ -1,12 +1,26 @@
 package casework
 
 import (
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
+	"openxcms/internal/calendar"
 	"openxcms/internal/testenv"
 )
 
 func TestMain(m *testing.M) { testenv.Main(m) }
+
+func TestDeadlineOutsideCalendarIsRejected(t *testing.T) {
+	if _, reason, err := rejection(fmt.Errorf("deadline rule: %w", calendar.ErrNoVersion)); err != nil || !strings.Contains(reason, "calendar") {
+		t.Fatalf("uncovered date: %q, %v", reason, err)
+	}
+	failure := errors.New("unexpected error")
+	if _, reason, err := rejection(failure); reason != "" || err != failure {
+		t.Fatalf("unexpected error became a rejection: %q, %v", reason, err)
+	}
+}
 
 // Calendar codes name files; nothing outside the directory is reachable.
 func TestCalendarDir(t *testing.T) {

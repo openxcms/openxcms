@@ -1,11 +1,17 @@
-# Enter a felony plea: demo packet of research forms (ADR 0034).
-packetSpec: 3
+# File a felony plea form for review (ADR 0034).
+packetSpec: 4
 code: CA-CR-PLEA-PACKET
-title: "Enter a felony plea"
-description: "The plea form with the rights the defendant gives up."
+title: "File a felony plea form"
+description: "Choose one plea for count 1 of the fictional complaint. A judge must review the filing."
 caption: "Plea: People v. {defendant.name}"
 filer: defendant.name
 queue: intake
 existingCase: true
+files:
+  event: file_plea
+  fields:
+    - { field: countNumber, shared: plea.count }
+    - { field: choices, shared: plea.choices }
+    - { field: pleaDate, shared: plea.date }
 forms:
   - form: CA-CR-101

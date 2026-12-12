@@ -263,21 +263,35 @@ func hasOption(fd *Field, v string) bool {
 	return slices.ContainsFunc(fd.Options, func(o Option) bool { return o.Value == v })
 }
 
-// SharedValues returns the submission's value for each shared key.
+// SharedValues returns the scalar answers used in captions and party names.
 func (l *Library) SharedValues(s Submission) map[string]string {
+	values, _ := l.SharedAnswers(s)
+	return values
+}
+
+// SharedAnswers keeps check box groups as lists for event field mappings.
+// Repeated keys in a checked submission already agree across forms.
+func (l *Library) SharedAnswers(s Submission) (map[string]string, map[string][]string) {
 	out := map[string]string{}
+	checks := map[string][]string{}
 	for _, fv := range s.Forms {
 		f, ok := l.Forms[fv.Code]
 		if !ok {
 			continue
 		}
 		for _, fd := range f.AllFields() {
-			if v := strings.TrimSpace(fv.Values[fd.ID].Text); fd.Shared != "" && v != "" {
-				out[fd.Shared] = v
+			if fd.Shared == "" {
+				continue
+			}
+			v := fv.Values[fd.ID]
+			if len(v.List) > 0 {
+				checks[fd.Shared] = v.List
+			} else if text := strings.TrimSpace(v.Text); text != "" {
+				out[fd.Shared] = text
 			}
 		}
 	}
-	return out
+	return out, checks
 }
 
 // FillTemplate replaces {key} slots with shared values.

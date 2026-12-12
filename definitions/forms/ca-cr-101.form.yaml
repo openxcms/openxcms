@@ -17,11 +17,11 @@ caption:
 sections:
   - heading: "Plea"
     fields:
-      - { id: count_number, label: "Count", type: number, required: true, width: half, help: "Give the number of the count in the complaint." }
+      - { id: count_number, label: "Count", type: number, shared: plea.count, required: true, width: half, help: "Give the number of the count in the complaint." }
       - { id: charge, label: "Charge", type: text, required: true, help: "Give the offense charged in the count." }
-      - { id: plea, label: "Plea", type: checks, required: true, help: "Choose the plea entered.",
+      - { id: plea, label: "Plea", type: checks, shared: plea.choices, required: true, help: "Choose the plea entered.",
         options: [{ value: guilty, label: "Guilty" }, { value: no_contest, label: "No contest" }] }
-      - { id: plea_date, label: "Date of plea", type: date, required: true, width: half, help: "Give the date the plea is entered." }
+      - { id: plea_date, label: "Date of plea", type: date, shared: plea.date, required: true, width: half, help: "Give the date the plea is entered." }
   - heading: "Rights"
     fields:
       - { id: rights_waived, label: "Rights given up", type: checks, required: true, help: "Choose each right you give up by pleading.",

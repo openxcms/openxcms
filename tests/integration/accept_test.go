@@ -87,12 +87,8 @@ func TestAcceptOpensTheCase(t *testing.T) {
 	}
 
 	// A filing whose packet has no opens mapping is refused, not guessed at.
-	code, id := filer.command(map[string]any{"type": "filing.submit", "requestId": "acc-civ", "input": wp.packet(t, "CV-COMPLAINT-PACKET")})
-	if code == 202 {
-		if ev := filer.outcome(id); ev["outcome"] == "committed" {
-			if ev := accept(clerk, "acc-civ-a", ev["filingId"].(string)); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), "not accepted on the write path yet") {
-				t.Errorf("civil accept: %v", ev)
-			}
-		}
+	filed := mustCommit(t, wp, filer, map[string]any{"type": "filing.submit", "requestId": "acc-sc", "input": wp.packet(t, "CA-SC-PACKET")})
+	if ev := accept(clerk, "acc-sc-a", filed["filingId"].(string)); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), "not accepted on the write path yet") {
+		t.Errorf("small claims accept: %v", ev)
 	}
 }

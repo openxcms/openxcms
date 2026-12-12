@@ -24,7 +24,7 @@ Accepted [architecture decision records](docs/adr/README.md) are binding. Do not
 | Running it on AWS or Azure | [cloud-aws.md](docs/cloud-aws.md), [cloud-azure.md](docs/cloud-azure.md) |
 | What to build next | [roadmap.md](docs/roadmap.md) |
 | Use case requirements and workflows, by practice area | [requirements/](docs/requirements/README.md) |
-| Ten processes followed step by step, simple to complex | [use-cases/](docs/use-cases/README.md) |
+| Step-by-step workflows across the five practice areas | [use-cases/](docs/use-cases/README.md) |
 | Case type definition format, CEL rules, simulator | [case-type-definitions.md](docs/case-type-definitions.md) |
 | Database tables | [database-model.md](docs/database-model.md) |
 | Name, address, and other attribute history | [historization.md](docs/historization.md) |

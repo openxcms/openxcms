@@ -17,7 +17,7 @@ caption:
 sections:
   - heading: "Request"
     fields:
-      - { id: request, label: "Request", type: checks, required: true, help: "Choose what you ask the clerk to enter.",
+      - { id: request, label: "Request", type: checks, shared: default.requests, required: true, help: "Choose what you ask the clerk to enter.",
         options: [{ value: entry_of_default, label: "Entry of default" }, { value: court_judgment, label: "Court judgment" }, { value: clerk_judgment, label: "Clerk's judgment" }] }
       - { id: complaint_filed_date, label: "Date complaint filed", type: date, required: true, width: half, help: "Give the date the complaint was filed." }
       - { id: statement_of_damages_served_date, label: "Date statement of damages served", type: date, width: half, help: "If a statement of damages was served, give the date." }

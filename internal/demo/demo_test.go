@@ -80,6 +80,8 @@ func TestGenerateExample(t *testing.T) {
 	for _, want := range []string{
 		`href="/workspace/forms/#packet=GC-PETITION-PACKET"`,
 		`<span class="tile-title">Start a civil lawsuit</span>`, // the packet's own title
+		`href="/workspace/forms/#packet=CV-ANSWER-PACKET"`,
+		`href="/workspace/forms/#packet=CR-COMPLAINT-PACKET"`,
 		`<span class="tile-title">Adopt a child</span>`,
 		`href="/workspace/forms/#packet=CA-ADOPT-PACKET"`,
 		`<h2 id="library-title">Every form</h2>`,

@@ -395,6 +395,52 @@ func TestCheckSubmission(t *testing.T) {
 	}
 }
 
+func TestSharedAnswersPreserveSelections(t *testing.T) {
+	lib := loadLib(t)
+	s := submission(lib, "CA-CV-SERVICE-PACKET", false)
+	s.Forms[0].Values["documents_served"] = Value{List: []string{"complaint", "summons"}}
+	s.Forms[0].Values["defendant"] = Value{Text: "  Northwind Cartworks  "}
+	if _, errs := lib.Check(s); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	text, checks := lib.SharedAnswers(s)
+	if text["defendant.name"] != "Northwind Cartworks" || text["service.date"] != "2027-03-16" ||
+		!slices.Equal(checks["service.documents"], []string{"complaint", "summons"}) ||
+		!slices.Equal(checks["service.methods"], []string{"personal_service"}) {
+		t.Fatalf("shared answers: %v %v", text, checks)
+	}
+	if _, ok := lib.SharedValues(s)["service.documents"]; ok {
+		t.Error("a list became caption text")
+	}
+}
+
+func TestCivilAndCriminalFormTranslations(t *testing.T) {
+	lib := loadLib(t)
+	raw, err := os.ReadFile("../../ui/i18n/es.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog map[string]string
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"CV-ANSWER-PACKET", "CR-COMPLAINT-PACKET", "CA-CV-SERVICE-PACKET", "CA-CR-PLEA-PACKET"} {
+		p, ok := lib.Packet(code)
+		if !ok {
+			t.Fatalf("missing packet %s", code)
+		}
+		packet := Library{Packets: []*Packet{p}, Forms: map[string]*Form{}}
+		for _, pf := range p.Forms {
+			packet.Forms[pf.Form] = lib.Forms[pf.Form]
+		}
+		packet.walkTexts(func(text *string) {
+			if *text != "" && catalog[*text] == "" {
+				t.Errorf("%s is missing a Spanish translation for %q", code, *text)
+			}
+		})
+	}
+}
+
 func TestSubmissionJSON(t *testing.T) {
 	var s Submission
 	in := `{"packet":"X","forms":[{"code":"A","edition":1,"values":{"a":"text","b":["x","y"]}}]}`

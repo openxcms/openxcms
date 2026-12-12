@@ -1,0 +1,62 @@
+name: One-count complaint and a revised plea form awaiting a judge
+definition: criminal-felony.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_charge
+    actor: clerk
+    at: "2027-04-01T09:00:00-07:00"
+    input: &complaint
+      participants:
+        - { id: prosecution, role: prosecution, name: State of Riverbend }
+        - { id: defendant, role: defendant, name: Ellis Morrow }
+      offense_date: "2027-04-02"
+      filing: { items: [{ lead: true, review: accepted, document: dv-complaint }] }
+    rejected: invalid_input
+  - event: file_charge
+    actor: clerk
+    at: "2027-04-03T09:00:00-07:00"
+    input: *complaint
+    expect: { state: pending, revision: 1, docketEntries: 1, openTasks: 1 }
+  - event: file_plea
+    actor: defendant
+    at: "2027-04-08T10:00:00-07:00"
+    input: &plea
+      countNumber: "1"
+      pleaDate: "2027-04-08"
+      choices: [no_contest]
+      filing: &form { items: [{ lead: true, review: accepted, document: dv-plea }] }
+    rejected: not_permitted
+  - event: file_plea
+    actor: clerk
+    at: "2027-04-08T10:01:00-07:00"
+    input: { countNumber: "2", pleaDate: "2027-04-08", choices: [guilty], filing: *form }
+    rejected: guard
+  - event: file_plea
+    actor: clerk
+    at: "2027-04-08T10:02:00-07:00"
+    input: { countNumber: "1", pleaDate: "2027-04-08", choices: [guilty, no_contest], filing: *form }
+    rejected: guard
+  - event: file_plea
+    actor: clerk
+    at: "2027-04-08T10:02:30-07:00"
+    input: { countNumber: "1", pleaDate: "2027-04-01", choices: [guilty], filing: *form }
+    rejected: guard
+  - event: file_plea
+    actor: clerk
+    at: "2027-04-08T10:02:45-07:00"
+    input: { countNumber: "1", pleaDate: "2027-04-09", choices: [no_contest], filing: *form }
+    rejected: guard
+  - event: file_plea
+    actor: clerk
+    at: "2027-04-08T10:03:00-07:00"
+    input: *plea
+    expect: { state: plea_review, revision: 2, docketEntries: 2, openTasks: 2 }
+  - event: file_plea
+    actor: clerk
+    at: "2027-04-09T10:00:00-07:00"
+    input:
+      countNumber: "1"
+      pleaDate: "2027-04-09"
+      choices: [guilty]
+      filing: { items: [{ lead: true, review: accepted, document: dv-revised-plea }] }
+expect: { state: plea_review, revision: 3, docketEntries: 3, openTasks: 2 }

@@ -1,0 +1,32 @@
+# Fictional test form for the single-defendant civil example.
+formSpec: 4
+code: CV-ANSWER
+edition: 1
+revised: 2026-12-12
+title: Answer to Civil Complaint
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+caption:
+  style: versus
+  parties:
+    - { id: plaintiff, label: Plaintiff, type: text, required: true, shared: plaintiff.name, help: "Name the person or business that started the case." }
+    - { id: defendant, label: Defendant, type: text, required: true, shared: defendant.name, help: "Name the defendant filing this answer." }
+  caseNumber: filer
+sections:
+  - heading: Response to the complaint
+    fields:
+      - id: response
+        label: Response to each claim
+        help: Identify each claim by paragraph or number. Say what you admit, what you deny, and what you do not know.
+        type: textarea
+        lines: 6
+        required: true
+      - id: defenses
+        label: Defenses
+        help: Describe any additional facts the court should consider in deciding the claims.
+        type: textarea
+        lines: 4
+  - heading: Relief requested
+    fields:
+      - { id: relief, label: What you ask the court to do, type: textarea, lines: 3, required: true, help: "Describe the outcome you want for the claims you answered." }
+      - { id: jury, label: I request a jury trial, type: check, help: "Check this box to include a jury request in your answer." }

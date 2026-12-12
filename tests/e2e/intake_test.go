@@ -85,10 +85,55 @@ func caseNumberOf(t *testing.T, ctx context.Context, task string) string {
 	t.Helper()
 	var number string
 	run(t, ctx, chromedp.Evaluate(`fetch('/workspace/api/v1/tasks/`+task+`').then(r => r.json()).then(d => d.caseNumber)`, &number, awaitPromise))
-	if !strings.HasPrefix(number, "GC-") && !strings.HasPrefix(number, "CV-") {
+	if !strings.HasPrefix(number, "GC-") && !strings.HasPrefix(number, "CV-") && !strings.HasPrefix(number, "CR-") {
 		t.Fatalf("task %s has case number %q", task, number)
 	}
 	return number
+}
+
+func TestCivilAndCriminalDemoFilings(t *testing.T) {
+	for _, tc := range []struct {
+		opening, followup, prefix, title string
+	}{
+		{"CV-COMPLAINT-PACKET", "CV-ANSWER-PACKET", "CV-", "Answer to Civil Complaint"},
+		{"CR-COMPLAINT-PACKET", "CA-CR-PLEA-PACKET", "CR-", "Plea Form"},
+	} {
+		t.Run(tc.opening, func(t *testing.T) {
+			base := site(t, true)
+			filer := browser(t, base, celiaID)
+			clerk := browser(t, base, rosaID)
+			number := ""
+			for i, code := range []string{tc.opening, tc.followup} {
+				tile := `a.tile[data-id="` + code + `"]`
+				packet := "#packet-" + code
+				run(t, filer, chromedp.Navigate(base+"/try/forms/"),
+					chromedp.WaitVisible(tile, chromedp.ByQuery),
+					chromedp.Focus(tile, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+					chromedp.WaitVisible(packet+" .paper", chromedp.ByQuery))
+				axeScan(t, filer, code, packet)
+				if number != "" {
+					run(t, filer, chromedp.SendKeys(packet+` [data-field="case_number"]`, number, chromedp.ByQuery))
+				}
+				if code == "CA-CR-PLEA-PACKET" {
+					run(t, filer, chromedp.SendKeys(packet+` [data-field="count_number"]`, "1", chromedp.ByQuery))
+				}
+				submitPacket(t, filer, code)
+				task := fmt.Sprintf("w-%d", i+1)
+				openTask(t, clerk, task)
+				eventually(t, clerk, "ready to accept", `document.querySelector('`+queueBar+`[data-command="filing.accept"]')?.getAttribute('aria-disabled') === 'false'`, 3*time.Second)
+				run(t, clerk, chromedp.KeyEvent("\r", chromedp.KeyModifiers(input.ModifierCtrl)))
+				eventually(t, clerk, "left intake", `!document.querySelector('#view-queues .row[data-id="`+task+`"]')`, 5*time.Second)
+				got := caseNumberOf(t, clerk, task)
+				if !strings.HasPrefix(got, tc.prefix) || number != "" && got != number {
+					t.Fatalf("%s case number %q, expected %s series on %q", code, got, tc.prefix, number)
+				}
+				number = got
+			}
+			openView(t, clerk, "cases")
+			run(t, clerk, chromedp.Click(`#view-cases .row[data-id="case-f1"]`, chromedp.ByQuery))
+			eventually(t, clerk, "follow-up on the same docket", paneHas(reading, number)+" && "+paneHas(reading, tc.title), 4*time.Second)
+		})
+	}
 }
 
 func paneHas(pane, text string) string {

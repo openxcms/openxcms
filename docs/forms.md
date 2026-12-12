@@ -9,7 +9,7 @@ Court forms are defined in YAML and drawn in SVG ([ADR 0006](adr/0006-svg-court-
 `internal/forms` holds the format, layout, rendering, checks, and issuing. `cmd/formgen` generates the filing page. The definitions in `definitions/forms` are of two kinds, and each page's footer says which:
 
 - **Fictional test forms** of the fictional Superior Court of Riverbend County (`GC-PETITION`, `CV-SUMMONS`, and the others without a state prefix).
-- **Demo renditions of official forms** from the [legal forms research collection](research/legal-forms/README.md): 96 California and Washington forms, coded as in the collection (`CA-GC-310`, `WA-GDN-R-201`), edition 1 ([ADR 0034](adr/0034-demo-renditions-of-official-court-forms.md)). Each holds the legal facts OPEN x CMS tracks for its form, not the whole official layout, and names a fictional county court. Its footer says it is not the official form and where to get that. The collection's fictional completed example of each form (`docs/research/legal-forms/examples/<area>/<code>.form`) is a `.form` document of its definition. Packets `7*.packet.yaml` group them by use case, and `8*-order.packet.yaml` are the orders the judge signs.
+- **Demo renditions of official forms** from the [legal forms research collection](research/legal-forms/README.md): 118 California and Washington forms, coded as in the collection (`CA-GC-310`, `WA-GDN-R-201`), edition 1 ([ADR 0034](adr/0034-demo-renditions-of-official-court-forms.md)). Each holds the legal facts OPEN x CMS tracks for its form, not the whole official layout, and names a fictional county court. Its footer says it is not the official form and where to get that. The collection's fictional completed example of each form (`docs/research/legal-forms/examples/<area>/<code>.form`) is a `.form` document of its definition. Packets `7*.packet.yaml` group them by use case, and `8*-order.packet.yaml` are the orders the judge signs.
 
 A court's real forms belong in its state's configuration pack ([ADR 0010](adr/0010-state-configuration-packs.md)).
 
@@ -44,7 +44,7 @@ Layout is computed in Go in points on US Letter pages, with Helvetica metrics pl
 
 ## Packets
 
-A `*.packet.yaml` file ([schema](../schemas/form-packet.v4.schema.json); [version 1](../schemas/form-packet.v1.schema.json), [version 2](../schemas/form-packet.v2.schema.json), and [version 3](../schemas/form-packet.v3.schema.json) are still read) lists forms that are filed together as one filing.
+A `*.packet.yaml` file ([schema](../schemas/form-packet.v6.schema.json)) lists forms that are filed together as one filing. The library also reads packet versions 1 through 5.
 
 | Key | Meaning |
 | --- | --- |
@@ -63,7 +63,26 @@ A `*.packet.yaml` file ([schema](../schemas/form-packet.v4.schema.json); [versio
 | `requireAssignedJudge` | Version 6. When true, issuance waits for the clerk to assign the presiding judge. The default permits issuance while the assignment is pending. |
 | `files` | Version 4, for an `existingCase` packet: how accepting it records it in the open case ([ADR 0025](adr/0025-filing-into-open-cases-review-issue-docket-hearing.md)): `event` is an event of the case's case type, and `fields` its input fields from shared answers, as in `opens`. |
 
-**Shared keys.** Fields with the same `shared` key are one answer: typing the respondent's name on the petition fills it on the citation. Their types and options must match across the packet and its issued forms. The server refuses a filing whose shared answers differ.
+**Shared keys.** Fields with the same `shared` key are one answer. Typing the respondent's name on the petition fills it on the citation. Their types and options must match across the packet and its issued forms. The server refuses a filing whose shared answers differ. In `opens.fields` and `files.fields`, a mapped `checks` answer reaches the event as a list of option codes. For example, the proof of service guard checks for both `summons` and `complaint` regardless of selection order. Captions and party names still use only scalar answers.
+
+### Civil and Criminal examples
+
+These fictional examples exercise the shared filing path in development. The [pilot scope](pilot-scope.md) is unchanged. Use fictional data only. The [example publication policy](../definitions/public-policy.yaml) includes both practice areas.
+
+| Walkthrough | Opening packets | Follow-up filings |
+| --- | --- | --- |
+| [Civil complaint and response](use-cases/05-civil-lawsuit-to-default.md) | `CV-COMPLAINT-PACKET` and `CA-CV-PI-PACKET` both open `CV-GENERAL` | Proof of personal service, answer, request for default or dismissal |
+| [Criminal complaint and plea form](use-cases/11-criminal-complaint-and-plea.md) | `CR-COMPLAINT-PACKET` opens `CR-FELONY` | A plea form for judicial review on count 1 |
+
+Run the scenarios locally without a database.
+
+```sh
+OPENXCMS_ENV=DEV go run ./cmd/defsim definitions/examples/civil-general.v1.scenario.yaml definitions/examples/criminal-felony.v1.scenario.yaml
+```
+
+For the [development deployment](dev-server.md#openxcmsorg), `scripts/publish-dev-case-types.sh` publishes these definitions along with the guardianship examples through the API. The example calendar starts in 2027. The standalone in-memory server can demonstrate submitting and docketing the forms. The processor applies the rules and tracks deadlines. A clerk must check the parties and supporting documents before acceptance.
+
+The workspace shows intake filings and the resulting case state, docket and deadlines. The example definitions also create review tasks on the court record. The workspace does not yet list these tasks in separate review queues.
 
 ## Filing
 
@@ -162,18 +181,17 @@ The clerk's **Enter order** then runs the event with the order's answers as inpu
 
 ## Accepting or returning a filing
 
-**Accept** (`filing.accept`, Ctrl+Enter) issues any documents not yet issued, then opens the case the packet describes, with its `parties`, or dockets the filing in the existing case once that case is open. Each filed and issued document becomes a docket entry. An entry for a confidential document is hidden from users who may not see the document, while the case stays public (GC-25). Either everything happens or nothing does. **Return** (`filing.return`) needs a reason, which is sent to the filer. Either way the filing leaves its queue. See the [development server](dev-server.md) for what it stands in for.
+**Accept** (`filing.accept`, Ctrl+Enter) issues any outstanding documents, then the [processor](../internal/casework/accept.go) runs the packet's opening or filing event. The pinned definition determines which documents each docket entry links. For example, a single entry links the civil complaint packet and the issued summons. If the event fails, the transaction rolls back and the filing remains in intake. **Return** (`filing.return`) needs a reason, which is sent to the filer. Both successful commands remove the filing from its queue.
 
-A packet with `reviewBeforeAccept`, such as the conservator's account, waits for an examiner first (GC-23). **Recommend approval** (`review.recommend`) records the examiner's findings. **Ask the filer** (`review.question`) sends the filer questions, and the review stays open. Accept is refused until approval is recommended, and accepting dockets the examiner's review with the filing.
+A packet with `reviewBeforeAccept`, such as the conservator's account, waits for an examiner first (GC-23). The [review handler](../internal/intake/work.go) checks the examiner role. **Recommend approval** (`review.recommend`) records the examiner's findings. **Ask the filer** (`review.question`) sends the filer questions, and the review stays open. Acceptance requires a recommendation.
 
 ### Known gaps
 
 - **The account is not confidential.** GC-25 requires the protected person's financial details to be restricted while the docket entry stays public, but `GC-ACCOUNT` is not marked `confidential`. In the development server only the assigned clerk (Rosa) and the filer may see restricted documents. A confidential account would therefore be hidden from the examiner who must review it. Fixing this needs an access rule that lets the reviewer of a queue see the restricted filings routed to it.
-- **No report deadlines.** The due dates for the inventory, care plan, annual report, and annual accounting (GC-20), their reminders, and overdue escalation to an order to show cause (GC-21) are not built. The draft order's inventory date is the only computed due date, and it does not use `internal/calendar`.
+- **Deadline follow-up.** The processor computes deadlines through `internal/calendar`. Staff still mark a deadline met separately after checking a filing. Automated reminders and overdue escalation to an order to show cause remain future work.
 - **No continuity check between accounts.** GC-22 requires each account to continue the prior period: its beginning balance equals the last settled ending balance, and its period starts the day after. Only the balance within one account is checked.
-- **Clerks can review.** The clerk role allows every command (`"*"`), so a clerk can also recommend approval and then accept the same filing. Separating the examiner's review from acceptance needs an explicit command list for the clerk, or a rule that the reviewer cannot accept.
-- **The review is not on the court's record as a filing.** The examiner's findings are a docket entry's text, not a document or `OversightReport` record (GC-23).
-- **Development server only.** Accepting, returning, reviewing, docket entries, and hearings exist only in the in-memory development server. None of them goes through the command queue, processor, and primary yet.
+- **Examiner review.** The findings remain on the filing. A separate review document and `OversightReport` record remain future work (GC-23).
+- **Packet coverage.** The [standalone development server](dev-server.md) simulates acceptance for more packets. On the write path, opening a case requires an `opens` mapping and a published definition. A follow-up packet needs a `files` event that the case's pinned version allows.
 
 ## Generating
 

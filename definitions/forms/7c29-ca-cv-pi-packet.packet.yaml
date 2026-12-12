@@ -1,5 +1,5 @@
 # Sue for personal injury or property damage: demo packet of research forms (ADR 0034).
-packetSpec: 3
+packetSpec: 4
 code: CA-CV-PI-PACKET
 title: "Sue for personal injury or property damage"
 description: "Cover sheet, complaint, and the summons for the clerk to issue, with an optional request to waive fees."
@@ -12,6 +12,12 @@ practice: civil
 parties:
   - { role: "Plaintiff", name: plaintiff.name }
   - { role: "Defendant", name: defendant.name }
+opens:
+  caseType: CV-GENERAL
+  event: file_complaint
+  participants:
+    - { id: plaintiff, role: plaintiff, name: plaintiff.name }
+    - { id: defendant, role: defendant, name: defendant.name }
 forms:
   - form: CA-CM-010
   - form: CA-PLD-PI-001

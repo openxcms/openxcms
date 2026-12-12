@@ -1,0 +1,104 @@
+name: Personal service, response deadline and contested default request
+definition: civil-general.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_complaint
+    actor: clerk
+    at: "2027-05-25T09:00:00-07:00"
+    input:
+      participants:
+        - { id: plaintiff, role: plaintiff, name: Avery Lark }
+        - { id: defendant, role: defendant, name: Northwind Cartworks }
+      amount_demanded: "1200.25 USD"
+      filing:
+        items:
+          - { lead: true, kind: form, review: accepted, document: dv-complaint }
+          - { lead: false, kind: issued, review: accepted, document: dv-summons }
+  - event: request_default
+    actor: clerk
+    at: "2027-06-01T09:00:00-07:00"
+    input: &request
+      requests: [entry_of_default, court_judgment]
+      filing: { items: [{ lead: true, review: accepted, document: dv-request }] }
+    rejected: wrong_state
+  - event: file_service
+    actor: clerk
+    at: "2027-06-08T09:00:00-07:00"
+    input:
+      service_date: "2027-06-04"
+      servedDocuments: [summons]
+      methods: [personal_service]
+      filing: &proof { items: [{ lead: true, review: accepted, document: dv-proof }] }
+    rejected: guard
+  - event: file_service
+    actor: clerk
+    at: "2027-06-08T09:01:00-07:00"
+    input:
+      service_date: "2027-06-09"
+      servedDocuments: [complaint, summons]
+      methods: [personal_service]
+      filing: *proof
+    rejected: invalid_input
+  - event: file_service
+    actor: clerk
+    at: "2027-06-08T09:05:00-07:00"
+    input: &service
+      service_date: "2027-06-04"
+      servedDocuments: [complaint, summons]
+      methods: [personal_service]
+      filing: *proof
+    expect:
+      state: served
+      revision: 2
+      docketEntries: 2
+      # July 4 is Sunday. The fictional calendar also closes July 5.
+      deadlines: [{ rule: response_due, due: "2027-07-06" }]
+  - event: file_service
+    actor: clerk
+    at: "2027-06-09T09:00:00-07:00"
+    input: *service
+    rejected: wrong_state
+  - event: request_default
+    actor: clerk
+    at: "2027-07-06T23:59:00-07:00"
+    input: *request
+    rejected: guard
+  - event: request_default
+    actor: clerk
+    at: "2027-07-07T08:00:00-07:00"
+    input:
+      requests: [court_judgment]
+      filing: { items: [{ lead: true, review: accepted, document: dv-judgment }] }
+    rejected: guard
+  - event: request_default
+    actor: clerk
+    at: "2027-07-07T09:00:00-07:00"
+    input: *request
+    expect: { state: default_review, openTasks: 1, docketEntries: 3 }
+  - event: file_answer
+    actor: clerk
+    at: "2027-07-07T10:00:00-07:00"
+    input:
+      filing: { items: [{ lead: true, review: accepted, document: dv-answer }] }
+    expect: { state: answered, openTasks: 0 }
+  - event: request_default
+    actor: clerk
+    at: "2027-07-07T11:00:00-07:00"
+    input: *request
+    rejected: wrong_state
+  - event: request_dismissal
+    actor: clerk
+    at: "2027-07-08T09:00:00-07:00"
+    input:
+      dismissalType: [with_prejudice, without_prejudice]
+      scope: [complaint_only]
+      filing: { items: [{ lead: true, review: accepted, document: dv-conflicting-dismissal }] }
+    rejected: guard
+  - event: request_dismissal
+    actor: clerk
+    at: "2027-07-08T10:00:00-07:00"
+    input:
+      dismissalType: [without_prejudice]
+      scope: [complaint_only]
+      filing: { items: [{ lead: true, review: accepted, document: dv-dismissal }] }
+expect: { state: answered, revision: 5, docketEntries: 5, openTasks: 1 }

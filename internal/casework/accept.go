@@ -105,7 +105,7 @@ func (w *worker) accept(ctx context.Context, env *processor.Env) (any, string, e
 			return nil, why, err
 		}
 	}
-	shared := w.cfg.Forms.SharedValues(fw.sub)
+	shared, checks := w.cfg.Forms.SharedAnswers(fw.sub)
 	var items []any
 	for _, d := range fw.docs {
 		items = append(items, map[string]any{"lead": d.position == 1, "review": "accepted", "document": d.versionID, "kind": d.kind})
@@ -118,7 +118,11 @@ func (w *worker) accept(ctx context.Context, env *processor.Env) (any, string, e
 		fields = fw.packet.Files.Fields
 	}
 	for _, fd := range fields {
-		v := strings.TrimSpace(shared[fd.Shared])
+		if selected, ok := checks[fd.Shared]; ok {
+			input[fd.Field] = selected
+			continue
+		}
+		v := shared[fd.Shared]
 		if v == "" {
 			continue
 		}

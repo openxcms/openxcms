@@ -1,0 +1,28 @@
+# Fictional test form. The charge stays in the filed document.
+formSpec: 4
+code: CR-COMPLAINT
+edition: 1
+revised: 2026-12-12
+title: Criminal Complaint
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; do not file it in any court.
+intro: Use fictional names, facts and laws only. This example covers one defendant and one felony count.
+caption:
+  style: versus
+  parties:
+    - { id: prosecution, label: Prosecuting authority, type: text, required: true, shared: prosecution.name, help: "Name the fictional government bringing the case." }
+    - { id: defendant, label: Accused person, type: text, required: true, shared: defendant.name, help: "Name the fictional person accused in count 1." }
+  caseNumber: court
+sections:
+  - heading: Filing office
+    fields:
+      - { id: prosecutor, label: Filing prosecutor, type: text, required: true, shared: filer.name, help: "Name the person submitting the complaint for the prosecuting authority." }
+      - { id: reference, label: Prosecutor’s file number, type: text, help: "Enter the office’s reference for this filing, if available." }
+  - heading: Count 1
+    fields:
+      - { id: charge, label: Alleged offense, type: text, required: true, help: "Give the name of the alleged felony." }
+      - { id: statute, label: Statute and section, type: text, required: true, width: half, help: "Cite the fictional law and section for this count." }
+      - { id: edition, label: Statute edition, type: text, required: true, width: half, help: "Identify the version of the law cited in the complaint." }
+      - { id: offense_date, label: Date of alleged offense, type: date, required: true, shared: allegation.date, width: half, help: "Enter when the conduct allegedly occurred." }
+      - { id: location, label: Place of alleged offense, type: text, required: true, width: half, help: "Name the fictional location of the alleged conduct." }
+      - { id: allegations, label: Facts supporting this count, type: textarea, lines: 6, required: true, help: "Describe the alleged conduct and how it relates to this count. Use only fictional details." }

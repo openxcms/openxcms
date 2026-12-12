@@ -1,11 +1,17 @@
 # Prove the summons was served: demo packet of research forms (ADR 0034).
-packetSpec: 3
+packetSpec: 4
 code: CA-CV-SERVICE-PACKET
 title: "Prove the summons was served"
-description: "Proof of service of summons."
+description: "In this demo, give the date the summons and complaint were both served by personal service."
 caption: "Proof of service: {plaintiff.name} v. {defendant.name}"
 filer: plaintiff.name
 queue: intake
 existingCase: true
+files:
+  event: file_service
+  fields:
+    - { field: service_date, shared: service.date }
+    - { field: servedDocuments, shared: service.documents }
+    - { field: methods, shared: service.methods }
 forms:
   - form: CA-POS-010

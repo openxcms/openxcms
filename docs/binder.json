@@ -603,7 +603,7 @@
           "title": "Use cases",
           "type": "Markdown",
           "filename": "docs/use-cases/README.md",
-          "description": "Ten processes followed step by step, from looking up a public case to appointing a conservator.",
+          "description": "Step-by-step walkthroughs across all five practice areas.",
           "tags": [
             "use cases",
             "walkthrough",
@@ -668,7 +668,7 @@
           "title": "UC-05. Start a civil lawsuit, serve it, and ask for a default",
           "type": "Markdown",
           "filename": "docs/use-cases/05-civil-lawsuit-to-default.md",
-          "description": "Open a personal injury case, have the defendant served, and when the defendant does not answer, get a default and then a judgment.",
+          "description": "Open a civil case, record personal service and follow the response deadline through an answer or a request for default.",
           "tags": [
             "civil",
             "summons",
@@ -746,6 +746,19 @@
             "complex"
           ],
           "thumbnail": "lock"
+        },
+        {
+          "title": "UC-11. File a criminal complaint and a plea form",
+          "type": "Markdown",
+          "filename": "docs/use-cases/11-criminal-complaint-and-plea.md",
+          "description": "Follow one fictional count from a criminal complaint to a plea filing awaiting judicial review.",
+          "tags": [
+            "criminal",
+            "complaint",
+            "plea",
+            "medium"
+          ],
+          "thumbnail": "checklist"
         }
       ]
     },

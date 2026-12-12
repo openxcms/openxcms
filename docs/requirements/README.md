@@ -2,7 +2,7 @@
 
 These documents list what courts expect a case management system to do, area by area. The requirements come from published state court procurements and national standards. Each one is restated in this project's vocabulary and mapped to the concept in the [canonical court-domain model](../court-domain-model.md) that will carry it.
 
-The [use cases](../use-cases/README.md) follow ten of these processes step by step, across the five areas.
+The [use cases](../use-cases/README.md) follow selected processes step by step across all five areas.
 
 | Document | Covers |
 | --- | --- |

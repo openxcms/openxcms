@@ -1,0 +1,62 @@
+# Fictional development example only. One defendant, one alleged count.
+# The filed documents preserve the allegation and proposed plea. No adjudication.
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: CR-FELONY
+  practiceArea: criminal
+  title: "Criminal, felony"
+version:
+  number: 1
+  effective: { from: "2027-01-01" }
+  initialState: pending
+  changeNote: Demonstrate criminal complaint and plea form intake.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: prosecution, kind: participant }
+  - { code: defendant, kind: participant }
+  - { code: counsel, kind: appearance }
+
+fields:
+  - code: offense_date
+    type: date
+    label: Date of alleged offense
+    validation: input.offense_date <= today
+
+states:
+  - { code: pending, name: Pending, meaning: A complaint alleges one felony count. }
+  - { code: plea_review, name: Plea under review, meaning: A plea form is on file. The court has made no finding. }
+
+events:
+  - code: file_charge
+    name: File criminal complaint
+    from: []
+    to: pending
+    actors: [clerk]
+    fieldBindings:
+      - { field: offense_date, access: required, roles: [clerk] }
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      size(input.participants) == 2 &&
+      input.participants.exists(p, p.role == 'prosecution') &&
+      input.participants.exists(p, p.role == 'defendant')
+    effects:
+      - { type: docketEntry, text: Criminal complaint filed., documents: all }
+      - { type: openTask, queue: criminal_clerk, title: Arrange arraignment }
+
+  - code: file_plea
+    name: File a single plea form for count 1
+    from: [pending, plea_review]
+    to: plea_review
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.countNumber == '1' &&
+      case.fields.offense_date <= input.pleaDate && input.pleaDate <= today &&
+      (input.choices == ['guilty'] || input.choices == ['no_contest'])
+    effects:
+      - { type: docketEntry, text: Plea form filed for count 1 pending judicial review., documents: all }
+      - { type: completeTasks, queue: plea_review }
+      - { type: openTask, queue: plea_review, title: Review plea filings for count 1 }

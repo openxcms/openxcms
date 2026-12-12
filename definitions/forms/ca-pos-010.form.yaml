@@ -18,10 +18,10 @@ sections:
   - heading: "Service"
     fields:
       - { id: person_served, label: "Person served", type: text, required: true, help: "Name the person or business served, and the agent who accepted service if any." }
-      - { id: documents_served, label: "Documents served", type: checks, required: true, help: "Choose each document delivered.",
+      - { id: documents_served, label: "Documents served", type: checks, shared: service.documents, required: true, help: "Choose each document delivered.",
         options: [{ value: summons, label: "Summons" }, { value: complaint, label: "Complaint" }, { value: civil_case_cover_sheet, label: "Civil case cover sheet" }] }
-      - { id: service_method, label: "How the papers were served", type: checks, required: true, help: "Choose the method of service.",
+      - { id: service_method, label: "How the papers were served", type: checks, shared: service.methods, required: true, help: "Choose the method of service.",
         options: [{ value: personal_service, label: "Personal service" }, { value: substituted_service, label: "Substituted service" }, { value: mail_acknowledgment, label: "Mail and acknowledgment" }] }
-      - { id: service_date, label: "Date served", type: date, required: true, width: half, help: "Give the date the papers were delivered." }
+      - { id: service_date, label: "Date served", type: date, shared: service.date, required: true, width: half, help: "Give the date the papers were delivered." }
       - { id: service_time, label: "Time served", type: text, width: half, help: "Give the time the papers were delivered." }
       - { id: server_name, label: "Person who served", type: text, required: true, help: "Name the adult, not a party, who delivered the papers." }

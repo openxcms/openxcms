@@ -14,7 +14,7 @@ Sealing, expungement, audited reads, break-glass access, and the public projecti
 
 OIDC sign-in, account enrollment, appearances of counsel, and the external reader service are built (step 6), with any conformant provider; the development deployment keeps development sessions for the demo.
 
-Not built yet: the court browser's workstation binding (deferred from step 6), the ledger, and the other practice areas.
+The court browser's workstation binding remains deferred from step 6. The ledger is in step 7. The other practice areas remain outside the pilot, with fictional Civil and Criminal examples described in step 8.
 
 ## 1. A development environment
 
@@ -82,7 +82,7 @@ Guardianship and conservatorship first, then probate, civil and family, and crim
 - practice-specific records in `internal/domain/<area>`, nothing practice-specific in the shared engine;
 - its [requirements](requirements/README.md) covered by tests.
 
-Criminal also needs the FBI CJIS Security Policy controls.
+The [Civil and Criminal examples](forms.md#civil-and-criminal-examples) exercise the existing shared filing path with fictional data. [UC-05](use-cases/05-civil-lawsuit-to-default.md) covers one defendant's response clock and [UC-11](use-cases/11-criminal-complaint-and-plea.md) covers one alleged count through plea form review. Per-claim judgments, charge and plea histories, and dispositions remain future work. Criminal also needs the FBI CJIS Security Policy controls.
 
 ## 9. Production readiness
 

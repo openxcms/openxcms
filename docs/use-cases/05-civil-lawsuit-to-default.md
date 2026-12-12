@@ -1,52 +1,36 @@
 # UC-05. Start a civil lawsuit, serve it, and ask for a default
 
-- **Complexity:** Medium: four filings over several weeks, two parties, a summons the clerk issues, and a deadline to respond.
-- **Practice area:** Civil.
-- **Actors:** Plaintiff (Avery Lark), defendant (Northwind Cartworks), a process server, clerk, judge.
-- **Goal:** Open a personal injury case, have the defendant served, and when the defendant does not answer, get a default and then a judgment.
-- **Requirements:** civil filing, service, default, and judgment ([civil requirements](../requirements/civil.md)).
-
-## Before you start
-
-- The plaintiff has the defendant's name and an address for service.
-
-## Steps
-
-| # | Who | Does | What the system does |
-| --- | --- | --- | --- |
-| 1 | Plaintiff | On the court forms page, chooses **Sue for personal injury or property damage** (`CA-CV-PI-PACKET`). | Opens the civil case cover sheet, the complaint, and the summons, with an optional request to waive fees. |
-| 2 | Plaintiff | Fills in the cover sheet (case type, limited or unlimited, not complex), then the complaint (date of incident, causes of action, damages). | Fills the plaintiff's and defendant's names once for all three forms: they share `plaintiff.name` and `defendant.name`. |
-| 3 | Plaintiff | Presses **Submit**. | `filing.submit`: checks every form and the answers they share. The filing joins intake with a receipt number. |
-| 4 | Clerk | Opens the filing and chooses **Issue documents**. | `filing.issue`: assigns a case number with prefix `CV`, and issues the summons (`CA-SUM-100`) with the case number, date issued, and deputy clerk filled in. The court's part of the form was shaded for the plaintiff. |
-| 5 | Clerk | Chooses **Accept** (Ctrl+Enter). | `filing.accept`: opens a case of type "Civil, personal injury" with the plaintiff and defendant as parties, and dockets the cover sheet, complaint, and summons. All or nothing: if acceptance is refused, nothing changes and no case number is used. |
-| 6 | Process server | Delivers the summons and complaint to the defendant's agent on July 17. | — (outside the system) |
-| 7 | Plaintiff | Files **Prove the summons was served** (`CA-CV-SERVICE-PACKET`, proof of service `CA-POS-010`) with the case number, the person served, the documents, the method, and the date and time. | The packet files into the open case (`existingCase`), so the filer must give the case number. The clerk accepts it, and it is docketed. Service starts the defendant's 30 days to respond. |
-| 8 | — | 30 days pass with no answer. | The response deadline, computed from the service date on the court's calendar (`internal/calendar`), passes. |
-| 9 | Plaintiff | Files **Ask for a default** (`CA-CV-DEFAULT-PACKET`, request `CA-CIV-100`), asking for entry of default and a court judgment. | The clerk checks that service is proven and no answer is on the docket, then accepts. The default is docketed. |
-| 10 | Judge | On the order page, opens **Sign a civil judgment** (`CA-JUD-100`) for the case, enters damages and costs, and signs. | `order.sign`, which needs a fresh sign-in. The form refuses a total that is not damages plus costs, in whole cents. The processor stamps "/s/" with the date and time, stores the `.form` and its PDF/A archival copy. |
-| 11 | Clerk | Chooses **Enter order**. | Dockets the signed judgment. The plaintiff may then file **Give notice of a judgment or order** (`CA-CIV-130`) and, to collect, **Get a writ to collect a judgment** (`CA-EJ-130`), which the clerk issues. |
-
-## What can go differently
-
-- **The defendant answers in time.** For a contract claim, they file **Answer a contract lawsuit** (`CA-PLD-C-010`). There is no default. The case goes to a case management conference and trial.
-- **The plaintiff asks to waive fees.** They include the optional request. The clerk issues the fee waiver order with the summons, because the packet issues `CA-FW-003` only when `CA-FW-001` was included.
-- **The plaintiff settles.** They file **Dismiss a case** (`CA-CIV-110`), with or without prejudice, for the whole action or part of it.
-- **The proof of service names the wrong defendant.** The clerk returns it with a reason (`filing.return`), and the plaintiff gets a notice.
-
-## Result
-
-One civil case with two parties, and a docket of the complaint, summons, proof of service, default, and judgment. Each filed or issued document is stored as a `.form` and drawn as SVG with its transaction ID on every page. The signed judgment also has a PDF/A copy.
-
-## Behind the scenes
-
-[Forms](../forms.md) (packets, shared answers, issuing, signing), [calendars and deadlines](../calendars-and-deadlines.md), [ADR 0024](../adr/0024-gateway-and-filing-intake-on-the-write-path.md), [ADR 0025](../adr/0025-filing-into-open-cases-review-issue-docket-hearing.md), [ADR 0032](../adr/0032-notices-service-archival-documents-and-signed-orders.md), and [ADR 0034](../adr/0034-demo-renditions-of-official-court-forms.md) (the forms are demo renditions).
+This fictional example follows one plaintiff, Avery Lark, and one defendant, Northwind Cartworks. It demonstrates summons issuance, a response deadline and the first checks on a request for default ([CV-02 through CV-04](../requirements/civil.md)). The example stops at review. Only a separate decision could enter default or award a judgment.
 
 ## Try it
 
-At https://openxcms.org/try/forms/, under **Civil**, file **Sue for personal injury or property damage**. Open the workspace as **Clerk** to issue the summons and accept it. Then file the proof of service with the new case number. The fictional **Start a civil lawsuit** packet does the same with the Riverbend forms.
+In a development build with the [example definitions](../forms.md#civil-and-criminal-examples) published, open **Forms** in the demo. Use only fictional information. Kenji Nakamura is the demo's Civil clerk. The dates below match the [runnable scenario](../../definitions/examples/civil-general.v1.scenario.yaml). For a live demo, use dates within the court's calendar and check the due date shown on the case.
+
+| Step | Who | Action and result |
+| --- | --- | --- |
+| 1 | Plaintiff | Under **Civil**, choose **Start a civil lawsuit** (`CV-COMPLAINT-PACKET`) or **Sue for personal injury or property damage** (`CA-CV-PI-PACKET`). Fill in the cover sheet, complaint and summons. The parties' names carry across the packet. Submit it and keep the filing receipt. |
+| 2 | Clerk | Check the filing in Intake. **Issue documents** reserves a number in the `CV-GENERAL` series and fills in the summons. **Accept** reuses that number, opens the case with both parties and links the documents to the first docket entry. Accepting directly issues the documents in the same transaction. |
+| 3 | Process server | Personally deliver the summons and complaint on June 4, 2027. This step takes place outside the system. |
+| 4 | Plaintiff | Choose **Prove the summons was served**. Supply the case number and complete the proof. Check both **Summons** and **Complaint**, and select **Personal service**. |
+| 5 | Clerk | Match the case, recipient, documents and date against the issuance. Accept the proof on June 8. The example counts 30 calendar days from June 4. July 4 is a Sunday and the example court is closed July 5, so the response is due July 6. |
+| 6 | Plaintiff and clerk | If no answer arrives, submit **Ask for a default** with **Entry of default** selected. The clerk can accept it starting July 7, if the response deadline remains open and has passed. The case shows **Default requested** and the processor creates a review task. |
+
+## What can go differently
+
+- **The defendant answers.** Use **Answer a civil complaint** (`CV-ANSWER-PACKET`) or, for a contract, **Answer a contract lawsuit**. The clerk can accept an answer before the proof, during the response period or while a default request awaits review. Acceptance adds an entry, closes any open default review task and blocks a new request. If a response deadline is open, the clerk separately chooses **Mark deadline met** after checking the answer.
+- **The proof is incomplete.** The example requires personal service of both documents. It rejects a future date, another service method or a second proof that would restart the clock. The clerk checks who was served and can return an incorrect proof with a reason.
+- **The deadline changes.** The clerk can extend the deadline with a reason. The default check uses the current open deadline on the day of acceptance. A request made on the due date cannot be accepted that day.
+- **The plaintiff requests dismissal.** **Dismiss a case** records the request and creates a review task. The clerk checks the scope and affected claims. The case stays in its current state.
+- **The plaintiff asks for a fee waiver.** Include the optional request when filing. The court generates the corresponding draft order only if the request was included.
+
+## After review
+
+In the longer [civil workflow](../requirements/civil.md), the court decides whether to enter a default and separately considers judgment. The demo library includes **Sign a civil judgment** (`CA-JUD-100`), **Give notice of a judgment or order** (`CA-CIV-130`) and **Get a writ to collect a judgment** (`CA-EJ-130`). These forms illustrate later steps. The example definition stops before those decisions.
+
+## Behind the scenes
+
+The [civil definition](../../definitions/examples/civil-general.v1.yaml) runs on acceptance under the case's pinned version. It uses the [court calendar](../calendars-and-deadlines.md) for the deadline and keeps the calculation trace. The [integration test](../../tests/integration/practice_examples_test.go) checks the issued number, docket links, response clock and guard against premature default requests.
 
 ## Not built yet
 
-- The response deadline is not computed or tracked. The clerk checks it by reading the docket.
-- No case type definition for civil cases is published, so civil acceptance runs in the development server, not through the engine.
-- Electronic service and the service registry.
+Multiple defendants with separate service clocks, independently decidable claims, a service registry for this proof, affidavit checks, entry of default, judgment and enforcement remain outside this example. The research forms are [demo renditions](../adr/0034-demo-renditions-of-official-court-forms.md). These dates and rules describe only the fictional court.
