@@ -146,6 +146,26 @@ func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
 	eventually(t, ctx, "ADR 0037 opened", `document.getElementById('json-path').value === 'docs/adr/0037-specialized-read-replicas.md'`, 5*time.Second)
 }
 
+// The release plan and the detailed review checklist are separate tiles.
+// Follow the links in both directions without leaving the binder.
+func TestBinderRoadmapAndBacklog(t *testing.T) {
+	hs := binderSite(t)
+	ctx := binderBrowser(t)
+	const roadmap = `.tile[aria-label="Roadmap"]`
+	const backlog = `#json-view a[href="#docs/engineering-backlog.md"]`
+	const back = `#json-view a[href="#docs/roadmap.md"]`
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"),
+		chromedp.WaitVisible(roadmap, chromedp.ByQuery),
+		chromedp.Focus(roadmap, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+		chromedp.WaitVisible(backlog, chromedp.ByQuery))
+	axeScan(t, ctx, "roadmap", "#json-module")
+	run(t, ctx, chromedp.Focus(backlog, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+		chromedp.WaitVisible(back, chromedp.ByQuery))
+	axeScan(t, ctx, "engineering backlog", "#json-module")
+	run(t, ctx, chromedp.Focus(back, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+		chromedp.WaitVisible(backlog, chromedp.ByQuery))
+}
+
 // An HTML page is drawn, never run: its scripts, handlers, styles, forms,
 // frames, and outside url() references do not reach the binder.
 func TestBinderDrawsHTMLSafely(t *testing.T) {

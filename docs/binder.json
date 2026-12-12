@@ -451,11 +451,22 @@
           "title": "Roadmap",
           "type": "Markdown",
           "filename": "docs/roadmap.md",
-          "description": "What to build next, in order: the development environment, the write path, the case engine, access, identity, money and notices, practice areas, and production readiness.",
+          "description": "What the pilot court and project team do next, how to decide when to go live, and when to expand to other practice areas.",
           "tags": [
             "roadmap",
             "next steps",
             "planning"
+          ]
+        },
+        {
+          "title": "Engineering backlog",
+          "type": "Markdown",
+          "filename": "docs/engineering-backlog.md",
+          "description": "Pilot workflow gaps, reliability findings and the tests that show each fix works.",
+          "tags": [
+            "engineering",
+            "reliability",
+            "testing"
           ]
         },
         {
@@ -1161,6 +1172,17 @@
             "database",
             "queue",
             "development"
+          ]
+        },
+        {
+          "title": "0035. Select the opening from the petition and name the assigned judicial officer on issued documents",
+          "type": "Markdown",
+          "filename": "docs/adr/0035-petition-opening-and-judicial-assignment.md",
+          "description": "The petition determines the case type and roles. The assignment in effect at issuance determines the name on a court document.",
+          "tags": [
+            "ADR",
+            "filing",
+            "judicial assignment"
           ]
         },
         {
