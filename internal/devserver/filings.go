@@ -260,7 +260,7 @@ func (s *Server) issueLocked(actor user, fl *filing, txID string) string {
 		number = fmt.Sprintf("%s-%d-%06d", prefix, now.Year(), 900001+s.caseSeq[prefix])
 	}
 	day := func(t time.Time) forms.Value { return forms.Value{Text: t.Format(time.DateOnly)} }
-	hearing := courtDayAfter(now, 21)
+	var hearing time.Time
 	judge := fl.PresidingJudge
 	if fl.Packet.ExistingCase {
 		if c, ok := s.cases.get(fl.CaseID, actor.UserID); ok {
@@ -280,10 +280,15 @@ func (s *Server) issueLocked(actor user, fl *filing, txID string) string {
 		forms.KeyToday:       day(now),
 		forms.KeyClerk:       {Text: actor.DisplayName},
 		forms.KeyJudge:       {Text: judge},
-		forms.KeyHearingDate: day(hearing),
 		forms.KeyHearingTime: {Text: hearingTime},
 		forms.KeyHearingRoom: {Text: hearingRoom},
-		forms.KeyReportDue:   day(courtDayAfter(now, 90)),
+	}
+	if s.cfg.Forms.IssueNeeds(fl.Sub, forms.KeyHearingDate) {
+		hearing = courtDayAfter(now, 21)
+		context[forms.KeyHearingDate] = day(hearing)
+	}
+	if s.cfg.Forms.IssueNeeds(fl.Sub, forms.KeyReportDue) {
+		context[forms.KeyReportDue] = day(courtDayAfter(now, 90))
 	}
 	docs, err := s.cfg.Forms.IssueAll(fl.Sub, context, nil)
 	if err != nil {
@@ -308,7 +313,9 @@ func (s *Server) issueLocked(actor user, fl *filing, txID string) string {
 	}
 	fl.Issued = true
 	// The citation names this setting; Set hearing on the case uses it.
-	fl.Hearing = time.Date(hearing.Year(), hearing.Month(), hearing.Day(), 9, 0, 0, 0, hearing.Location())
+	if !hearing.IsZero() {
+		fl.Hearing = time.Date(hearing.Year(), hearing.Month(), hearing.Day(), 9, 0, 0, 0, hearing.Location())
+	}
 	fl.History = append(fl.History, historyEntry{At: now, Text: fmt.Sprintf("%s issued documents for case %s.", actor.DisplayName, fl.CaseNumber)})
 	return ""
 }

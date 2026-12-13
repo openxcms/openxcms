@@ -1,17 +1,19 @@
 openapi: 3.1.0
 info:
   title: Workspace command API
-  version: 1.13.0
+  version: 1.14.0
 paths:
   /api/v1/commands:
     post:
       operationId: submitCommand
       description: >-
         If acceptance is uncertain, retry with the same requestId and identical content under the same submitting authority. The retry recovers the original result. Reusing the ID with different content produces a conflict outcome.
+        Since 1.14 only filing.accept can supply filingId and reviewed filing data to the case engine.
+        A filing task on an existing case shares its command partition. Retry a 503 after replica catch-up.
         Since 1.13 a clerk designates the active presiding judge with filing.assignJudge (opening filing before issuance)
         or case.assignJudge (open case). Both take input { judgeId } and target.list identifying the filing task or case.
         Since 1.5, the API routes these case commands to the processor (ADR 0023):
-        case.open, target { court, caseType }, input { event, caption, filingId?, input };
+        case.open, target { court, caseType }, input { event, caption, input };
         the API derives the case ID from the user and requestId, and the outcome carries caseId,
         caseNumber, and revision. case.event, target { caseId }, input { event, expectedRevision?, input }.
         caseType.publish, target { court, caseType }, input { definition }, for configuration managers.
@@ -57,7 +59,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: './command.v1.3.schema.json' }
+            schema: { $ref: './command.v1.4.schema.json' }
       responses:
         '202':
           description: Accepted for processing
@@ -68,6 +70,8 @@ paths:
                 required: [commandId]
                 properties:
                   commandId: { type: string, minLength: 1 }
+        '503':
+          description: The replica cannot supply the filing task. Retry with the same request ID after it catches up.
         '400':
           description: Invalid command
         '401':

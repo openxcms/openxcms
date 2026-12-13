@@ -130,20 +130,30 @@ func TestCaseThroughTheWritePath(t *testing.T) {
 		t.Fatalf("republish: %+v", s)
 	}
 
-	// Open the case on an accepted petition.
-	caseID := uuid.New()
-	petition, care := wp.document(t, "petition"), wp.document(t, "care-plan")
-	open := wp.run(t, rosaU, "case.open", caseID.String(),
-		map[string]any{"caseId": caseID, "court": "EXAMPLE-PROBATE", "caseType": "GC-CONS-ESTATE"},
-		map[string]any{"event": "open_on_acceptance", "caption": "Conservatorship of the Estate of Fictional Protected Person", "input": map[string]any{
-			"estate_value_estimate": "125000.00 USD", "care_plan_document": care,
-			"participants": []any{
-				map[string]any{"id": "p1", "role": "petitioner", "name": "Fictional Petitioner"},
-				map[string]any{"id": "p2", "role": "proposed_conservator", "name": "Fictional Conservator"},
-				map[string]any{"id": "p3", "role": "protected_person", "name": "Fictional Protected Person"},
-			},
-			"filing": map[string]any{"items": []any{map[string]any{"lead": true, "review": "accepted", "document": petition}}},
-		}}, pacific("2027-02-01 09:00"))
+	// A generic command cannot attest to review, even for a document on file.
+	fake := uuid.New()
+	target := map[string]any{"caseId": fake, "court": "EXAMPLE-PROBATE", "caseType": "GC-CONS-ESTATE"}
+	in := map[string]any{"event": "open_on_acceptance", "caption": "Test petition", "input": map[string]any{"filing": map[string]any{"items": []any{map[string]any{"lead": true, "review": "accepted", "document": wp.document(t, "petition")}}}}}
+	if st := wp.run(t, rosaU, "case.open", fake.String(), target, in, pacific("2027-02-01 07:00")); st.State != "rejected" || !strings.Contains(st.Reason, "filing acceptance") {
+		t.Fatal(st)
+	}
+	// Give this test petition a care plan reference to exercise disclosure.
+	p, _ := wp.lib.Packet("GC-PETITION-PACKET")
+	p.Opens.Fields = append(p.Opens.Fields, forms.OpensField{Field: "care_plan_document", Shared: "care.plan"})
+	form := wp.lib.Forms["GC-PETITION"]
+	form.Sections = append(form.Sections, forms.Section{Fields: []forms.Field{{ID: "care_plan", Label: "Care plan", Type: "text", Shared: "care.plan"}}})
+	packet := wp.packet(t, p.Code)
+	packet.Forms[0].Values["care_plan"] = forms.Value{Text: wp.document(t, "care-plan")}
+	fid := uuid.New()
+	caseID := casework.CaseIDFor(fid)
+	filing := map[string]any{"filingId": fid}
+	if st := wp.run(t, celia, "filing.submit", fid.String(), filing, packet, pacific("2027-02-01 08:00")); st.State != "committed" {
+		t.Fatal(st)
+	}
+	if st := wp.run(t, rosaU, "filing.accept", caseID.String(), filing, nil, pacific("2027-02-01 08:30")); st.State != "rejected" || !strings.Contains(st.Reason, "command order") {
+		t.Fatalf("misrouted acceptance: %+v", st)
+	}
+	open := wp.run(t, rosaU, "filing.accept", fid.String(), filing, nil, pacific("2027-02-01 09:00"))
 	if open.State != "committed" {
 		t.Fatalf("open: %+v", open)
 	}
@@ -160,11 +170,11 @@ func TestCaseThroughTheWritePath(t *testing.T) {
 	// The judge's workspace role does not reach the clerk's event; an
 	// unsigned order fails the guard; a stale revision conflicts.
 	order := wp.document(t, "appointment-order")
-	appoint := map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-03-15", "document": order}, "appointees": []any{"p2"}, "powers": []any{"manage_bank_accounts"}}
+	appoint := map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-03-15", "document": order}, "appointees": []any{"appointee"}, "powers": []any{"manage_bank_accounts"}}
 	if s := event(celia, "enter_appointment_order", 1, appoint, "2027-03-15 14:00"); s.State != "rejected" || !strings.Contains(s.Reason, "may not use") {
 		t.Errorf("judge: %+v", s)
 	}
-	if s := event(rosaU, "enter_appointment_order", 1, map[string]any{"order": map[string]any{"signed": false, "entryDate": "2027-03-15"}, "appointees": []any{"p2"}, "powers": []any{}}, "2027-03-15 14:10"); s.State != "rejected" || !strings.Contains(s.Reason, "conditions") {
+	if s := event(rosaU, "enter_appointment_order", 1, map[string]any{"order": map[string]any{"signed": false, "entryDate": "2027-03-15"}, "appointees": []any{"appointee"}, "powers": []any{}}, "2027-03-15 14:10"); s.State != "rejected" || !strings.Contains(s.Reason, "conditions") {
 		t.Errorf("unsigned: %+v", s)
 	}
 	if s := event(rosaU, "enter_appointment_order", 1, appoint, "2027-03-15 14:30"); s.State != "committed" {

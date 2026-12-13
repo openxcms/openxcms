@@ -1,5 +1,5 @@
 # Answer a contract lawsuit: demo packet of research forms (ADR 0034).
-packetSpec: 4
+packetSpec: 7
 code: CA-CV-ANSWER-PACKET
 title: "Answer a contract lawsuit"
 description: "Deny the complaint's allegations and state your defenses."
@@ -7,6 +7,6 @@ caption: "Answer: {plaintiff.name} v. {defendant.name}"
 filer: defendant.name
 queue: intake
 existingCase: true
-files: { event: file_answer }
+files: { event: file_answer, eventsByState: { pending: file_answer_before_proof } }
 forms:
   - form: CA-PLD-C-010

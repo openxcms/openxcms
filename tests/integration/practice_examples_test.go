@@ -85,6 +85,7 @@ func TestCivilAndCriminalExamples(t *testing.T) {
 
 	task := file("CV-COMPLAINT-PACKET", "", nil)
 	issued := mustCommit(t, wp, civil, map[string]any{"type": "filing.issue", "requestId": "issue-cv", "target": task})
+	setClock("2027-05-27 09:00")
 	cv := accept(civil, task)
 	cvID, cvNumber := cv["caseId"].(string), cv["caseNumber"].(string)
 	if cvNumber != "CV-GENERAL-2027-000001" || issued["caseNumber"] != cvNumber {
@@ -103,8 +104,24 @@ func TestCivilAndCriminalExamples(t *testing.T) {
 		"plaintiff":        {Text: "Test plaintiff_name"},
 		"defendant":        {Text: "Test defendant_name"},
 	}
-	refuse(civil, file("CA-CV-SERVICE-PACKET", cvNumber, nil), "personal service")
+	for _, in := range []map[string]any{
+		{"event": "file_answer_before_proof", "expectedRevision": 1, "input": map[string]any{"filing": map[string]any{"items": []any{map[string]any{"lead": true, "review": "accepted"}}}}},
+		{"event": "file_answer_before_proof", "expectedRevision": 1, "filingId": uuid.NewString()},
+		{"event": "file_answer_before_proof", "expectedRevision": 1},
+	} {
+		ev := mustCommitRawOutcome(civil, map[string]any{"type": "case.event", "requestId": uuid.NewString(), "target": map[string]string{"caseId": cvID}, "input": in})
+		if ev["outcome"] != "rejected" {
+			t.Fatal(ev)
+		}
+	}
+	service["service_date"] = forms.Value{Text: "2027-05-24"}
+	refuse(civil, file("CA-CV-SERVICE-PACKET", cvNumber, service), "Date served")
+	service["service_date"] = forms.Value{Text: "2027-06-04"}
+	refuse(civil, file("CA-CV-SERVICE-PACKET", cvNumber, map[string]forms.Value{"service_date": {Text: "2027-06-04"}}), "personal service")
 	accept(civil, file("CA-CV-SERVICE-PACKET", cvNumber, service))
+	if wp.count(t, wp.queue.Pool, `SELECT count(*) FROM command WHERE partition_key=$1 AND command_type='filing.accept'`, cvID) < 1 {
+		t.Fatal("follow-up outside case partition")
+	}
 	checkCase(civil, cvID, "served", 2, "2027-07-06")
 	setClock("2027-07-06 23:59")
 	request := file("CA-CV-DEFAULT-PACKET", cvNumber, nil)
@@ -131,7 +148,12 @@ func TestCivilAndCriminalExamples(t *testing.T) {
 		t.Fatal(cr)
 	}
 	plea := map[string]forms.Value{"count_number": {Text: "1"}, "plea": {List: []string{"no_contest"}}}
-	refuse(criminal, file("CA-CR-PLEA-PACKET", cvNumber, plea), "no event")
+	refuse(criminal, file("CA-CR-PLEA-PACKET", cvNumber, plea), "does not match")
+	for _, key := range []string{"defendant", "charge"} {
+		plea[key] = forms.Value{Text: "Another value"}
+		refuse(criminal, file("CA-CR-PLEA-PACKET", crNumber, plea), "does not match")
+		delete(plea, key)
+	}
 	refuse(criminal, file("CA-CR-PLEA-PACKET", crNumber, nil), "count 1")
 	checkCase(criminal, crID, "pending", 1, "")
 	accept(criminal, file("CA-CR-PLEA-PACKET", crNumber, plea))
@@ -154,8 +176,24 @@ func TestCivilAndCriminalExamples(t *testing.T) {
 		}
 	}
 
-	// A date beyond the last calendar version must reject the filing
-	// cleanly instead of exhausting processor retries.
+	// The summons needs no hearing or report date, even near the calendar boundary.
+	setClock("2028-11-06 09:00")
+	opening := file("CV-COMPLAINT-PACKET", "", nil)
+	mustCommit(t, wp, civil, map[string]any{"type": "filing.issue", "requestId": "issue-early", "target": opening})
+	setClock("2028-11-08 09:00")
+	early := accept(civil, opening)
+	id, num := early["caseId"].(string), early["caseNumber"].(string)
+	if wp.count(t, wp.replica.Pool, `SELECT count(*) FROM filing WHERE case_id=$1 AND issued_at IS NOT NULL AND hearing_on IS NULL`, id) != 1 {
+		t.Fatal("summons must not schedule a hearing")
+	}
+	accept(civil, file("CV-ANSWER-PACKET", num, nil))
+	checkCase(civil, id, "answered_before_proof", 2, "")
+	service["service_date"] = forms.Value{Text: "2028-11-06"}
+	accept(civil, file("CA-CV-SERVICE-PACKET", num, service))
+	checkCase(civil, id, "answered", 3, "")
+	refuse(civil, file("CA-CV-SERVICE-PACKET", num, service), "not allowed")
+	refuse(civil, file("CA-CV-DEFAULT-PACKET", num, nil), "not allowed")
+	// An actual deadline beyond the published calendar still fails cleanly.
 	setClock("2028-12-15 09:00")
 	service["service_date"] = forms.Value{Text: "2028-12-15"}
 	refuse(civil, file("CA-CV-SERVICE-PACKET", pi["caseNumber"].(string), service), "calendar")

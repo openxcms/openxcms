@@ -293,6 +293,18 @@ func (s *Server) acceptFiling(actor user, cmd command) (caseID, reason string) {
 	if fl.Packet.ExistingCase && !s.caseVisible(actor.UserID, fl.CaseID) {
 		return "", fmt.Sprintf("Case %s is not open yet. Accept the filing that opens it first.", fl.CaseNumber)
 	}
+	if files := fl.Packet.Files; files != nil && len(files.MatchOpening) > 0 {
+		matched := false
+		for _, original := range s.filings {
+			if original.CaseID == fl.CaseID && original.State == "accepted" && !original.Packet.ExistingCase {
+				matched = files.Matches(s.cfg.Forms.SharedValues(original.Sub), s.cfg.Forms.SharedValues(fl.Sub))
+				break
+			}
+		}
+		if !matched {
+			return "", "The filing does not match the opening documents. Check the case number and the answers."
+		}
+	}
 	if !fl.Issued {
 		if reason := s.issueLocked(actor, fl, cmd.txID); reason != "" {
 			return "", reason
@@ -453,7 +465,7 @@ func (s *Server) setHearing(actor user, cmd command) (string, string) {
 		id = fl.CaseID
 	}
 	for _, fl := range s.filings {
-		if fl.CaseID == id && !fl.Packet.ExistingCase && fl.Issued {
+		if fl.CaseID == id && !fl.Packet.ExistingCase && !fl.Hearing.IsZero() {
 			start, kind = fl.Hearing, "Hearing on the petition"
 		}
 	}

@@ -787,3 +787,29 @@ func TestSignedDocument(t *testing.T) {
 		t.Error("a signature without a name was read")
 	}
 }
+
+func TestFilingRequirements(t *testing.T) {
+	lib := loadLib(t)
+	civil := Submission{Packet: "CV-COMPLAINT-PACKET"}
+	if lib.IssueNeeds(civil, KeyHearingDate) || lib.IssueNeeds(civil, KeyReportDue) || !lib.IssueNeeds(Submission{Packet: "GC-PETITION-PACKET"}, KeyHearingDate) {
+		t.Fatal("issuance must use only the dates on applicable forms")
+	}
+	answer, _ := lib.Packet("CV-ANSWER-PACKET")
+	if answer.Files.EventFor("pending") != "file_answer_before_proof" || answer.Files.EventFor("served") != "file_answer" {
+		t.Fatal("unexpected event for answer")
+	}
+	plea, _ := lib.Packet("CA-CR-PLEA-PACKET")
+	original := map[string]string{"defendant.name": "Avery Lark", "allegation.charge": "Test allegation"}
+	current := map[string]string{"defendant.name": " avery  LARK ", "allegation.charge": "Test allegation"}
+	if !plea.Files.Matches(original, current) {
+		t.Fatal("case and spacing changed the match")
+	}
+	delete(original, "allegation.charge")
+	if plea.Files.Matches(original, current) {
+		t.Fatal("missing opening answer matched")
+	}
+	plea.PacketSpec = 6
+	if err := lib.Validate(); err == nil || !strings.Contains(err.Error(), "packetSpec 7") {
+		t.Fatal(err)
+	}
+}

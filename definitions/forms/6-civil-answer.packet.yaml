@@ -1,5 +1,5 @@
 # Fictional filing in a general civil case.
-packetSpec: 4
+packetSpec: 7
 code: CV-ANSWER-PACKET
 title: Answer a civil complaint
 description: Respond to the claims in a general civil case and explain your defenses.
@@ -7,6 +7,6 @@ caption: "Answer: {plaintiff.name} v. {defendant.name}"
 filer: defendant.name
 queue: intake
 existingCase: true
-files: { event: file_answer }
+files: { event: file_answer, eventsByState: { pending: file_answer_before_proof } }
 forms:
   - form: CV-ANSWER

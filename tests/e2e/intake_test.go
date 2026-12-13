@@ -114,6 +114,10 @@ func TestCivilAndCriminalDemoFilings(t *testing.T) {
 				if number != "" {
 					run(t, filer, chromedp.SendKeys(packet+` [data-field="case_number"]`, number, chromedp.ByQuery))
 				}
+				if tc.opening == "CR-COMPLAINT-PACKET" {
+					run(t, filer, chromedp.SendKeys(packet+` [data-field="defendant"]`, "Avery Lark", chromedp.ByQuery),
+						chromedp.SendKeys(packet+` [data-field="charge"]`, "Example charge", chromedp.ByQuery))
+				}
 				if code == "CA-CR-PLEA-PACKET" {
 					run(t, filer, chromedp.SendKeys(packet+` [data-field="count_number"]`, "1", chromedp.ByQuery))
 				}

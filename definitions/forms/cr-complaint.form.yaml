@@ -20,7 +20,7 @@ sections:
       - { id: reference, label: Prosecutor’s file number, type: text, help: "Enter the office’s reference for this filing, if available." }
   - heading: Count 1
     fields:
-      - { id: charge, label: Alleged offense, type: text, required: true, help: "Give the name of the alleged felony." }
+      - { id: charge, label: Alleged offense, type: text, required: true, shared: allegation.charge, help: "Give the name of the alleged felony." }
       - { id: statute, label: Statute and section, type: text, required: true, width: half, help: "Cite the fictional law and section for this count." }
       - { id: edition, label: Statute edition, type: text, required: true, width: half, help: "Identify the version of the law cited in the complaint." }
       - { id: offense_date, label: Date of alleged offense, type: date, required: true, shared: allegation.date, width: half, help: "Enter when the conduct allegedly occurred." }

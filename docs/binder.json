@@ -1208,6 +1208,13 @@
           ]
         },
         {
+          "title": "0038. Verify filing evidence and order follow-up work by case",
+          "type": "Markdown",
+          "filename": "docs/adr/0038-filing-acceptance-and-case-ordering.md",
+          "description": "How the processor verifies reviewed documents and how the API routes follow-up tasks.",
+          "tags": ["ADR", "filing", "queue"]
+        },
+        {
           "title": "0022. The API routes each command type to its partition and derives new records' IDs from the request ID",
           "type": "Markdown",
           "filename": "docs/adr/0022-api-routes-commands-and-derives-new-record-ids.md",

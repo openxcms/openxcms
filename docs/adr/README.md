@@ -41,6 +41,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0035](0035-petition-opening-and-judicial-assignment.md) | Select the opening from the petition and name the assigned judicial officer on issued documents | Accepted |
 | [0036](0036-postgresql-19.md) | Run PostgreSQL 19, from the PostgreSQL apt repository | Accepted |
 | [0037](0037-specialized-read-replicas.md) | Give each read replica one job | Accepted |
+| [0038](0038-filing-acceptance-and-case-ordering.md) | Verify filing evidence and order follow-up work by case | Accepted |
 
 ## Template
 

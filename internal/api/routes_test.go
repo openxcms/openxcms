@@ -4,6 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/santhosh-tekuri/jsonschema/v5"
+
+	"openxcms/internal/intake"
 	"openxcms/internal/queue"
 	"openxcms/internal/testenv"
 )
@@ -46,5 +50,36 @@ func TestCaseOutcome(t *testing.T) {
 	o := outcomeEvent(queue.Status{State: "committed", CommitLSN: "0/1", Result: json.RawMessage(`{"caseId":"c","caseNumber":"GC-CONS-ESTATE-2027-000001","state":"pending","revision":1}`)})
 	if o.CaseID != "c" || o.CaseNumber != "GC-CONS-ESTATE-2027-000001" || o.Revision != 1 {
 		t.Errorf("%+v", o)
+	}
+}
+
+func TestFilingPartitions(t *testing.T) {
+	id := uuid.New()
+	opening, existing := intake.CaseIDFor(id), uuid.New()
+	if intake.TaskPartition(id, nil) != id.String() || intake.TaskPartition(id, &opening) != id.String() || intake.TaskPartition(id, &existing) != existing.String() {
+		t.Fatal("opening retries must stay together and follow-ups must use the case")
+	}
+}
+
+func TestReviewedFilingContract(t *testing.T) {
+	schema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"case.open", "case.event"} {
+		input := map[string]any{"event": "test"}
+		cmd := map[string]any{"type": code, "requestId": "req", "input": input}
+		if err := schema.Validate(cmd); err != nil {
+			t.Fatal(err)
+		}
+		input["filingId"] = "test"
+		if schema.Validate(cmd) == nil {
+			t.Error("client filing ID accepted")
+		}
+		delete(input, "filingId")
+		input["input"] = map[string]any{"filing": map[string]any{}}
+		if schema.Validate(cmd) == nil {
+			t.Error("client review accepted")
+		}
 	}
 }

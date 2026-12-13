@@ -214,6 +214,17 @@ func (o *OrderEntry) OrderInput(values map[string]Value, entryDate, document str
 type Files struct {
 	Event  string       `yaml:"event" json:"event"`
 	Fields []OpensField `yaml:"fields,omitempty" json:"fields,omitempty"`
+	// Packet version 7 selects an alternate event on the locked case and
+	// can require text answers to match the original opening documents.
+	EventsByState map[string]string `yaml:"eventsByState,omitempty" json:"eventsByState,omitempty"`
+	MatchOpening  []string          `yaml:"matchOpening,omitempty" json:"matchOpening,omitempty"`
+}
+
+func (f *Files) EventFor(state string) string {
+	if event := f.EventsByState[state]; event != "" {
+		return event
+	}
+	return f.Event
 }
 
 // OpeningChoice selects a case type and any participant role overrides.

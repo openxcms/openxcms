@@ -52,7 +52,7 @@ Guards, conditions, field validation, and `dueDate.from` are CEL expressions. Th
 | Variable | Type | Contents |
 | --- | --- | --- |
 | `case` | object | Current state, revision, typed fields, participants with roles, open deadlines. Absent for a creation event. |
-| `input` | object | The submitted event form, including the filing and its reviewed items where relevant. |
+| `input` | object | Event answers. Only [filing acceptance](adr/0038-filing-acceptance-and-case-ordering.md) can supply `input.filing`, including reviewed items and the opening issue date when available. Simulator scenarios supply these facts as fixtures. |
 | `actor` | object | The acting account's roles in this case and its office. |
 | `now` | timestamp | The command's received time. |
 | `today` | date | `now` as a local date in the court calendar's time zone. |

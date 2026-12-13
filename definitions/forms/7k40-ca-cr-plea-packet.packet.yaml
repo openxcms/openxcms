@@ -1,5 +1,5 @@
 # File a felony plea form for review (ADR 0034).
-packetSpec: 4
+packetSpec: 7
 code: CA-CR-PLEA-PACKET
 title: "File a felony plea form"
 description: "Choose one plea for count 1 of the fictional complaint. A judge must review the filing."
@@ -9,6 +9,7 @@ queue: intake
 existingCase: true
 files:
   event: file_plea
+  matchOpening: [defendant.name, allegation.charge]
   fields:
     - { field: countNumber, shared: plea.count }
     - { field: choices, shared: plea.choices }

@@ -194,7 +194,7 @@ func (c *checker) field(fp string, fd *Field) {
 
 func (c *checker) packet(l *Library, p *Packet) {
 	path := "packet " + p.Code
-	if p.PacketSpec < 1 || p.PacketSpec > 6 {
+	if p.PacketSpec < 1 || p.PacketSpec > 7 {
 		c.fail(path, "unsupported packetSpec")
 	}
 	if p.RequireAssignedJudge && (p.PacketSpec < 6 || len(p.Issues) == 0 || p.Order != nil) {
@@ -308,6 +308,22 @@ func (c *checker) packet(l *Library, p *Packet) {
 			c.fail(path+".files.event", "must be an event code")
 		}
 		c.inputFields(path+".files", p.Files.Fields, shared)
+		if p.PacketSpec < 7 && (p.Files.EventsByState != nil || p.Files.MatchOpening != nil) {
+			c.fail(path+".files", "eventsByState and matchOpening need packetSpec 7")
+		}
+		for state, event := range p.Files.EventsByState {
+			if !reEngineCode.MatchString(state) || !reEngineCode.MatchString(event) {
+				c.fail(path+".files.eventsByState", "expected state and event codes")
+			}
+		}
+		seen := map[string]bool{}
+		for _, key := range p.Files.MatchOpening {
+			fs := shared[key]
+			if seen[key] || len(fs) == 0 || fs[0].Type != "text" || !fs[0].Required || fs[0].CourtUse {
+				c.fail(path+".files.matchOpening", "expected distinct required shared text answers")
+			}
+			seen[key] = true
+		}
 	}
 	roles := map[string]bool{}
 	for i, pp := range p.Parties {

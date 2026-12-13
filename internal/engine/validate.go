@@ -288,3 +288,15 @@ func CheckOverlaps(versions []*Version) error {
 func (v *Version) EffectiveOn(d calendar.Date) bool {
 	return !d.Before(v.from) && (v.to.IsZero() || d.Before(v.to))
 }
+
+// RequiresFiling reports whether an event dockets documents from a filing.
+func (v *Version) RequiresFiling(code string) bool {
+	if ev := v.events[code]; ev != nil {
+		for _, ef := range ev.Effects {
+			if ef.Type == "docketEntry" && (ef.Documents == "all" || ef.Documents == "lead") {
+				return true
+			}
+		}
+	}
+	return false
+}

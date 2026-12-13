@@ -18,7 +18,8 @@ In a development build with the [example definitions](../forms.md#civil-and-crim
 ## What can go differently
 
 - **The defendant answers.** Use **Answer a civil complaint** (`CV-ANSWER-PACKET`) or, for a contract, **Answer a contract lawsuit**. The clerk can accept an answer before the proof, during the response period or while a default request awaits review. Acceptance adds an entry, closes any open default review task and blocks a new request. If a response deadline is open, the clerk separately chooses **Mark deadline met** after checking the answer.
-- **The proof is incomplete.** The example requires personal service of both documents. It rejects a future date, another service method or a second proof that would restart the clock. The clerk checks who was served and can return an incorrect proof with a reason.
+- **An answer arrives before proof.** The clerk can docket one later proof without starting a response clock. The case stays answered and a default request remains unavailable. See the [scenario](../../definitions/examples/civil-answer-before-proof.scenario.yaml).
+- **The proof is incomplete.** The example requires personal service of both documents. It rejects a date before summons issuance, a future date, another service method or a second proof that would restart the clock. The clerk checks who was served and can return an incorrect proof with a reason.
 - **The deadline changes.** The clerk can extend the deadline with a reason. The default check uses the current open deadline on the day of acceptance. A request made on the due date cannot be accepted that day.
 - **The plaintiff requests dismissal.** **Dismiss a case** records the request and creates a review task. The clerk checks the scope and affected claims. The case stays in its current state.
 - **The plaintiff asks for a fee waiver.** Include the optional request when filing. The court generates the corresponding draft order only if the request was included.

@@ -24,16 +24,18 @@ func CaseIDFor(filingID uuid.UUID) uuid.UUID { return intake.CaseIDFor(filingID)
 // filingWork is a waiting filing with what acceptance and issuing need.
 type filingWork struct {
 	*intake.Filing
-	packet       *forms.Packet
-	opening      *forms.Opens
-	openingJudge *uuid.UUID
-	caption      string
-	review       string
-	caseID       *uuid.UUID
-	caseNumber   string
-	issued       bool
-	docs         []filedDoc
-	sub          forms.Submission
+	packet            *forms.Packet
+	opening           *forms.Opens
+	openingJudge      *uuid.UUID
+	caption           string
+	review            string
+	caseID            *uuid.UUID
+	caseNumber        string
+	issued            bool
+	originalID        *uuid.UUID
+	originalIssueDate *string
+	docs              []filedDoc
+	sub               forms.Submission
 }
 
 func (w *worker) filingWork(ctx context.Context, env *processor.Env, verb string) (*filingWork, string, error) {
@@ -48,8 +50,13 @@ func (w *worker) filingWork(ctx context.Context, env *processor.Env, verb string
 	var packetCode string
 	var number *string
 	var issuedAt *time.Time
-	if err := env.Tx.QueryRow(ctx, `SELECT packet_code, caption, review, case_id, case_number, issued_at, opening_judge FROM filing WHERE filing_id = $1`, f.ID).
-		Scan(&packetCode, &fw.caption, &fw.review, &fw.caseID, &number, &issuedAt, &fw.openingJudge); err != nil {
+	if err := env.Tx.QueryRow(ctx, `SELECT f.packet_code, f.caption, f.review, f.case_id, f.case_number, f.issued_at, f.opening_judge,
+		op.filing_id, (op.issued_at AT TIME ZONE ct.time_zone)::date::text
+		FROM filing f LEFT JOIN court_case c ON c.case_id = f.case_id
+		LEFT JOIN court ct ON ct.court_id = c.court_id
+		LEFT JOIN filing op ON op.filing_id = c.filing_id AND op.case_id = c.case_id AND op.status = 'accepted'
+		WHERE f.filing_id = $1`, f.ID).
+		Scan(&packetCode, &fw.caption, &fw.review, &fw.caseID, &number, &issuedAt, &fw.openingJudge, &fw.originalID, &fw.originalIssueDate); err != nil {
 		return nil, "", err
 	}
 	if number != nil {
@@ -64,26 +71,58 @@ func (w *worker) filingWork(ctx context.Context, env *processor.Env, verb string
 	if fw.docs, err = filedDocuments(ctx, env, f.ID); err != nil {
 		return nil, "", err
 	}
-	fw.sub = forms.Submission{Packet: packetCode}
-	for _, d := range fw.docs {
-		if d.kind != "form" {
-			continue
-		}
-		data, err := env.Objects.Get(ctx, objstore.Ref(d.storage))
-		if err != nil {
-			return nil, "", err
-		}
-		doc, err := forms.ReadCompleted(data)
-		if err != nil {
-			return nil, "", err
-		}
-		fw.sub.Forms = append(fw.sub.Forms, forms.FormValues{Code: doc.Name, Edition: doc.Version, Values: doc.Values})
+	fw.sub, err = readFiledForms(ctx, env, fw.docs)
+	if err != nil {
+		return nil, "", err
+	}
+	fw.sub.Packet = packetCode
+	if _, errs := w.cfg.Forms.Check(fw.sub); len(errs) > 0 {
+		return nil, "The stored forms do not match the filing packet.", nil
 	}
 	fw.opening, _, err = w.cfg.Forms.Opening(p, fw.sub)
 	if err != nil {
 		return nil, err.Error(), nil
 	}
+	if (fw.opening != nil) != (fw.caseID == nil) {
+		return nil, "The packet does not match the filing's case.", nil
+	}
 	return fw, "", nil
+}
+
+func readFiledForms(ctx context.Context, env *processor.Env, docs []filedDoc) (forms.Submission, error) {
+	var sub forms.Submission
+	for _, d := range docs {
+		if d.kind != "form" {
+			continue
+		}
+		data, err := env.Objects.Get(ctx, objstore.Ref(d.storage))
+		if err != nil {
+			return sub, err
+		}
+		doc, err := forms.ReadCompleted(data)
+		if err != nil {
+			return sub, err
+		}
+		sub.Forms = append(sub.Forms, forms.FormValues{Code: doc.Name, Edition: doc.Version, Values: doc.Values})
+	}
+	return sub, nil
+}
+
+// Compare only the configured text answers, preserving the filed originals.
+// Never put either side of a mismatch in an outcome or log.
+func (w *worker) matchesOpening(ctx context.Context, env *processor.Env, fw *filingWork, shared map[string]string) (bool, error) {
+	if fw.originalID == nil {
+		return false, nil
+	}
+	docs, err := filedDocuments(ctx, env, *fw.originalID)
+	if err != nil {
+		return false, err
+	}
+	sub, err := readFiledForms(ctx, env, docs)
+	if err != nil {
+		return false, err
+	}
+	return fw.packet.Files.Matches(w.cfg.Forms.SharedValues(sub), shared), nil
 }
 
 // accept accepts a waiting filing (filing.accept, roadmap step 4, ADR
@@ -110,7 +149,11 @@ func (w *worker) accept(ctx context.Context, env *processor.Env) (any, string, e
 	for _, d := range fw.docs {
 		items = append(items, map[string]any{"lead": d.position == 1, "review": "accepted", "document": d.versionID, "kind": d.kind})
 	}
-	input := map[string]any{"filing": map[string]any{"items": items}}
+	filing := map[string]any{"items": items}
+	if fw.originalIssueDate != nil {
+		filing["openingIssuedOn"] = *fw.originalIssueDate
+	}
+	input := map[string]any{"filing": filing}
 	fields := []forms.OpensField{}
 	if fw.opening != nil {
 		fields = fw.opening.Fields
@@ -158,7 +201,16 @@ func (w *worker) accept(ctx context.Context, env *processor.Env) (any, string, e
 			return reject("The filing names no open case.")
 		}
 		caseID = *fw.caseID
-		res, reason, err = w.caseEvent(ctx, env, caseID, eventInput{Event: fw.packet.Files.Event, FilingID: &filingID, Input: input})
+		if len(fw.packet.Files.MatchOpening) > 0 {
+			match, err := w.matchesOpening(ctx, env, fw, shared)
+			if err != nil {
+				return nil, "", err
+			}
+			if !match {
+				return reject("The filing does not match the opening documents. Check the case number and the answers.")
+			}
+		}
+		res, reason, err = w.caseEvent(ctx, env, caseID, eventInput{files: fw.packet.Files, FilingID: &filingID, Input: input})
 	}
 	if res == nil {
 		return nil, reason, err
@@ -258,16 +310,19 @@ func (w *worker) issueDocs(ctx context.Context, env *processor.Env, fw *filingWo
 			return 0, "", err
 		}
 	}
-	day := func(rule string, days int) (forms.Value, error) {
+	day := func(key, rule string, days int) (forms.Value, error) {
+		if !w.cfg.Forms.IssueNeeds(fw.sub, key) {
+			return forms.Value{}, nil
+		}
 		t, err := calendar.Compute(c.Calendar, calendar.Request{From: today, Add: calendar.Offset{Days: days}, Roll: calendar.RollNext, Rule: rule})
 		return forms.Value{Text: t.Due.String()}, err
 	}
-	hearing, err := day("hearing setting", w.cfg.HearingAfterDays)
+	hearing, err := day(forms.KeyHearingDate, "hearing setting", w.cfg.HearingAfterDays)
 	if err != nil {
 		why, err := uncovered(err)
 		return 0, why, err
 	}
-	reportDue, err := day("report due", w.cfg.ReportAfterDays)
+	reportDue, err := day(forms.KeyReportDue, "report due", w.cfg.ReportAfterDays)
 	if err != nil {
 		why, err := uncovered(err)
 		return 0, why, err
@@ -338,7 +393,7 @@ func (w *worker) issueDocs(ctx context.Context, env *processor.Env, fw *filingWo
 		}
 		fw.docs = append(fw.docs, filedDoc{position: pos, kind: "issued", versionID: dv.String(), mediaType: forms.FormMediaType, storage: string(ref)})
 	}
-	if _, err := env.Tx.Exec(ctx, `UPDATE filing SET case_number = $2, issued_at = $3, hearing_on = $4::date, revision = revision + 1 WHERE filing_id = $1`,
+	if _, err := env.Tx.Exec(ctx, `UPDATE filing SET case_number = $2, issued_at = $3, hearing_on = NULLIF($4::text, '')::date, revision = revision + 1 WHERE filing_id = $1`,
 		fw.ID, fw.caseNumber, env.Now, hearing.Text); err != nil {
 		return 0, "", err
 	}

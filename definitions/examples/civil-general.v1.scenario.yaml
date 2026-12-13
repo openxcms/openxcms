@@ -28,7 +28,7 @@ steps:
       service_date: "2027-06-04"
       servedDocuments: [summons]
       methods: [personal_service]
-      filing: &proof { items: [{ lead: true, review: accepted, document: dv-proof }] }
+      filing: &proof { openingIssuedOn: "2027-05-25", items: [{ lead: true, review: accepted, document: dv-proof }] }
     rejected: guard
   - event: file_service
     actor: clerk

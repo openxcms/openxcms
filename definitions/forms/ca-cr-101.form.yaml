@@ -18,7 +18,7 @@ sections:
   - heading: "Plea"
     fields:
       - { id: count_number, label: "Count", type: number, shared: plea.count, required: true, width: half, help: "Give the number of the count in the complaint." }
-      - { id: charge, label: "Charge", type: text, required: true, help: "Give the offense charged in the count." }
+      - { id: charge, label: "Charge", type: text, required: true, shared: allegation.charge, help: "Give the offense charged in the count." }
       - { id: plea, label: "Plea", type: checks, shared: plea.choices, required: true, help: "Choose the plea entered.",
         options: [{ value: guilty, label: "Guilty" }, { value: no_contest, label: "No contest" }] }
       - { id: plea_date, label: "Date of plea", type: date, shared: plea.date, required: true, width: half, help: "Give the date the plea is entered." }

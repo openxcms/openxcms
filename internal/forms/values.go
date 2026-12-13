@@ -298,3 +298,15 @@ func (l *Library) SharedAnswers(s Submission) (map[string]string, map[string][]s
 func FillTemplate(tmpl string, values map[string]string) string {
 	return reSlot.ReplaceAllStringFunc(tmpl, func(m string) string { return values[m[1:len(m)-1]] })
 }
+
+// Matches compares required shared answers without changing the filed text.
+func (f *Files) Matches(original, current map[string]string) bool {
+	normalize := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for _, key := range f.MatchOpening {
+		a, b := normalize(original[key]), normalize(current[key])
+		if a == "" || !strings.EqualFold(a, b) {
+			return false
+		}
+	}
+	return true
+}

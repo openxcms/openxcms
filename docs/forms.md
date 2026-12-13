@@ -44,7 +44,11 @@ Layout is computed in Go in points on US Letter pages, with Helvetica metrics pl
 
 ## Packets
 
-A `*.packet.yaml` file ([schema](../schemas/form-packet.v6.schema.json)) lists forms that are filed together as one filing. The library also reads packet versions 1 through 5.
+A `*.packet.yaml` file ([schema](../schemas/form-packet.v7.schema.json)) lists forms that are filed together as one filing. The library also reads packet versions 1 through 6.
+
+Packet version 7 adds two optional checks to `files`. The processor uses `eventsByState` to select an event for the locked case state, falling back to `event`. Each key in `matchOpening` must name a required shared text answer. It must match a nonempty answer in the accepted opening forms after folding case and collapsing whitespace. The original documents stay unchanged. See [ADR 0038](adr/0038-filing-acceptance-and-case-ordering.md).
+
+The processor supplies `input.filing.openingIssuedOn` when the opening filing has an issuance timestamp. It uses the court’s local date. Issuance calculates hearing and report dates only for documents that use them.
 
 | Key | Meaning |
 | --- | --- |
@@ -96,7 +100,7 @@ Submit sends one command:
   "forms": [ { "code": "GC-PETITION", "edition": 2, "values": { "respondent_name": "…", "appointment_type": ["guardian_person"] } } ] } }
 ```
 
-Values are strings, or lists of option values for `checks`. A filing with attachments also carries `"attachments": [{ "upload": "…", "sha256": "…", "title": "Physician's declaration" }]` ([command schema 1.3](../schemas/command.v1.3.schema.json)). The browser checks answers first and lists any problems with links to the fields. The server checks again (`Library.Check`): packet membership, editions, required forms and answers, types, options, lengths, printable text, court-use fields left empty, and shared answers that agree. A rejection's reason goes back to the page. A retry reuses the request ID, so a filing is never made twice. The committed outcome carries the `receipt` and the `filing` caption ([command API 1.2](../schemas/commands.openapi.yaml)).
+Values are strings, or lists of option values for `checks`. A filing with attachments also carries `"attachments": [{ "upload": "…", "sha256": "…", "title": "Physician's declaration" }]` ([command schema 1.4](../schemas/command.v1.4.schema.json)). The browser checks answers first and lists any problems with links to the fields. The server checks again (`Library.Check`): packet membership, editions, required forms and answers, types, options, lengths, printable text, court-use fields left empty, and shared answers that agree. A rejection's reason goes back to the page. A retry reuses the request ID, so a filing is never made twice. The committed outcome carries the `receipt` and the `filing` caption ([command API 1.14](../schemas/commands.openapi.yaml)).
 
 ### Attachments
 

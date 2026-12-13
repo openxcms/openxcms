@@ -43,13 +43,23 @@ type Filing struct {
 	Assignee     *uuid.UUID
 }
 
+// TaskPartition keeps work on an opening filing on its original partition,
+// even when a retry arrives after acceptance has filled in the case ID.
+// Filings submitted into an existing case share that case's command order.
+func TaskPartition(filingID uuid.UUID, caseID *uuid.UUID) string {
+	if caseID != nil && *caseID != CaseIDFor(filingID) {
+		return caseID.String()
+	}
+	return filingID.String()
+}
+
 // Waiting locks the filing a clerk command targets and checks that
 // the actor may work it while it waits for review.
 func Waiting(ctx context.Context, env *processor.Env, verb string) (*Filing, string, error) {
 	var t struct {
 		FilingID uuid.UUID `json:"filingId"`
 	}
-	if err := json.Unmarshal(env.Command.Body.Target, &t); err != nil || t.FilingID.String() != env.Command.PartitionKey {
+	if err := json.Unmarshal(env.Command.Body.Target, &t); err != nil || t.FilingID == uuid.Nil {
 		return nil, "Choose a filing in a work queue to " + verb + ".", nil
 	}
 	roles, err := StaffRoles(ctx, env.Tx, env.Command.Authority)
@@ -57,13 +67,17 @@ func Waiting(ctx context.Context, env *processor.Env, verb string) (*Filing, str
 		return nil, "", err
 	}
 	f := &Filing{ID: t.FilingID}
-	err = env.Tx.QueryRow(ctx, `SELECT status, confidential, submitted_by::text, receipt_number, assignee FROM filing WHERE filing_id = $1 FOR UPDATE`, t.FilingID).
-		Scan(&f.Status, &f.Confidential, &f.SubmittedBy, &f.Receipt, &f.Assignee)
+	var caseID *uuid.UUID
+	err = env.Tx.QueryRow(ctx, `SELECT status, confidential, submitted_by::text, receipt_number, assignee, case_id FROM filing WHERE filing_id = $1 FOR UPDATE`, t.FilingID).
+		Scan(&f.Status, &f.Confidential, &f.SubmittedBy, &f.Receipt, &f.Assignee, &caseID)
 	if errors.Is(err, pgx.ErrNoRows) || len(roles) == 0 || (f.Confidential && !slices.Contains(roles, RestrictedRole)) {
 		return nil, "Choose a filing in a work queue to " + verb + ".", nil
 	}
 	if err != nil {
 		return nil, "", err
+	}
+	if TaskPartition(t.FilingID, caseID) != env.Command.PartitionKey {
+		return nil, "The filing must be processed in its case's command order. Submit the action again.", nil
 	}
 	if f.Status != "received" {
 		return nil, "This filing was already " + f.Status + ".", nil

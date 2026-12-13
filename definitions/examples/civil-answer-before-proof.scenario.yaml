@@ -1,0 +1,45 @@
+name: An answer arrives before the proof of service
+definition: civil-general.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_complaint
+    actor: clerk
+    at: "2027-05-25T09:00:00-07:00"
+    input:
+      participants:
+        - { id: plaintiff, role: plaintiff, name: Avery Lark }
+        - { id: defendant, role: defendant, name: Northwind Cartworks }
+      amount_demanded: "1200.25 USD"
+      filing:
+        items:
+          - { lead: true, kind: form, review: accepted, document: dv-complaint }
+          - { lead: false, kind: issued, review: accepted, document: dv-summons }
+  - event: file_answer_before_proof
+    actor: clerk
+    at: "2027-06-01T09:00:00-07:00"
+    input:
+      filing: { items: [{ lead: true, review: accepted, document: dv-answer }] }
+    expect: { state: answered_before_proof, revision: 2 }
+  - event: file_service_after_answer
+    actor: clerk
+    at: "2027-06-08T09:00:00-07:00"
+    input:
+      service_date: "2027-05-24"
+      servedDocuments: [complaint, summons]
+      methods: [personal_service]
+      filing: &proof { openingIssuedOn: "2027-05-25", items: [{ lead: true, review: accepted, document: dv-proof }] }
+    rejected: invalid_input
+  - event: file_service_after_answer
+    actor: clerk
+    at: "2027-06-08T09:01:00-07:00"
+    input: &service
+      service_date: "2027-05-25"
+      servedDocuments: [complaint, summons]
+      methods: [personal_service]
+      filing: *proof
+  - event: file_service_after_answer
+    actor: clerk
+    at: "2027-06-08T09:02:00-07:00"
+    input: *service
+    rejected: wrong_state
+expect: { state: answered, revision: 3, docketEntries: 3, deadlines: [] }

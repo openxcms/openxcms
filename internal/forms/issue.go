@@ -67,6 +67,22 @@ func (is Issue) Applies(s Submission) bool {
 	return is.When == "" || slices.ContainsFunc(s.Forms, func(f FormValues) bool { return f.Code == is.When })
 }
 
+// IssueNeeds reports whether an applicable document uses this court value.
+// A conditional order left out of a packet must not trigger a deadline.
+func (l *Library) IssueNeeds(s Submission, key string) bool {
+	p, ok := l.Packet(s.Packet)
+	if !ok {
+		return false
+	}
+	for _, is := range p.Issues {
+		if f := l.Forms[is.Form]; f != nil && is.Applies(s) &&
+			slices.ContainsFunc(f.AllFields(), func(fd *Field) bool { return fd.Shared == key }) {
+			return true
+		}
+	}
+	return false
+}
+
 // IssueAll generates every document a filed packet calls for. context holds
 // the court's values (case number, dates, clerk, judge) by shared key.
 func (l *Library) IssueAll(s Submission, context map[string]Value, msgs map[string]string) ([]*Issued, error) {

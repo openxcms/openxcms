@@ -15,6 +15,7 @@ import (
 
 	"openxcms/internal/calendar"
 	"openxcms/internal/engine"
+	"openxcms/internal/forms"
 	"openxcms/internal/history"
 	"openxcms/internal/processor"
 )
@@ -105,10 +106,11 @@ func workspaceRoles(ctx context.Context, tx pgx.Tx, user string) ([]string, erro
 // eventInput is a case command's input: the engine's input, plus what the
 // court record needs beside it.
 type eventInput struct {
-	Event            string         `json:"event"`
-	ExpectedRevision int            `json:"expectedRevision,omitempty"`
-	Caption          string         `json:"caption,omitempty"` // case.open only
-	FilingID         *uuid.UUID     `json:"filingId,omitempty"`
+	Event            string     `json:"event"`
+	ExpectedRevision int        `json:"expectedRevision,omitempty"`
+	Caption          string     `json:"caption,omitempty"` // case.open only
+	FilingID         *uuid.UUID `json:"-"`                 // Set only by acceptance.
+	files            *forms.Files
 	Input            map[string]any `json:"input"`
 }
 
@@ -152,7 +154,7 @@ func (w *worker) openCase(ctx context.Context, env *processor.Env, caseID uuid.U
 	}
 	today, err := c.Calendar.Today(env.Now)
 	if err != nil {
-		return nil, "", err
+		return rejection(err)
 	}
 	var versionID uuid.UUID
 	err = env.Tx.QueryRow(ctx, `SELECT case_type_version_id FROM case_type_version WHERE court_id = $1 AND case_type_code = $2 AND effective @> $3::date`,
@@ -168,10 +170,10 @@ func (w *worker) openCase(ctx context.Context, env *processor.Env, caseID uuid.U
 	}
 	if in.FilingID != nil {
 		var ok bool
-		if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM filing WHERE filing_id = $1)`, *in.FilingID).Scan(&ok); err != nil {
+		if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM filing WHERE filing_id = $1 AND status = 'received' AND case_id IS NULL)`, *in.FilingID).Scan(&ok); err != nil {
 			return nil, "", err
 		}
-		if !ok {
+		if !ok || caseID != CaseIDFor(*in.FilingID) {
 			return reject("The filing is not on file.")
 		}
 	}
@@ -211,7 +213,10 @@ func (w *worker) caseEvent(ctx context.Context, env *processor.Env, caseID uuid.
 	}
 	today, err := c.Calendar.Today(env.Now)
 	if err != nil {
-		return nil, "", err
+		return rejection(err)
+	}
+	if in.files != nil {
+		in.Event = in.files.EventFor(cs.State)
 	}
 	return w.apply(ctx, env, applyArgs{caseID: caseID, cs: cs, court: c, versionID: versionID, v: v, in: in, today: today})
 }
@@ -229,6 +234,9 @@ type applyArgs struct {
 
 // apply lets the engine decide, then writes its outcome.
 func (w *worker) apply(ctx context.Context, env *processor.Env, a applyArgs) (any, string, error) {
+	if _, supplied := a.in.Input["filing"]; a.in.FilingID == nil && (supplied || a.v.RequiresFiling(a.in.Event)) {
+		return reject("Use filing acceptance for reviewed filings.")
+	}
 	roles, err := actorRoles(ctx, env.Tx, env.Command.Authority, a.v)
 	if err != nil {
 		return nil, "", err
@@ -247,7 +255,9 @@ func (w *worker) apply(ctx context.Context, env *processor.Env, a applyArgs) (an
 				return reject("Document %q is not on file.", ref)
 			}
 			var ok bool
-			if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM document_version WHERE document_version_id = $1)`, id).Scan(&ok); err != nil {
+			if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM document_version WHERE document_version_id = $1
+				AND ($2::uuid IS NULL OR EXISTS (
+					SELECT 1 FROM filing_document WHERE filing_id = $2 AND document_version_id = $1)))`, id, a.in.FilingID).Scan(&ok); err != nil {
 				return nil, "", err
 			}
 			if !ok {

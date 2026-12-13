@@ -155,7 +155,7 @@ func fail(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// wireCommand is a command as the client sends it (command.v1.3 schema).
+// wireCommand is a command as the client sends it (command.v1.4 schema).
 type wireCommand struct {
 	Type      string            `json:"type"`
 	RequestID string            `json:"requestId"`
@@ -265,14 +265,19 @@ func onAccount(me string, c wireCommand) (string, any, error) {
 	return "account:" + id.String(), map[string]string{"userId": id.String()}, nil
 }
 
-// filingTask routes a clerk command on a filing's task to the filing.
+// A filing task needs a replica lookup before enqueueing. The target stays
+// the filing ID even when its partition key is the existing case ID.
+type filingTaskTarget struct {
+	FilingID uuid.UUID `json:"filingId"`
+}
+
 func filingTask(me string, c wireCommand) (string, any, error) {
 	list, ok := strings.CutPrefix(c.Target["list"], FilingTaskPrefix)
 	id, err := uuid.Parse(list)
 	if !ok || err != nil {
 		return "", nil, errElsewhere
 	}
-	return id.String(), map[string]string{"filingId": id.String()}, nil
+	return "", filingTaskTarget{FilingID: id}, nil
 }
 
 // onCase routes a clerk command on a case the workspace names as
@@ -400,6 +405,25 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if task, ok := target.(filingTaskTarget); ok {
+		if !s.consistent(w, r) {
+			return
+		}
+		// Never guess a partition when the replica hasn't replayed submission.
+		v, err := s.viewerByID(r.Context(), me)
+		if err != nil {
+			fail(w, http.StatusServiceUnavailable, "cannot read filing")
+			return
+		}
+		var caseID *uuid.UUID
+		if err := s.cfg.Replica.Pool.QueryRow(r.Context(),
+			`SELECT f.case_id FROM filing f WHERE f.filing_id = $4 AND `+visibleFilings, append(v.args(), task.FilingID)...).Scan(&caseID); err != nil {
+			w.Header().Set("Retry-After", "1")
+			fail(w, http.StatusServiceUnavailable, "the filing is not available yet; try again")
+			return
+		}
+		key = intake.TaskPartition(task.FilingID, caseID)
 	}
 	tb, _ := json.Marshal(target)
 	ctx, span := tracing.Tracer().Start(tracing.FromRequest(r), "enqueue "+c.Type)
