@@ -111,15 +111,6 @@ func New(versions ...Version) (*Calendar, error) {
 	return c, nil
 }
 
-// MustNew is New for tests and examples.
-func MustNew(versions ...Version) *Calendar {
-	c, err := New(versions...)
-	if err != nil {
-		panic(err)
-	}
-	return c
-}
-
 // ErrNoVersion: no calendar version covers a date the calculation reached.
 var ErrNoVersion = errors.New("calendar: no calendar version covers the date")
 

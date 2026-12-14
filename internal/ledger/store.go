@@ -36,13 +36,6 @@ func Balance(ctx context.Context, tx pgx.Tx, obligation string) (Money, error) {
 	return m, err
 }
 
-// UnappliedOf is what is left of a payment to apply.
-func UnappliedOf(ctx context.Context, tx pgx.Tx, payment string) (Money, error) {
-	var m Money
-	err := tx.QueryRow(ctx, `SELECT unapplied, currency FROM payment_unapplied WHERE payment_id = $1`, payment).Scan(&m.Amount, &m.Currency)
-	return m, err
-}
-
 // Lines reads a posted transaction's entries.
 func Lines(ctx context.Context, tx pgx.Tx, id string) ([]Line, error) {
 	rows, err := tx.Query(ctx, `SELECT account_code, COALESCE(obligation_id::text, ''), COALESCE(payment_id::text, ''), amount, currency

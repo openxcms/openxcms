@@ -101,7 +101,6 @@ type PublicHit struct {
 	Role       string `json:"role,omitempty"` // a party's role in their latest public case
 	More       int    `json:"more,omitempty"` // a party's other public cases
 	rank       int
-	at         int64
 }
 
 // Public is the public projection and its search index.

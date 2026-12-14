@@ -444,9 +444,7 @@ func (s *Server) handleCalendars(w http.ResponseWriter, r *http.Request) {
 	if !s.fallbackJSON(w, r, &more) {
 		return
 	}
-	for _, m := range more {
-		out = append(out, m)
-	}
+	out = append(out, more...)
 	writeJSON(w, http.StatusOK, out)
 }
 

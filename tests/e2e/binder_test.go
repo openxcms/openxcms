@@ -241,8 +241,8 @@ func TestBinderGroupsMoveAndResize(t *testing.T) {
 		run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).getBoundingClientRect().width`, frame(label)), &w))
 		return w
 	}
-	top := fmt.Sprintf(`(() => { const tops = [...document.querySelectorAll('#groups .frame')].map(f => [f.getAttribute('aria-label'), f.getBoundingClientRect().top]);
-		const b = tops.find(([l]) => l === 'Binder')[1]; return tops.every(([l, t]) => l === 'Binder' || b <= t + 1); })()`)
+	top := `(() => { const tops = [...document.querySelectorAll('#groups .frame')].map(f => [f.getAttribute('aria-label'), f.getBoundingClientRect().top]);
+		const b = tops.find(([l]) => l === 'Binder')[1]; return tops.every(([l, t]) => l === 'Binder' || b <= t + 1); })()`
 
 	// Resize: the corner narrows Start here from two tile columns to one.
 	before := width("Start here")

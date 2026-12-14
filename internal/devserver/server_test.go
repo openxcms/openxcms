@@ -756,7 +756,7 @@ func TestCommandContractWithConcurrentRetries(t *testing.T) {
 		"target": map[string]any{"list": testData.Cases[0].ID},
 		"input":  map[string]any{"table": "court_case", "text": "One note"},
 	}
-	schema, err := jsonschema.Compile("../../schemas/command.v1.3.schema.json")
+	schema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

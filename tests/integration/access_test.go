@@ -86,16 +86,19 @@ func body(c *apiClient, path string) (int, string) {
 	return code, string(b)
 }
 
-// readPaths are every read path that can name a case, a filing, or its
-// parties, for one case: what an unauthorized user must find nothing on.
-func readPaths(caseID, filingID, partyID, number, word string) []string {
+// readPaths are every read path that can name a case, a filing, its
+// parties, or its hearing, for one case: what an unauthorized user must
+// find nothing on.
+func readPaths(caseID, filingID, partyID, hearingID, number, word string) []string {
 	return []string{
 		"/cases/" + caseID, "/cases/" + caseID + "/history",
+		"/hearings/" + hearingID, "/hearings/" + hearingID + "/history",
 		"/case-lists/recent/cases", "/case-lists/open/cases", "/case-lists/all/cases",
 		"/search?q=" + url.QueryEscape(word), "/search?q=" + url.QueryEscape(number), "/search?kind=party&q=" + url.QueryEscape(word),
 		"/search?kind=task&q=" + url.QueryEscape(word),
 		"/parties/" + partyID, "/queues", "/tasks/filing-" + filingID, "/filings/" + filingID, "/filings/" + filingID + "/items/1",
-		"/calendars", "/hearing-week", "/dashboard/changes", "/bookmarks", "/notices",
+		"/calendars", "/hearing-week", "/dashboard/changes", "/dashboard/annotations", "/dashboard/flags", "/bookmarks", "/notices",
+		"/ledgers", "/case-filter-options",
 	}
 }
 
@@ -113,10 +116,13 @@ func absent(t *testing.T, c *apiClient, what string, paths []string, secrets ...
 }
 
 // publicAbsent checks that the public API does not show the case.
-func publicAbsent(t *testing.T, pub *apiClient, what, caseID, partyID, number, word string) {
+func publicAbsent(t *testing.T, pub *apiClient, what, caseID, partyID, hearingID, number, word string) {
 	t.Helper()
 	if code, _ := body(pub, "/public/cases/"+caseID); code != 404 {
 		t.Errorf("%s: public case %d", what, code)
+	}
+	if code, _ := body(pub, "/public/hearings/"+hearingID); code != 404 {
+		t.Errorf("%s: public hearing %d", what, code)
 	}
 	if code, _ := body(pub, "/public/parties/"+partyID); code != 404 {
 		t.Errorf("%s: public party %d", what, code)
@@ -166,6 +172,10 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 	pub := &apiClient{t: t, base: base}     // the public
 
 	caseID, filingID := accessCase(t, wp, judge, clerk, examiner)
+	// A hearing, so the hearing read paths are checked as well.
+	if _, id := clerk.command(map[string]any{"type": "hearing.set", "requestId": "acc-hearing", "target": map[string]string{"list": caseID}}); clerk.outcome(id)["outcome"] != "committed" {
+		t.Fatal("hearing.set did not commit")
+	}
 	wp.waitReplica(t, "")
 
 	// Before any restriction: the examiner and the public see the case.
@@ -187,6 +197,18 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 	}
 	if _, b := body(pub, "/public/search?q="+url.QueryEscape(word)); !strings.Contains(b, caseID) {
 		t.Errorf("public search before the seal: %s", b)
+	}
+	var publicCase struct{ Hearings []struct{ ID string } }
+	if _, b := body(pub, "/public/cases/"+caseID); json.Unmarshal([]byte(b), &publicCase) != nil || len(publicCase.Hearings) != 1 {
+		t.Fatalf("public case before the seal lists no hearing: %s", b)
+	}
+	hearingID := publicCase.Hearings[0].ID
+	if code, b := body(pub, "/public/hearings/"+hearingID); code != 200 || !strings.Contains(b, number) {
+		t.Errorf("public hearing before the seal: %d %s", code, b)
+	}
+	// So that the hearing paths' absence after the seal means something.
+	if code, b := body(examiner, "/hearings/"+hearingID); code != 200 || !strings.Contains(b, number) {
+		t.Errorf("examiner's hearing before the seal: %d %s", code, b)
 	}
 	if code, _ := body(clerk, "/cases/"+caseID); code != 200 || auditCount(t, wp, "read.sealed.case", caseID) != 0 {
 		t.Errorf("an open case's read is not audited")
@@ -212,14 +234,14 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 	examiner.next("withdrawal", 5*time.Second, func(ev map[string]any) bool { return recordChangedFor(ev, "court_case", caseID) })
 
 	// Sealed: hidden from the examiner and the outsider on every read path.
-	paths := readPaths(caseID, filingID, partyID, number, word)
+	paths := readPaths(caseID, filingID, partyID, hearingID, number, word)
 	for _, who := range []*apiClient{examiner, outside} {
 		absent(t, who, "sealed, "+who.user, paths, caseID, number, caption, partyName)
 		if code, _ := body(who, "/cases/"+caseID); code != 404 {
 			t.Errorf("sealed case for %s: %d", who.user, code)
 		}
 	}
-	publicAbsent(t, pub, "sealed", caseID, partyID, number, word)
+	publicAbsent(t, pub, "sealed", caseID, partyID, hearingID, number, word)
 	if n := wp.count(t, wp.replica.Pool, `SELECT count(*) FROM public_party WHERE party_id::text = $1`, partyID); n != 0 {
 		t.Errorf("sealed: %d public_party rows", n)
 	}
@@ -345,7 +367,7 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 	for _, who := range []*apiClient{clerk, examiner, judge, outside} {
 		absent(t, who, "expunged, "+who.user, paths, caseID, caption, partyName)
 	}
-	publicAbsent(t, pub, "expunged", caseID, partyID, number, word)
+	publicAbsent(t, pub, "expunged", caseID, partyID, hearingID, number, word)
 	if code, id := examiner.command(map[string]any{"type": "access.breakGlass", "requestId": "bg-3", "input": map[string]string{"caseNumber": number, "reason": "Fictional: covering the emergency calendar."}}); code == 202 {
 		if ev := examiner.outcome(id); ev["outcome"] != "rejected" {
 			t.Errorf("break-glass into an expunged case: %v", ev)

@@ -26,7 +26,7 @@ paths:
       parameters:
         - { in: query, name: type, schema: { enum: [case, party, hearing, po], default: case } }
         - { in: query, name: q, schema: { type: string, maxLength: 200 } }
-        - { in: query, name: filedFrom, schema: { type: string, format: date }, description: Case filing date (protective orders: issue date), inclusive. }
+        - { in: query, name: filedFrom, schema: { type: string, format: date }, description: "Case filing date (protective orders: issue date), inclusive." }
         - { in: query, name: filedTo, schema: { type: string, format: date } }
         - { in: query, name: county, schema: { type: string } }
       responses:

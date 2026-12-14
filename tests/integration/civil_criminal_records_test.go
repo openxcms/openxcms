@@ -126,6 +126,40 @@ func TestCivilAndCriminalRecordsOnThePrimary(t *testing.T) {
 		}
 	}
 
+	// Civil: several shares, one debtor discharged, a writ against the
+	// other and its return. The writ's return updates the writ's row, the
+	// upsert no other test reaches.
+	cw := uuid.New()
+	commit(open(civil, cw, "file_complaint", map[string]any{"participants": []any{
+		map[string]any{"id": "plaintiff", "role": "plaintiff", "name": "Avery Lark"},
+		map[string]any{"id": "acme", "role": "defendant", "name": "Acme Cartworks"},
+		map[string]any{"id": "beta", "role": "defendant", "name": "Beta Wheelhouse"}}}, "2027-05-25 09:00"))
+	commit(event(cw, "file_answer", 1, map[string]any{"defendant": "acme"}, "2027-06-01 09:00"))
+	commit(event(cw, "enter_judgment", 2, map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-06-10", "document": wp.document(t, "stipulated")},
+		"judgment": map[string]any{"kind": "stipulated", "creditor": "plaintiff", "principal": "900.00 USD", "costs": "100.00 USD",
+			"debtors": []any{map[string]any{"participant": "acme", "liability": "several", "share": "600.00 USD"},
+				map[string]any{"participant": "beta", "liability": "several", "share": "400.00 USD"}}}}, "2027-06-10 09:00"))
+	commit(event(cw, "record_payment", 3, map[string]any{"judgment": "judgment-1", "amount": "100.00 USD", "paidOn": "2027-06-20", "by": "acme"}, "2027-06-20 09:00"))
+	commit(event(cw, "discharge_debtor", 4, map[string]any{"judgment": "judgment-1", "debtor": "acme", "basis": "bankruptcy",
+		"order": map[string]any{"signed": true, "document": wp.document(t, "discharge")}}, "2027-07-01 09:00"))
+	reject(event(cw, "issue_writ", 5, map[string]any{"judgment": "judgment-1", "writKind": "execution", "against": "acme"}, "2027-07-02 09:00"), "not a debtor still liable")
+	commit(event(cw, "issue_writ", 5, map[string]any{"judgment": "judgment-1", "writKind": "execution", "against": "beta"}, "2027-07-02 09:10"))
+	reject(event(cw, "close_satisfied", 6, map[string]any{}, "2027-07-03 09:00"), "still has a balance")
+	commit(event(cw, "record_writ_return", 6, map[string]any{"writ": "writ-1", "collected": "400.00 USD"}, "2027-07-10 09:00"))
+	commit(event(cw, "close_satisfied", 7, map[string]any{}, "2027-07-11 09:00"))
+	for q, want := range map[string]int{
+		`SELECT count(*) FROM civil_judgment_debtor WHERE case_id = $1 AND participant = 'acme' AND discharged_on = '2027-07-01'`: 1,
+		`SELECT count(*) FROM civil_judgment_debtor WHERE case_id = $1 AND participant = 'beta' AND discharged_on IS NULL`:        1,
+		`SELECT count(*) FROM civil_writ WHERE case_id = $1`:                                                                      1,
+		`SELECT count(*) FROM civil_writ WHERE case_id = $1 AND writ_key = 'writ-1' AND against = 'beta' AND kind = 'execution'
+			AND issued_on = '2027-07-02' AND returned_on = '2027-07-10' AND collected = 40000`: 1,
+		`SELECT count(*) FROM court_case WHERE case_id = $1 AND state = 'closed'`: 1,
+	} {
+		if n := one(q, cw); n != want {
+			t.Errorf("%s: %d, want %d", q, n, want)
+		}
+	}
+
 	// Criminal: three counts, one amended, one dismissed, one sentenced.
 	cr := uuid.New()
 	commit(open(criminal, cr, "file_charges", map[string]any{

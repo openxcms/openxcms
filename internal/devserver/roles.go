@@ -116,14 +116,6 @@ func (s *Server) canViewField(u user, object, field string) bool {
 	return a == nil || a.role.CanViewField(s.cfg.Roles, object, field)
 }
 
-// redact leaves out of a record the fields the user's roles cannot view.
-func (s *Server) redact(u user, object string, record map[string]any) map[string]any {
-	if a := s.accessOf(u); a != nil {
-		return a.role.Redact(s.cfg.Roles, object, record)
-	}
-	return record
-}
-
 // enforceReads refuses API reads that only the caller's hidden views use.
 func (s *Server) enforceReads(next http.Handler) http.Handler {
 	api := s.cfg.Base + "/api"

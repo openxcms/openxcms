@@ -180,6 +180,7 @@ internal/ledger/    double-entry ledger for court money
 internal/pdfa/      PDF/A-2b archival copies drawn from the court's SVG
 internal/publicview/ the public projection: the processor keeps public_* tables under the court's publication policy
 internal/uigen/     UI spec parsing, validation, rendering; runtime/ holds natui.js and natui.css
+internal/webclient/ the command transport (commands.js) shared by the generated browser pages
 internal/devdata/   generated fictional cases and parties, and their search index
 internal/devserver/ the development server's handlers
 internal/binder/    the binder's builder; web/ holds its page and styles
@@ -195,6 +196,8 @@ migrations/annotation/  schema migrations for each annotation database (notes, f
 migrations/dev-seed/  fictional seed data, applied only when OPENXCMS_ENV=DEV
 ui/specs/           UI specs (*.ui.yaml)
 ui/roles/           what each user role sees and may do (*.roles.json), per UI spec
+ui/caselists/       the workspace's case lists, shared by the API and the demo
+ui/i18n/            translation catalogs (es.json)
 ui/preview/         fictional preview data for UI specs
 ui/demo/            the demo start page spec (demo.yaml)
 ui/splash/          the home page spec (splash.yaml): every text on openxcms.org's front page
@@ -207,7 +210,7 @@ deploy/dev/         development host service and nginx files
 scripts/            development scripts (deploy-dev.sh)
 web/                generated front end (web/dist/ is not committed)
 schemas/            definition schema and message schemas
-definitions/        fictional example case type definitions and scenarios
+definitions/        fictional example case type definitions and scenarios (examples/)
 definitions/forms/  fictional court forms (*.form.yaml) and packets (*.packet.yaml)
 definitions/calendars/  fictional court calendars (*.calendar.yaml)
 docs/binder.json    the binder's catalog: its groups and tiles

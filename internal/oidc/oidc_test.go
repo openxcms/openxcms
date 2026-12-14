@@ -17,7 +17,7 @@ import (
 
 func TestMain(m *testing.M) { testenv.Main(m) }
 
-func setup(t *testing.T, amr []string, require []string) (*devissuer.Issuer, *oidc.Provider) {
+func setup(t testing.TB, amr []string, require []string) (*devissuer.Issuer, *oidc.Provider) {
 	t.Helper()
 	iss := &devissuer.Issuer{ClientID: "workspace", ClientSecret: "fictional-secret", Users: []devissuer.User{{Subject: "rosa.okafor", Name: "Rosa Okafor"}}, AMR: amr}
 	srv := httptest.NewServer(iss)
@@ -133,4 +133,33 @@ func TestDiscoveryNamesTheIssuer(t *testing.T) {
 	if _, err := oidc.Discover(context.Background(), oidc.Config{Issuer: "http://login.example.invalid", ClientID: "w", RedirectURL: "https://x.invalid/cb"}); err == nil {
 		t.Fatal("a plain-http issuer was accepted")
 	}
+}
+
+// Verify checks signatures by hand, so no token the fuzzer derives from a
+// good one may pass unless it carries that token's own signed claims: any
+// change to the signed header or payload must fail, and so must every
+// malformed token, without a panic.
+func FuzzVerify(f *testing.F) {
+	iss, p := setup(f, nil, nil)
+	now := time.Now()
+	good := iss.Sign(map[string]any{"iss": iss.Issuer, "sub": "rosa.okafor", "aud": "workspace", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "nonce": "n1"})
+	parts := strings.Split(good, ".")
+	f.Add(good)
+	f.Add(parts[0] + "." + parts[1] + ".")
+	f.Add("eyJhbGciOiJub25lIn0." + parts[1] + ".")
+	f.Add("eyJhbGciOiJIUzI1NiIsImtpZCI6IngifQ." + parts[1] + "." + parts[2])
+	f.Add("..")
+	f.Fuzz(func(t *testing.T, raw string) {
+		c, err := p.Verify(context.Background(), raw, "n1")
+		if err != nil {
+			return
+		}
+		got := strings.SplitN(raw, ".", 3)
+		if len(got) != 3 || got[0] != parts[0] || got[1] != parts[1] {
+			t.Fatalf("a token whose signed part differs from the issued one was accepted: %q", raw)
+		}
+		if c.Subject != "rosa.okafor" || c.Nonce != "n1" {
+			t.Fatalf("accepted with claims %+v", c)
+		}
+	})
 }

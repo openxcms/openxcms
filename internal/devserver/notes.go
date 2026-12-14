@@ -1,8 +1,8 @@
 package devserver
 
 import (
-	"openxcms/internal/devdata"
 	"net/http"
+	"openxcms/internal/devdata"
 	"sort"
 	"strconv"
 	"strings"

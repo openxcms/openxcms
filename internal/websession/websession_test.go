@@ -41,11 +41,11 @@ func TestSameOrigin(t *testing.T) {
 func TestSafeReturn(t *testing.T) {
 	o := &Manager{Base: "/workspace"}
 	for in, want := range map[string]string{
-		"":                              "/workspace/",
+		"":                                  "/workspace/",
 		"/workspace/#view=cases":            "/workspace/#view=cases",
 		"/workspace/?q=1":                   "/workspace/?q=1",
-		"/other/":                       "/workspace/",
-		"https://evil.example.invalid/": "/workspace/",
+		"/other/":                           "/workspace/",
+		"https://evil.example.invalid/":     "/workspace/",
 		"//evil.example.invalid/workspace/": "/workspace/",
 		"/workspace//evil.example.invalid":  "/workspace/",
 		"/workspace/\\evil":                 "/workspace/",

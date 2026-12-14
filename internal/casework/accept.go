@@ -154,11 +154,11 @@ func (w *worker) accept(ctx context.Context, env *processor.Env) (any, string, e
 		filing["openingIssuedOn"] = *fw.originalIssueDate
 	}
 	input := map[string]any{"filing": filing}
-	fields := []forms.OpensField{}
+	var fields []forms.OpensField
 	if fw.opening != nil {
 		fields = fw.opening.Fields
 	} else {
-		fields = fw.packet.Files.Fields
+		fields = fw.packet.Files.Fields // Files is nil when the packet opens a case
 	}
 	for _, fd := range fields {
 		if selected, ok := checks[fd.Shared]; ok {

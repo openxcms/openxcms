@@ -41,3 +41,39 @@ func TestCanonicalBody(t *testing.T) {
 		t.Error("2.50 and 2.5 are different content as submitted")
 	}
 }
+
+// Canonical decides whether a retry is the same command, so for any body it
+// accepts, its output must be valid JSON and a fixed point: the canonical
+// form of the canonical form is itself.
+func FuzzCanonicalBody(f *testing.F) {
+	f.Add("filing.submit", `{"b": 1, "a": [1, 2.50]}`, `{"list": "filing-1"}`)
+	f.Add("case.event", `{"event":"appoint","x":{"z":null,"y":"é<&>"}}`, ``)
+	f.Add("docket.addEntry", `{"text":"a\ud800b","n":1e400}`, `"x"`)
+	f.Fuzz(func(t *testing.T, typ, input, target string) {
+		b := Body{Type: typ}
+		if input != "" {
+			b.Input = json.RawMessage(input)
+		}
+		if target != "" {
+			b.Target = json.RawMessage(target)
+		}
+		c1, err := b.Canonical()
+		if err != nil {
+			return // not JSON: Enqueue refuses it as ErrInvalid
+		}
+		if !json.Valid(c1) {
+			t.Fatalf("canonical form is not JSON: %q", c1)
+		}
+		var again Body
+		if err := json.Unmarshal(c1, &again); err != nil {
+			t.Fatalf("canonical form does not decode as a body: %v", err)
+		}
+		c2, err := again.Canonical()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(c1) != string(c2) {
+			t.Fatalf("not a fixed point:\n%s\n%s", c1, c2)
+		}
+	})
+}

@@ -52,7 +52,7 @@ type Issuer struct {
 
 type grant struct {
 	subject, nonce, challenge, redirect string
-	expires                            time.Time
+	expires                             time.Time
 }
 
 func (i *Issuer) init() {

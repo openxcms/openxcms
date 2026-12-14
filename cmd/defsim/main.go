@@ -2,6 +2,7 @@
 //
 //	go run ./cmd/defsim definitions/examples/*.scenario.yaml
 //	go run ./cmd/defsim -check definitions/examples/conservatorship-estate.v3.yaml
+//	go run ./cmd/defsim -check definitions/examples/*.v[0-9]*.yaml  (also check 6: no overlapping versions)
 //	go run ./cmd/defsim -json definitions/examples/conservatorship-estate.v3.yaml
 //
 // With no arguments it runs every *.scenario.yaml under definitions/. It
@@ -41,6 +42,7 @@ func main() {
 	}
 	if *check {
 		ok := true
+		var versions []*engine.Version
 		for _, f := range files {
 			v, err := engine.LoadVersion(f, defsim.UseCases())
 			if err != nil {
@@ -48,7 +50,14 @@ func main() {
 				ok = false
 				continue
 			}
+			versions = append(versions, v)
 			fmt.Printf("%s: %s valid, digest %s\n", f, v.Def.ID(), v.Digest)
+		}
+		// Check 6, before publishing: the files are one court's versions,
+		// and no two of one case type may be effective on the same day.
+		if err := engine.CheckOverlaps(versions); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			ok = false
 		}
 		if !ok {
 			os.Exit(1)

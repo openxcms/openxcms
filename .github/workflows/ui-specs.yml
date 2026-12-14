@@ -12,9 +12,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test ./internal/...
+      - name: Check formatting and vet
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
+          go vet ./...
+      - run: go test ./internal/... ./ui/...
       - name: Validate case type definitions and run their scenarios
-        run: go run ./cmd/defsim -q
+        run: |
+          go run ./cmd/defsim -check $(ls definitions/examples/*.yaml | grep -v '\.scenario\.yaml$')
+          go run ./cmd/defsim -q
       - name: Validate the spec with its roles
         run: go run ./cmd/uigen -spec ui/specs/clerk.ui.yaml -roles ui/roles/clerk.roles.json -check
       - name: Validate the home page and demo specs

@@ -31,7 +31,6 @@ type staffCase struct {
 	revision int
 	version  uuid.UUID
 	court    court
-	caption  string
 	def      *engine.Version
 }
 

@@ -88,7 +88,7 @@ func TestFilingSubmitIssueAndDocuments(t *testing.T) {
 	before := intakeCount(daniel)
 
 	input := packetInput(t, "GC-PETITION-PACKET", true)
-	cmdSchema, err := jsonschema.Compile("../../schemas/command.v1.3.schema.json")
+	cmdSchema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -114,7 +114,7 @@ func TestFilingWithAttachmentsAndFormDocuments(t *testing.T) {
 
 	in := packetInput(t, "GC-PETITION-PACKET", false)
 	in["attachments"] = []any{att(id, digest(pdf))}
-	cmdSchema, err := jsonschema.Compile("../../schemas/command.v1.3.schema.json")
+	cmdSchema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

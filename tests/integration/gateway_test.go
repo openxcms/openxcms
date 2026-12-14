@@ -209,6 +209,9 @@ func TestWorkspaceThroughTheGateway(t *testing.T) {
 		}
 	}
 	code, id = clerk.command(map[string]any{"type": "filing.return", "requestId": "gw-r2", "target": map[string]string{"list": task}, "input": map[string]string{"reason": "Again."}})
+	if code != 202 {
+		t.Fatalf("second return not accepted for processing: %d", code)
+	}
 	if ev := clerk.outcome(id); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), "already returned") {
 		t.Errorf("second return: %v", ev)
 	}
