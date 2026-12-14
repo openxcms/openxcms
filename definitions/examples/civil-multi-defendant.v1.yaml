@@ -1,0 +1,198 @@
+# Fictional development example only. One or more plaintiffs and defendants.
+# Service, response and default are tracked per defendant; a money judgment
+# can name several debtors with their own liability, and ends in payment,
+# satisfaction or discharge. Interest accrual and claims are not modeled yet
+# (docs/requirements/civil.md: CV-01, CV-31).
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: CV-MULTI
+  practiceArea: civil
+  title: "Civil, general (several parties)"
+version:
+  number: 1
+  effective: { from: "2027-01-01" }
+  initialState: pending
+  changeNote: Track each defendant separately through service, answer, default, judgment, enforcement and satisfaction.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: plaintiff, kind: participant }
+  - { code: defendant, kind: participant }
+  - { code: counsel, kind: appearance }
+
+codeLists:
+  - code: service_methods
+    values:
+      - { code: personal_service, label: Personal service }
+      - { code: substituted_service, label: Substituted service }
+  - code: discharge_basis
+    values:
+      - { code: bankruptcy, label: Discharged in bankruptcy }
+      - { code: release, label: Released by the creditor }
+  - code: dismissal_types
+    values:
+      - { code: with_prejudice, label: With prejudice }
+      - { code: without_prejudice, label: Without prejudice }
+
+fields:
+  - { code: amount_demanded, type: money, label: Amount demanded }
+
+states:
+  - { code: pending, name: Awaiting service, meaning: "Complaint filed and summons issued. No defendant has been served or has answered." }
+  - { code: active, name: In progress, meaning: "At least one defendant has been served or has answered. Each defendant's status is kept separately." }
+  - { code: judgment, name: Judgment entered, meaning: "A money judgment is entered. Other defendants may still be served, answer or default." }
+  - { code: closed, name: Closed, meaning: "The case is dismissed, or every judgment is satisfied and every writ returned.", terminal: true }
+events:
+  - code: file_complaint
+    name: File civil complaint
+    from: []
+    to: pending
+    actors: [clerk]
+    fieldBindings:
+      - { field: amount_demanded, access: write, roles: [clerk] }
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.filing.items.exists(i, i.kind == 'issued' && i.review == 'accepted') &&
+      input.participants.exists(p, p.role == 'plaintiff') &&
+      input.participants.exists(p, p.role == 'defendant')
+    effects:
+      - { type: docketEntry, text: Complaint filed and summonses issued., documents: all }
+
+  - code: file_service
+    name: File proof of service on one defendant
+    from: [pending, active, judgment]
+    to: active
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.method in codeList('service_methods')
+    effects:
+      - { type: invoke, useCase: civil.RecordService, useCaseVersion: 1 }
+      - { type: docketEntry, text: Proof of service filed., documents: all }
+      - { type: deadline, rule: response_due, responsible: defendant, participant: input.defendant }
+
+  - code: file_service_after_answer
+    name: File proof of service on a defendant who already answered
+    from: [active, judgment]
+    to: keep
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.method in codeList('service_methods')
+    effects:
+      - { type: invoke, useCase: civil.RecordServiceAfterAnswer, useCaseVersion: 1 }
+      - { type: docketEntry, text: Proof of service filed after an answer., documents: all }
+
+  - code: file_answer
+    name: File one defendant's answer
+    from: [pending, active, judgment]
+    to: active
+    actors: [clerk]
+    guard: input.filing.items.exists(i, i.lead && i.review == 'accepted')
+    effects:
+      - { type: invoke, useCase: civil.RecordAnswer, useCaseVersion: 1 }
+      - { type: satisfyDeadline, rule: response_due, participant: input.defendant }
+      - { type: docketEntry, text: Answer filed., documents: all }
+
+  - code: request_default
+    name: Request entry of default against one defendant
+    from: [active, judgment]
+    to: keep
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      case.deadlines.exists(d, d.rule == 'response_due' && d.participant == input.defendant && d.due < today)
+    effects:
+      - { type: invoke, useCase: civil.RequestDefault, useCaseVersion: 1 }
+      - { type: docketEntry, text: Request for entry of default filed., documents: all }
+      - { type: openTask, queue: default_review, title: Review request for entry of default }
+
+  - code: enter_default
+    name: Enter default against one defendant
+    from: [active, judgment]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: civil.EnterDefault, useCaseVersion: 1 }
+      - { type: docketEntry, text: Default entered., documents: order }
+      - { type: completeTasks, queue: default_review }
+      - { type: notice, purpose: default_entered, audience: [plaintiff, defendant, counsel] }
+
+  - code: enter_judgment
+    name: Enter money judgment
+    from: [active, judgment]
+    to: judgment
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: civil.EnterJudgment, useCaseVersion: 1 }
+      - { type: docketEntry, text: Judgment entered., documents: order }
+      - { type: notice, purpose: judgment_entered, audience: [plaintiff, defendant, counsel] }
+
+  - code: record_payment
+    name: Record a payment on a judgment
+    from: [judgment]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: civil.RecordPayment, useCaseVersion: 1 }
+      - { type: docketEntry, text: Payment on judgment recorded., documents: none }
+
+  - code: discharge_debtor
+    name: Discharge one debtor from a judgment
+    from: [judgment]
+    to: keep
+    actors: [clerk]
+    guard: input.basis in codeList('discharge_basis') && input.order.signed
+    effects:
+      - { type: invoke, useCase: civil.DischargeDebtor, useCaseVersion: 1 }
+      - { type: docketEntry, text: Debtor discharged from judgment., documents: order }
+
+  - code: issue_writ
+    name: Issue a writ against one debtor
+    from: [judgment]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: civil.IssueWrit, useCaseVersion: 1 }
+      - { type: docketEntry, text: Writ issued., documents: none }
+
+  - code: record_writ_return
+    name: Record the return of a writ
+    from: [judgment]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: civil.RecordWritReturn, useCaseVersion: 1 }
+      - { type: docketEntry, text: Return of writ recorded., documents: none }
+
+  - code: close_satisfied
+    name: Close the case after every judgment is satisfied
+    from: [judgment]
+    to: closed
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: civil.CheckJudgmentsSatisfied, useCaseVersion: 1 }
+      - { type: docketEntry, text: Judgments satisfied. Case closed., documents: none }
+
+  - code: dismiss
+    name: Dismiss the case
+    from: [pending, active]
+    to: closed
+    actors: [clerk]
+    guard: input.order.signed && input.dismissalType in codeList('dismissal_types')
+    effects:
+      - { type: docketEntry, text: Case dismissed., documents: order }
+
+rules:
+  - code: response_due
+    authority: Fictional Riverbend Civil Rule 1
+    result:
+      type: dueDate
+      from: input.serviceDate
+      add: { days: 30 }
+      calendar: court
+      roll: next_court_day

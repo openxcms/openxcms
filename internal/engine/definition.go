@@ -122,13 +122,17 @@ type FieldBinding struct {
 
 // Effect is one effect; which fields apply depends on Type.
 type Effect struct {
-	Type           string   `yaml:"type" json:"type"`
-	Text           string   `yaml:"text,omitempty" json:"text,omitempty"`
-	Documents      string   `yaml:"documents,omitempty" json:"documents,omitempty"`
-	Queue          string   `yaml:"queue,omitempty" json:"queue,omitempty"`
-	Title          string   `yaml:"title,omitempty" json:"title,omitempty"`
-	Rule           string   `yaml:"rule,omitempty" json:"rule,omitempty"`
-	Responsible    string   `yaml:"responsible,omitempty" json:"responsible,omitempty"`
+	Type        string `yaml:"type" json:"type"`
+	Text        string `yaml:"text,omitempty" json:"text,omitempty"`
+	Documents   string `yaml:"documents,omitempty" json:"documents,omitempty"`
+	Queue       string `yaml:"queue,omitempty" json:"queue,omitempty"`
+	Title       string `yaml:"title,omitempty" json:"title,omitempty"`
+	Rule        string `yaml:"rule,omitempty" json:"rule,omitempty"`
+	Responsible string `yaml:"responsible,omitempty" json:"responsible,omitempty"`
+	// Participant is a CEL expression naming the participant a deadline
+	// binds, or whose deadline satisfyDeadline closes. Without it the
+	// deadline binds the responsible role as a whole.
+	Participant    string   `yaml:"participant,omitempty" json:"participant,omitempty"`
 	Purpose        string   `yaml:"purpose,omitempty" json:"purpose,omitempty"`
 	Audience       []string `yaml:"audience,omitempty" json:"audience,omitempty"`
 	UseCase        string   `yaml:"useCase,omitempty" json:"useCase,omitempty"`

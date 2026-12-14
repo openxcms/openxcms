@@ -61,8 +61,8 @@ Party names, addresses, contacts, and identifiers, case-specific participant con
 
 | Practice | First records to model |
 | --- | --- |
-| Criminal | Count and count-specific dispositions and sentences. Retain superseded or amended counts. |
-| Civil | Claim, claim parties, and claim-specific relief or disposition. |
+| Criminal | Count and count-specific dispositions and sentences. Retain superseded or amended counts. Built: `criminal_count`, `criminal_count_change`, `criminal_plea`, `criminal_sentence` (migration 0022). |
+| Civil | Claim, claim parties, and claim-specific relief or disposition. Built so far: `civil_service` (one row per defendant), `civil_judgment` with `civil_judgment_debtor` and `civil_judgment_payment`, and `civil_writ`. Claims are not modeled yet. |
 | Family | Person subject to the proceeding and the subject and effective period of each custody, support, or protective order. |
 | Probate | Estate, fiduciary appointment, issued authority, inventory, and accounting. |
 | Guardianship and conservatorship | Protected person, appointment, granted powers, effective period, and oversight obligations with linked reports and review outcomes. Multiple appointments can exist for one person. |

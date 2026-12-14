@@ -21,6 +21,8 @@ import (
 	"openxcms/internal/accounts"
 	"openxcms/internal/casework"
 	"openxcms/internal/domain"
+	"openxcms/internal/domain/civil"
+	"openxcms/internal/domain/criminal"
 	"openxcms/internal/domain/guardianship"
 	"openxcms/internal/forms"
 	"openxcms/internal/intake"
@@ -107,7 +109,7 @@ func run(formsDir, calendarsDir, court string, retention time.Duration, log *slo
 	if err != nil {
 		return fmt.Errorf("archival PDF/A fonts: %w", err)
 	}
-	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}}, Calendars: casework.CalendarDir(calendarsDir), Forms: lib, Court: court,
+	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}, civil.ServiceStore{}, civil.JudgmentStore{}, civil.WritStore{}, criminal.Store{}}, Calendars: casework.CalendarDir(calendarsDir), Forms: lib, Court: court,
 		BreakGlassFor: breakGlassFor, Fees: fees, Fonts: fonts}) {
 		handlers[k] = h
 	}

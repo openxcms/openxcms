@@ -1,0 +1,103 @@
+name: Two debtors with their own shares, one discharged, a writ against the other
+definition: civil-multi-defendant.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_complaint
+    actor: clerk
+    at: "2027-05-25T09:00:00-07:00"
+    input:
+      participants:
+        - { id: plaintiff, role: plaintiff, name: Avery Lark }
+        - { id: acme, role: defendant, name: Acme Cartworks }
+        - { id: beta, role: defendant, name: Beta Wheelhouse }
+      amount_demanded: "1000.00 USD"
+      filing:
+        items:
+          - { lead: true, kind: form, review: accepted, document: dv-complaint }
+          - { lead: false, kind: issued, review: accepted, document: dv-summons }
+  - event: file_answer
+    actor: clerk
+    at: "2027-06-01T09:00:00-07:00"
+    input: { defendant: acme, filing: { items: [{ lead: true, review: accepted, document: dv-answer }] } }
+    expect: { openDeadlines: 0 }
+  # An answer filed first leaves no clock; the later proof starts none either.
+  - event: file_service
+    actor: clerk
+    at: "2027-06-02T09:00:00-07:00"
+    input: { defendant: acme, serviceDate: "2027-06-01", method: personal_service, filing: { items: [{ lead: true, review: accepted, document: dv-x }] } }
+    rejected: use_case
+  - event: file_service_after_answer
+    actor: clerk
+    at: "2027-06-02T09:10:00-07:00"
+    input: { defendant: acme, serviceDate: "2027-06-01", method: personal_service, filing: { items: [{ lead: true, review: accepted, document: dv-proof }] } }
+    expect: { openDeadlines: 0 }
+  # Stipulated judgment: shares must add up to the total.
+  - event: enter_judgment
+    actor: clerk
+    at: "2027-06-10T09:00:00-07:00"
+    input: &judgment
+      order: { signed: true, entryDate: "2027-06-10", document: dv-judgment }
+      judgment:
+        kind: stipulated
+        creditor: plaintiff
+        principal: "900.00 USD"
+        costs: "100.00 USD"
+        debtors:
+          - { participant: acme, liability: several, share: "600.00 USD" }
+          - { participant: beta, liability: several, share: "300.00 USD" }
+    rejected: use_case
+  - event: enter_judgment
+    actor: clerk
+    at: "2027-06-10T09:10:00-07:00"
+    input:
+      order: { signed: true, entryDate: "2027-06-10", document: dv-judgment }
+      judgment:
+        kind: stipulated
+        creditor: plaintiff
+        principal: "900.00 USD"
+        costs: "100.00 USD"
+        debtors:
+          - { participant: acme, liability: several, share: "600.00 USD" }
+          - { participant: beta, liability: several, share: "400.00 USD" }
+    expect: { state: judgment }
+  # Acme pays part of their share, then is discharged in bankruptcy.
+  - event: record_payment
+    actor: clerk
+    at: "2027-06-20T09:00:00-07:00"
+    input: { judgment: judgment-1, amount: "100.00 USD", paidOn: "2027-06-20", by: acme }
+  - event: discharge_debtor
+    actor: clerk
+    at: "2027-07-01T09:00:00-07:00"
+    input: { judgment: judgment-1, debtor: acme, basis: bankruptcy, order: { signed: true, document: dv-discharge } }
+  # No writ against a discharged debtor, and none for a debtor who is not one.
+  - event: issue_writ
+    actor: clerk
+    at: "2027-07-02T09:00:00-07:00"
+    input: { judgment: judgment-1, writKind: execution, against: acme }
+    rejected: use_case
+  - event: issue_writ
+    actor: clerk
+    at: "2027-07-02T09:10:00-07:00"
+    input: { judgment: judgment-1, writKind: execution, against: beta }
+    expect: { records: { civil.writ: 1 } }
+  # Closing waits for the writ's return and for beta's share.
+  - event: close_satisfied
+    actor: clerk
+    at: "2027-07-03T09:00:00-07:00"
+    input: {}
+    rejected: use_case
+  # 1000.00 awarded, 100.00 paid, 500.00 of acme's share released: 400.00 is left.
+  - event: record_writ_return
+    actor: clerk
+    at: "2027-07-10T09:00:00-07:00"
+    input: { writ: writ-1, collected: "401.00 USD" }
+    rejected: use_case
+  - event: record_writ_return
+    actor: clerk
+    at: "2027-07-10T09:10:00-07:00"
+    input: { writ: writ-1, collected: "400.00 USD" }
+  - event: close_satisfied
+    actor: clerk
+    at: "2027-07-11T09:00:00-07:00"
+    input: {}
+    expect: { state: closed }

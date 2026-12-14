@@ -221,3 +221,29 @@ func TestApplyInputRules(t *testing.T) {
 		t.Errorf("no calendar: %v", err)
 	}
 }
+
+// A deadline can bind one participant, and an event can meet just that one.
+func TestParticipantDeadlines(t *testing.T) {
+	effect := func(m map[string]any, ef map[string]any) {
+		e := event(m, 1)
+		e["effects"] = append(e["effects"].([]any), ef)
+	}
+	for name, tc := range map[string]struct {
+		ef   map[string]any
+		want string
+	}{
+		"a rule that does not exist":                 {map[string]any{"type": "satisfyDeadline", "rule": "no_such_rule"}, "rule no_such_rule is not defined"},
+		"a participant expression that fails":        {map[string]any{"type": "satisfyDeadline", "rule": "annual_accounting_due", "participant": "input.who +"}, "expression"},
+		"a participant expression of the wrong type": {map[string]any{"type": "satisfyDeadline", "rule": "annual_accounting_due", "participant": "1 + 1"}, "not string"},
+	} {
+		err := mutate(t, func(m map[string]any) { effect(m, tc.ef) })
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := mutate(t, func(m map[string]any) {
+		effect(m, map[string]any{"type": "satisfyDeadline", "rule": "annual_accounting_due", "participant": "input.who"})
+	}); err != nil {
+		t.Errorf("a valid participant effect: %v", err)
+	}
+}

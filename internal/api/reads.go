@@ -368,18 +368,18 @@ func (s *Server) handleHearingHistory(w http.ResponseWriter, r *http.Request) {
 // caseDeadlines lists a case's deadlines, soonest first; a deadline an
 // extension superseded is left out.
 func (s *Server) caseDeadlines(ctx context.Context, caseID uuid.UUID) ([]map[string]any, error) {
-	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT deadline_id::text, rule, due::text, COALESCE(responsible_role, ''), status
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT deadline_id::text, rule, due::text, COALESCE(responsible_role, ''), COALESCE(responsible_participant, ''), status
 		FROM deadline WHERE case_id = $1 AND status <> 'superseded' ORDER BY due, rule`, caseID)
 	if err != nil {
 		return nil, err
 	}
 	out := []map[string]any{}
 	err = forRows(rows, func(r pgx.Rows) error {
-		var id, rule, due, responsible, status string
-		if err := r.Scan(&id, &rule, &due, &responsible, &status); err != nil {
+		var id, rule, due, responsible, who, status string
+		if err := r.Scan(&id, &rule, &due, &responsible, &who, &status); err != nil {
 			return err
 		}
-		out = append(out, map[string]any{"id": id, "rule": rule, "ruleLabel": humanize(rule), "due": due, "responsible": humanize(responsible),
+		out = append(out, map[string]any{"id": id, "rule": rule, "ruleLabel": humanize(rule), "due": due, "responsible": humanize(responsible), "participant": who,
 			"status": status, "statusLabel": map[string]string{"open": "Open", "satisfied": "Met"}[status]})
 		return nil
 	})

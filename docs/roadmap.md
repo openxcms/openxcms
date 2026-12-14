@@ -83,18 +83,38 @@ The [Spanish catalog](../ui/i18n/es.json) covers part of the product. The [deplo
 
 ### 8. Practice areas
 
-After the pilot, expand one practice at a time in the order below. Use the shared engine for court procedure and practice-specific records for distinct legal facts. Each practice needs versioned examples, simulator scenarios and tests against its [requirements](requirements/README.md).
+After the pilot, expand one practice at a time in the order below. Use the shared engine for court procedure and practice-specific records for distinct legal facts. Each practice needs versioned examples, simulator scenarios and tests against its [requirements](requirements/README.md). [ADR 0039](adr/0039-practice-expansion-alongside-the-pilot.md) lets Civil and Criminal deepen alongside the pilot, in the shared engine and in their own packages, while the pilot keeps first priority.
 
-The [Civil and Criminal demos](forms.md#civil-and-criminal-examples) use fictional data and stop at review. Neither demo enters a judgment or conviction. These are proposed first workflows for the later releases.
+The [Civil and Criminal demos](forms.md#civil-and-criminal-examples) use fictional data and stop at review. Three further fictional case types go on, beyond review: `CV-MULTI` carries several defendants through service, answer, default, judgment, payment, discharge and writs, `CR-FELONY-COUNTS` carries counts through amendment, plea, disposition and sentence, and `TR-CITATION` takes an infraction through payment, a late notice or a hearing. [Requirement coverage](requirements/coverage.md) is honest about the rest: **civil has 2 of 32 requirements built and 8 partly built, and criminal and traffic have 2 of 67 built and 12 partly built.** Neither practice is complete.
 
-| Practice | Build first | What the court should be able to verify |
+| Practice | Built so far | What the court should be able to verify next |
 | --- | --- | --- |
-| [Probate](requirements/probate.md) | Reuse appointment and accounting work to [administer an estate](use-cases/09-probate-an-estate.md) from opening through distribution and discharge. | The representative's inventory, creditor payments and distributions reconcile with the final account. |
-| [Civil](requirements/civil.md) | Extend the [single-defendant example](use-cases/05-civil-lawsuit-to-default.md) to separate claims, service dates and response deadlines. Follow a judgment through enforcement and satisfaction. | One defendant's answer leaves the other's deadline intact. A default request against the second defendant is checked against that defendant's service and deadline. |
-| [Family](requirements/family.md) | Link related cases with access checks. Replace temporary orders with final custody and support terms. | Authorized staff can reconstruct the terms for each child on an earlier date. Linked cases stay hidden from users without access. |
-| [Criminal](requirements/criminal.md) | Extend the [one-count example](use-cases/11-criminal-complaint-and-plea.md) to charge amendments, pleas, dispositions and sentences by defendant and count. | One count is amended and another dismissed. The original charges remain visible to authorized staff and partner reports reconcile with the outcome on each count. |
+| [Probate](requirements/probate.md) | Not started. Reuse appointment and accounting work to [administer an estate](use-cases/09-probate-an-estate.md). | The representative's inventory, creditor payments and distributions reconcile with the final account. |
+| [Civil](requirements/civil.md) | A deadline for each defendant, default checked against that defendant, judgments with several debtors, payments, discharge of one debtor and writs, through the processor into [civil tables](database-model.md). | Claims and counterclaims, interest that changes by date, small claims and landlord–tenant case types, and a judgment's renewal. |
+| [Family](requirements/family.md) | Not started. Link related cases with access checks. Replace temporary orders with final custody and support terms. | Authorized staff can reconstruct the terms for each child on an earlier date. Linked cases stay hidden from users without access. |
+| [Criminal](requirements/criminal.md) | Counts by defendant, the charge as filed with every amendment, pleas, dispositions, sentences and credit for time served. | Speedy trial, release and bail, warrants, probation and partner reports (the repository, the motor vehicle agency). |
 
 Verify the project's CJIS controls before handling criminal justice information.
+
+## Expansion areas
+
+A review on December 13, 2026 asked whether Civil and Criminal were complete enough and where else the project could grow. The first two rows are done. The others are in order of value and cost. Each names its first deliverable and what shows it works.
+
+| Area | First deliverable | How to check it | Status |
+| --- | --- | --- | --- |
+| Engine support for several parties | A deadline that binds one participant, and an event that satisfies just that deadline. | One defendant's answer leaves the other's deadline open, through the simulator and the processor. | Done |
+| Civil and Criminal depth, first slice | Records, use cases, tables, `CV-MULTI` and `CR-FELONY-COUNTS`, with [coverage](requirements/coverage.md) kept by a test. | Simulator scenarios, unit tests and [one integration test](../tests/integration/civil_criminal_records_test.go) through the write path. | Done |
+| Open the new case types from forms | Let a packet repeat a party and a count, so a clerk can open `CV-MULTI` and `CR-FELONY-COUNTS` through filing acceptance. | A complaint against three defendants and an information with five counts open through the real path, and the forms are readable on paper. | Next. Needs the forms team. |
+| Workspace and API reads for the new records | Judgment balance, each defendant's response status, counts with their history, with [role rights](roles.md) and public-docket rules (no sentence figures on the public docket). | A clerk sees a count's original and amended charge. A user without the right sees neither. Every read path hides restricted records. | Next |
+| Traffic and infractions | A `TR-CITATION` case type on the criminal count records: bulk citations, pay without appearing, late penalties from the ledger, motor vehicle reports ([TR requirements](requirements/criminal.md#traffic-requirements)). | A payable citation is paid online and closes. An unpaid one gets its penalty on the scheduled date. | Started. `TR-CITATION` pays without appearing, sends a late notice and starts a final demand period, or goes to a hearing. Bulk citations, penalties from the ledger and motor vehicle reports remain. |
+| Small claims and landlord–tenant | Case types on `CV-MULTI` with a hearing set at filing, rent paid into court, a writ of possession and sealing when the tenant prevails (CV-10, CV-20 to CV-24). | The hearing is set within the state's days. Rent held by the court is released only by order. | Planned |
+| Release, bail and warrants | A bond on the ledger, forfeiture on failure to appear, a warrant and its recall (CR-20 to CR-34), with time on warrant excluded from speedy trial (CR-11). | A forfeited bond becomes a judgment. A recalled warrant reaches the agency at once. | Planned |
+| Probation and restitution | Supervision from a sentence, violations, and restitution prorated among victims (CR-61 to CR-63, CR-70 to CR-76). | Payments split among victims reconcile with the ledger. A revoked probation executes the stayed term. | Planned |
+| Litigant access | Guided interviews and a status page for people with no lawyer, using the public portal and Spanish catalog (SH-requirements on self-represented litigants). | A self-represented plaintiff completes a complaint and sees the next date without an account. | Planned |
+| Court performance | Case age, clearance rate and time standards from the reporting replica, not the primary ([ADR 0037](adr/0037-specialized-read-replicas.md)). | A court manager's report matches a hand count on the pilot's converted data. | Planned |
+| Remote hearings, recording and transcripts | New requirements first: no requirement covers them today. Then a hearing's link, its recording as a document and the court reporter's transcript order. | A hearing set with a link and a recording filed against it, with access limited to the parties. | To define |
+| Partner exchanges | OASIS ECF for e-filing, the criminal history repository, the motor vehicle agency and the jail, over the outbox ([partner requirements](requirements/shared.md#exchanges-with-partners)). | A disposition reaches the repository once, even after a retry. | Planned, with Criminal |
+| Jury, treatment courts, juvenile and mental health | Use the shared engine only after the practices above. | Not yet. | Later |
 
 ### 9. Production readiness
 

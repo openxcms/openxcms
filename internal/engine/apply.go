@@ -37,6 +37,7 @@ type OpenDeadline struct {
 	Rule        string        `json:"rule"`
 	Due         calendar.Date `json:"due"`
 	Responsible string        `json:"responsible"`
+	Participant string        `json:"participant,omitempty"` // the participant it binds, when it binds one
 }
 
 // Actor is who submits the command, with their roles in this case.
@@ -86,6 +87,7 @@ type Outcome struct {
 	OpenTasks    []Task         `json:"openTasks,omitempty"`
 	CompleteIn   []string       `json:"completeTasksIn,omitempty"` // queues
 	Deadlines    []Deadline     `json:"deadlines,omitempty"`
+	Satisfied    []DeadlineRef  `json:"satisfied,omitempty"` // open deadlines this event meets
 	Notices      []Notice       `json:"notices,omitempty"`
 	Restrictions []Restriction  `json:"restrictions,omitempty"`
 	Records      []Record       `json:"records,omitempty"`
@@ -103,10 +105,18 @@ type Task struct {
 	Title string `json:"title"`
 }
 
+// DeadlineRef names open deadlines: a rule, and one participant's
+// deadline under it, or every deadline under it when Participant is empty.
+type DeadlineRef struct {
+	Rule        string `json:"rule"`
+	Participant string `json:"participant,omitempty"`
+}
+
 type Deadline struct {
 	Rule        string         `json:"rule"`
 	Authority   string         `json:"authority"`
 	Responsible string         `json:"responsible,omitempty"`
+	Participant string         `json:"participant,omitempty"`
 	Due         calendar.Date  `json:"due"`
 	Trace       calendar.Trace `json:"trace"`
 }
@@ -383,6 +393,9 @@ func (v *Version) effect(ef Effect, c *Case, cmd Command, input map[string]any, 
 				return err
 			}
 			d.Responsible = ef.Responsible
+			if d.Participant, err = v.participantOf(ef, c, out, ec); err != nil {
+				return err
+			}
 			out.Deadlines = append(out.Deadlines, d)
 		case "restrictDisclosure":
 			out.Restrictions = append(out.Restrictions, Restriction{Rule: r.Code, Authority: r.Authority, Target: r.Result.Target, Audience: r.Result.Audience})
@@ -392,6 +405,18 @@ func (v *Version) effect(ef Effect, c *Case, cmd Command, input map[string]any, 
 			}
 		case "routeWork":
 			out.OpenTasks = append(out.OpenTasks, Task{Queue: r.Result.Queue, Title: r.Code})
+		}
+	case "satisfyDeadline":
+		ref := DeadlineRef{Rule: ef.Rule}
+		var err error
+		if ref.Participant, err = v.participantOf(ef, c, out, ec); err != nil {
+			return err
+		}
+		open := c != nil && slices.ContainsFunc(c.Deadlines, func(d OpenDeadline) bool {
+			return d.Rule == ref.Rule && (ref.Participant == "" || d.Participant == ref.Participant)
+		})
+		if open { // an answer filed before service has no deadline to meet
+			out.Satisfied = append(out.Satisfied, ref)
 		}
 	case "invoke":
 		uc := env.UseCases.get(ef.UseCase, ef.UseCaseVersion)
@@ -409,6 +434,20 @@ func (v *Version) effect(ef Effect, c *Case, cmd Command, input map[string]any, 
 		out.UseCases = append(out.UseCases, fmt.Sprintf("%s v%d", ef.UseCase, ef.UseCaseVersion))
 	}
 	return nil
+}
+
+// participantOf evaluates an effect's participant expression and checks that
+// the case has that participant. It returns "" when the effect names none.
+func (v *Version) participantOf(ef Effect, c *Case, out *Outcome, ec evalCtx) (string, error) {
+	if ef.Participant == "" {
+		return "", nil
+	}
+	id, err := v.cel.evalString(ef.Participant, ec)
+	cc := withParticipants(c, out)
+	if err != nil || cc == nil || !slices.ContainsFunc(cc.Participants, func(p Participant) bool { return p.ID == id }) {
+		return "", &Rejection{Code: "invalid_input", Message: fmt.Sprintf("%q is not a participant in the case.", id), Expression: ef.Participant, Seen: seen(ef.Participant, ec.vars)}
+	}
+	return id, nil
 }
 
 func (v *Version) dueDate(r *Rule, ec evalCtx, env Env) (Deadline, error) {
@@ -542,7 +581,7 @@ func caseValue(c *Case, out *Outcome) map[string]any {
 	}
 	dls := make([]any, 0, len(c.Deadlines))
 	for _, d := range c.Deadlines {
-		dls = append(dls, map[string]any{"rule": d.Rule, "due": d.Due.String(), "responsible": d.Responsible})
+		dls = append(dls, map[string]any{"rule": d.Rule, "due": d.Due.String(), "responsible": d.Responsible, "participant": d.Participant})
 	}
 	m, _ := normalize(map[string]any{"state": c.State, "revision": c.Revision, "fields": fields, "participants": parts, "deadlines": dls})
 	return m
@@ -619,6 +658,11 @@ func Next(c *Case, id string, o *Outcome) *Case {
 	n := &Case{ID: id, Fields: map[string]any{}, Records: map[string]map[string]any{}}
 	if c != nil {
 		n.ID, n.Participants, n.Deadlines = c.ID, slices.Clone(c.Participants), slices.Clone(c.Deadlines)
+		for _, ref := range o.Satisfied {
+			n.Deadlines = slices.DeleteFunc(n.Deadlines, func(d OpenDeadline) bool {
+				return d.Rule == ref.Rule && (ref.Participant == "" || d.Participant == ref.Participant)
+			})
+		}
 		for k, v := range c.Fields {
 			n.Fields[k] = v
 		}
@@ -635,7 +679,7 @@ func Next(c *Case, id string, o *Outcome) *Case {
 	}
 	n.Participants = append(n.Participants, o.Participants...)
 	for _, d := range o.Deadlines {
-		n.Deadlines = append(n.Deadlines, OpenDeadline{Rule: d.Rule, Due: d.Due, Responsible: d.Responsible})
+		n.Deadlines = append(n.Deadlines, OpenDeadline{Rule: d.Rule, Due: d.Due, Responsible: d.Responsible, Participant: d.Participant})
 	}
 	for _, r := range o.Records {
 		if n.Records[r.Kind] == nil {

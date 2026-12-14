@@ -1,0 +1,131 @@
+# Fictional development example only. A traffic citation: one defendant and
+# infraction counts. It can be paid without appearing, or the defendant can
+# ask for a hearing. Late penalties add a notice and a final demand deadline;
+# the penalty amounts and motor vehicle reports are not modeled yet
+# (docs/requirements/criminal.md: TR-07, TR-09).
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: TR-CITATION
+  practiceArea: criminal
+  title: "Traffic citation"
+version:
+  number: 1
+  effective: { from: "2027-01-01" }
+  initialState: issued
+  changeNote: Pay without appearing, late penalty and final demand, or a hearing.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: prosecution, kind: participant }
+  - { code: defendant, kind: participant }
+
+states:
+  - { code: issued, name: Citation issued, meaning: "The citation awaits payment or a request for a hearing." }
+  - { code: hearing_requested, name: Hearing requested, meaning: "The defendant asked for a hearing. Counts are resolved like any other." }
+  - { code: closed, name: Closed, meaning: "Every count is paid or resolved.", terminal: true }
+
+events:
+  - code: file_citation
+    name: File the citation
+    from: []
+    to: issued
+    actors: [clerk]
+    guard: >-
+      input.participants.exists(p, p.role == 'defendant') &&
+      input.counts.all(c, c.level == 'infraction')
+    effects:
+      - { type: invoke, useCase: criminal.FileCounts, useCaseVersion: 1 }
+      - { type: docketEntry, text: Citation filed., documents: none }
+      - { type: deadline, rule: fine_due, responsible: defendant }
+
+  - code: pay_citation
+    name: Pay a count without appearing
+    from: [issued]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.PayCitation, useCaseVersion: 1 }
+      - { type: docketEntry, text: Fine paid., documents: none }
+
+  - code: assess_late_penalty
+    name: Send the late notice and start the final demand period
+    from: [issued]
+    to: keep
+    actors: [clerk]
+    guard: case.deadlines.exists(d, d.rule == 'fine_due' && d.due < today)
+    effects:
+      - { type: satisfyDeadline, rule: fine_due }
+      - { type: deadline, rule: final_demand_due, responsible: defendant }
+      - { type: notice, purpose: late_notice, audience: [defendant] }
+      - { type: docketEntry, text: Late notice sent., documents: none }
+
+  - code: request_hearing
+    name: Record the request for a hearing
+    from: [issued]
+    to: hearing_requested
+    actors: [clerk]
+    effects:
+      - { type: satisfyDeadline, rule: fine_due }
+      - { type: satisfyDeadline, rule: final_demand_due }
+      - { type: docketEntry, text: Hearing requested., documents: none }
+      - { type: openTask, queue: traffic_clerk, title: Set the hearing }
+
+  - code: record_plea
+    name: Record a plea on one count
+    from: [hearing_requested]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.RecordPlea, useCaseVersion: 1 }
+      - { type: docketEntry, text: Plea entered., documents: none }
+
+  - code: enter_disposition
+    name: Enter the disposition of one count
+    from: [hearing_requested]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: criminal.RecordDisposition, useCaseVersion: 1 }
+      - { type: docketEntry, text: Disposition entered., documents: order }
+
+  - code: enter_sentence
+    name: Enter the sentence on one convicted count
+    from: [hearing_requested]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: criminal.RecordSentence, useCaseVersion: 1 }
+      - { type: docketEntry, text: Sentence entered., documents: order }
+
+  - code: close_case
+    name: Close the case after every count is resolved
+    from: [issued, hearing_requested]
+    to: closed
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.CheckResolved, useCaseVersion: 1 }
+      - { type: satisfyDeadline, rule: fine_due }
+      - { type: satisfyDeadline, rule: final_demand_due }
+      - { type: docketEntry, text: All counts resolved. Case closed., documents: none }
+
+rules:
+  - code: fine_due
+    authority: Fictional Riverbend Traffic Rule 3
+    result:
+      type: dueDate
+      from: input.citationDate
+      add: { days: 30 }
+      calendar: court
+      roll: next_court_day
+  - code: final_demand_due
+    authority: Fictional Riverbend Traffic Rule 4
+    result:
+      type: dueDate
+      from: today
+      add: { days: 30 }
+      calendar: court
+      roll: next_court_day

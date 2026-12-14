@@ -12,7 +12,7 @@ Use the [canonical court-domain model](docs/court-domain-model.md) for shared vo
 
 ## Current scope: the pilot
 
-Build **Guardian & Conservatorship for one pilot court**, end to end, before starting another practice area ([ADR 0008](docs/adr/0008-pilot-scope.md), [pilot scope](docs/pilot-scope.md)). Probate comes next, then civil and family, then criminal. Keep the shared engine practice-neutral: guardianship-specific code lives only in `internal/domain/guardianship` and in configuration.
+Build **Guardian & Conservatorship for one pilot court**, end to end, first ([ADR 0008](docs/adr/0008-pilot-scope.md), [pilot scope](docs/pilot-scope.md)). Probate comes next, then civil and family, then criminal. Later practices may deepen alongside the pilot ([ADR 0039](docs/adr/0039-practice-expansion-alongside-the-pilot.md)), and [requirement coverage](docs/requirements/coverage.md) says where each stands. Keep the shared engine practice-neutral: practice-specific code lives only in `internal/domain/<practice>` and in configuration.
 
 ## Decisions and design documents
 

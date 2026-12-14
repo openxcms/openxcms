@@ -254,6 +254,7 @@ type openDeadline struct {
 	rule        string
 	authority   string
 	responsible *string
+	participant *string
 	due         calendar.Date
 }
 
@@ -261,8 +262,8 @@ type openDeadline struct {
 func lockDeadline(ctx context.Context, env *processor.Env, sc *staffCase, id string) (*openDeadline, string, error) {
 	d := &openDeadline{}
 	var due string
-	err := env.Tx.QueryRow(ctx, `SELECT deadline_id, rule, authority, responsible_role, due::text FROM deadline
-		WHERE case_id = $1 AND deadline_id::text = $2 AND status = 'open' FOR UPDATE`, sc.id, id).Scan(&d.id, &d.rule, &d.authority, &d.responsible, &due)
+	err := env.Tx.QueryRow(ctx, `SELECT deadline_id, rule, authority, responsible_role, responsible_participant, due::text FROM deadline
+		WHERE case_id = $1 AND deadline_id::text = $2 AND status = 'open' FOR UPDATE`, sc.id, id).Scan(&d.id, &d.rule, &d.authority, &d.responsible, &d.participant, &due)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "Choose an open deadline of this case.", nil
 	} else if err != nil {
@@ -337,8 +338,8 @@ func (w *worker) extendDeadline(ctx context.Context, env *processor.Env) (any, s
 		return nil, "", err
 	}
 	trace, _ := json.Marshal(map[string]any{"extends": d.id, "from": d.due.String(), "reason": in.Reason})
-	if _, err := env.Tx.Exec(ctx, `INSERT INTO deadline (deadline_id, case_id, rule, authority, responsible_role, due, trace, created_event_id)
-		VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8)`, next, sc.id, d.rule, d.authority, d.responsible, due.String(), trace, eventID); err != nil {
+	if _, err := env.Tx.Exec(ctx, `INSERT INTO deadline (deadline_id, case_id, rule, authority, responsible_role, responsible_participant, due, trace, created_event_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9)`, next, sc.id, d.rule, d.authority, d.responsible, d.participant, due.String(), trace, eventID); err != nil {
 		return nil, "", err
 	}
 	if _, err := env.Tx.Exec(ctx, `UPDATE deadline SET status = 'superseded', superseded_by = $2, closed_event_id = $3 WHERE deadline_id = $1`, d.id, next, eventID); err != nil {

@@ -14,6 +14,8 @@ import (
 
 	"openxcms/internal/casework"
 	"openxcms/internal/domain"
+	"openxcms/internal/domain/civil"
+	"openxcms/internal/domain/criminal"
 	"openxcms/internal/domain/guardianship"
 	"openxcms/internal/engine"
 	"openxcms/internal/forms"
@@ -27,7 +29,7 @@ import (
 // handlers are every command the processor runs in production.
 func handlers(lib *forms.Library) map[string]processor.Handler {
 	hs := intake.Handlers(lib)
-	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}},
+	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}, civil.ServiceStore{}, civil.JudgmentStore{}, civil.WritStore{}, criminal.Store{}},
 		Calendars: casework.CalendarDir("../../definitions/calendars"), Forms: lib, Court: "EXAMPLE-PROBATE", Fees: testFees, Fonts: testFonts}) {
 		hs[k] = h
 	}

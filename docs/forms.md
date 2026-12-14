@@ -86,6 +86,8 @@ OPENXCMS_ENV=DEV go run ./cmd/defsim definitions/examples/civil-general.v1.scena
 
 For the [development deployment](dev-server.md#openxcmsorg), `scripts/publish-dev-case-types.sh` publishes these definitions along with the guardianship examples through the API. The example calendar starts in 2027. The standalone in-memory server can demonstrate submitting and docketing the forms. The processor applies the rules and tracks deadlines. A clerk must check the parties and supporting documents before acceptance.
 
+Three further fictional case types go beyond the demos, as case events and orders rather than packets: `CV-MULTI` (several defendants, a judgment with several debtors, payment, discharge and writs), `CR-FELONY-COUNTS` (counts, amendments, pleas, dispositions and sentences) and `TR-CITATION` (an infraction paid without appearing, or taken to a hearing). Their scenarios run with the same command. The filing packets cannot yet repeat a party or a count, so opening them from a form is the next step ([roadmap](roadmap.md#expansion-areas)).
+
 The workspace shows intake filings and the resulting case state, docket and deadlines. The example definitions also create review tasks on the court record. The workspace does not yet list these tasks in separate review queues.
 
 ## Filing

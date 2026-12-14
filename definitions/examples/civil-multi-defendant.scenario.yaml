@@ -1,0 +1,153 @@
+name: Two defendants, separate clocks, a default against one and a judgment paid in full
+definition: civil-multi-defendant.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_complaint
+    actor: clerk
+    at: "2027-05-25T09:00:00-07:00"
+    input:
+      participants:
+        - { id: plaintiff, role: plaintiff, name: Avery Lark }
+        - { id: acme, role: defendant, name: Acme Cartworks }
+        - { id: beta, role: defendant, name: Beta Wheelhouse }
+      amount_demanded: "1285.25 USD"
+      filing:
+        items:
+          - { lead: true, kind: form, review: accepted, document: dv-complaint }
+          - { lead: false, kind: issued, review: accepted, document: dv-summons }
+    expect: { state: pending, revision: 1, openDeadlines: 0 }
+  # Each defendant's clock starts on that defendant's own service date.
+  - event: file_service
+    actor: clerk
+    at: "2027-06-08T09:00:00-07:00"
+    input: &served-acme
+      defendant: acme
+      serviceDate: "2027-06-04"
+      method: personal_service
+      filing: { items: [{ lead: true, review: accepted, document: dv-proof-acme }] }
+    expect:
+      state: active
+      # July 4 is a Sunday and the fictional court is also closed July 5.
+      deadlines: [{ rule: response_due, due: "2027-07-06", participant: acme }]
+      openDeadlines: 1
+      records: { civil.service: 1 }
+  - event: file_service
+    actor: clerk
+    at: "2027-06-08T09:05:00-07:00"
+    input: *served-acme
+    rejected: use_case
+  - event: file_service
+    actor: clerk
+    at: "2027-06-11T09:00:00-07:00"
+    input:
+      defendant: beta
+      serviceDate: "2027-06-10"
+      method: personal_service
+      filing: { items: [{ lead: true, review: accepted, document: dv-proof-beta }] }
+    expect:
+      deadlines:
+        - { rule: response_due, due: "2027-07-06", participant: acme }
+        - { rule: response_due, due: "2027-07-12", participant: beta }
+      openDeadlines: 2
+  # A stranger is not a defendant.
+  - event: file_service
+    actor: clerk
+    at: "2027-06-11T09:30:00-07:00"
+    input: { defendant: plaintiff, serviceDate: "2027-06-10", method: personal_service, filing: { items: [{ lead: true, review: accepted, document: dv-x }] } }
+    rejected: use_case
+  # Acme's period has run. Beta's has not.
+  - event: request_default
+    actor: clerk
+    at: "2027-07-07T09:00:00-07:00"
+    input: &default-beta
+      defendant: beta
+      militaryStatus: not_in_service
+      filing: { items: [{ lead: true, review: accepted, document: dv-default-beta }] }
+    rejected: guard
+  - event: request_default
+    actor: clerk
+    at: "2027-07-07T09:05:00-07:00"
+    input: &default-acme
+      defendant: acme
+      filing: { items: [{ lead: true, review: accepted, document: dv-default-acme }] }
+    rejected: use_case
+  - event: request_default
+    actor: clerk
+    at: "2027-07-07T09:10:00-07:00"
+    input:
+      defendant: acme
+      militaryStatus: not_in_service
+      filing: { items: [{ lead: true, review: accepted, document: dv-default-acme }] }
+    expect: { openTasks: 1 }
+  # Beta answers. Acme's deadline stays open and the request stands.
+  - event: file_answer
+    actor: clerk
+    at: "2027-07-08T09:00:00-07:00"
+    input: { defendant: beta, filing: { items: [{ lead: true, review: accepted, document: dv-answer-beta }] } }
+    expect:
+      deadlines: [{ rule: response_due, due: "2027-07-06", participant: acme }]
+      openDeadlines: 1
+  - event: enter_default
+    actor: clerk
+    at: "2027-07-08T10:00:00-07:00"
+    input: { defendant: acme, order: { signed: true, document: dv-default-order } }
+    expect: { openTasks: 0, notices: 1 }
+  # A default judgment cannot name the defendant who answered.
+  - event: enter_judgment
+    actor: clerk
+    at: "2027-07-09T09:00:00-07:00"
+    input:
+      order: { signed: true, entryDate: "2027-07-09", document: dv-judgment }
+      judgment:
+        kind: default
+        creditor: plaintiff
+        principal: "1200.25 USD"
+        costs: "85.00 USD"
+        debtors: [{ participant: beta, liability: joint_and_several }]
+    rejected: use_case
+  - event: enter_judgment
+    actor: clerk
+    at: "2027-07-09T09:10:00-07:00"
+    input:
+      order: { signed: true, entryDate: "2027-07-09", document: dv-judgment }
+      judgment:
+        kind: default
+        creditor: plaintiff
+        principal: "1200.25 USD"
+        costs: "85.00 USD"
+        debtors: [{ participant: acme, liability: joint_and_several }]
+    expect: { state: judgment, records: { civil.judgment: 1 } }
+  # Beta already answered after being served, so no second proof is accepted.
+  - event: file_service_after_answer
+    actor: clerk
+    at: "2027-07-09T10:00:00-07:00"
+    input: { defendant: beta, serviceDate: "2027-06-10", method: personal_service, filing: { items: [{ lead: true, review: accepted, document: dv-x }] } }
+    rejected: use_case
+  - event: record_payment
+    actor: clerk
+    at: "2027-08-02T09:00:00-07:00"
+    input: { judgment: judgment-1, amount: "500.00 USD", paidOn: "2027-08-02" }
+  - event: record_payment
+    actor: clerk
+    at: "2027-08-03T09:00:00-07:00"
+    input: { judgment: judgment-1, amount: "800.00 USD", paidOn: "2027-08-03" }
+    rejected: use_case
+  - event: close_satisfied
+    actor: clerk
+    at: "2027-08-04T09:00:00-07:00"
+    input: {}
+    rejected: use_case
+  - event: record_payment
+    actor: clerk
+    at: "2027-08-05T09:00:00-07:00"
+    input: { judgment: judgment-1, amount: "785.25 USD", paidOn: "2027-08-05" }
+  - event: close_satisfied
+    actor: clerk
+    at: "2027-08-06T09:00:00-07:00"
+    input: {}
+    expect: { state: closed, records: { civil.judgment: 1, civil.service: 2 } }
+  - event: record_payment
+    actor: clerk
+    at: "2027-08-07T09:00:00-07:00"
+    input: { judgment: judgment-1, amount: "1.00 USD", paidOn: "2027-08-07" }
+    rejected: wrong_state

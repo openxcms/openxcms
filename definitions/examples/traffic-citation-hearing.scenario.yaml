@@ -1,0 +1,52 @@
+name: A citation taken to a hearing instead of being paid
+definition: traffic-citation.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_citation
+    actor: clerk
+    at: "2027-06-01T09:10:00-07:00"
+    input:
+      citationDate: "2027-06-01"
+      participants:
+        - { id: state, role: prosecution, name: State of Riverbend }
+        - { id: driver, role: defendant, name: Quinn Harlow }
+      counts:
+        - { defendant: driver, number: 1, statute: "RC 70.01", level: infraction, offenseDate: "2027-06-01" }
+        - { defendant: driver, number: 2, statute: "RC 70.02", level: infraction, offenseDate: "2027-06-01" }
+  - event: request_hearing
+    actor: clerk
+    at: "2027-06-10T09:00:00-07:00"
+    input: {}
+    expect: { state: hearing_requested, openDeadlines: 0, openTasks: 1 }
+  # Payment is no longer open once a hearing is requested.
+  - event: pay_citation
+    actor: clerk
+    at: "2027-06-11T09:00:00-07:00"
+    input: { defendant: driver, count: 1, fine: "175.00 USD" }
+    rejected: wrong_state
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-07-01T09:00:00-07:00"
+    input: { defendant: driver, count: 1, disposition: dismissed, reason: Officer absent, order: { signed: true, entryDate: "2027-07-01", document: dv-order } }
+  - event: record_plea
+    actor: clerk
+    at: "2027-07-01T09:10:00-07:00"
+    input: { defendant: driver, count: 2, plea: guilty, pleaDate: "2027-07-01" }
+  - event: close_case
+    actor: clerk
+    at: "2027-07-01T09:20:00-07:00"
+    input: {}
+    rejected: use_case
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-07-01T09:30:00-07:00"
+    input: { defendant: driver, count: 2, disposition: convicted_plea, order: { signed: true, entryDate: "2027-07-01", document: dv-order } }
+  - event: enter_sentence
+    actor: clerk
+    at: "2027-07-01T09:40:00-07:00"
+    input: { defendant: driver, count: 2, fine: "90.00 USD", order: { signed: true, document: dv-sentence } }
+  - event: close_case
+    actor: clerk
+    at: "2027-07-01T09:50:00-07:00"
+    input: {}
+    expect: { state: closed }

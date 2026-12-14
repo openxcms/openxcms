@@ -31,7 +31,8 @@ Effects run in order inside the command transaction.
 | --- | --- |
 | `docketEntry` | Creates the next docket entry for the case with the given text, linked to the chosen document versions. |
 | `openTask`, `completeTasks` | Opens a task in a work queue, or completes open tasks in a queue for this case. |
-| `deadline` | Creates a deadline from a `dueDate` rule, keeping the rule and calendar versions used. |
+| `deadline` | Creates a deadline from a `dueDate` rule, keeping the rule and calendar versions used. An optional `participant` expression (such as `input.defendant`) binds it to one participant, so each defendant has their own. |
+| `satisfyDeadline` | Meets the open deadlines of a rule, or only the named `participant`'s. It does nothing when none is open, as when an answer comes before service. |
 | `notice` | Writes an outbox message for the given audience. Delivery happens after commit. |
 | `applyRule` | Evaluates a rule now, such as a disclosure restriction. |
 | `invoke` | Calls a named, versioned Go use case, such as `guardianship.CreateAppointment`, for behavior an expression cannot express. |
@@ -51,7 +52,7 @@ Guards, conditions, field validation, and `dueDate.from` are CEL expressions. Th
 
 | Variable | Type | Contents |
 | --- | --- | --- |
-| `case` | object | Current state, revision, typed fields, participants with roles, open deadlines. Absent for a creation event. |
+| `case` | object | Current state, revision, typed fields, participants with roles, open deadlines (rule, due date, responsible role, and the participant it binds). Absent for a creation event. |
 | `input` | object | Event answers. Only [filing acceptance](adr/0038-filing-acceptance-and-case-ordering.md) can supply `input.filing`, including reviewed items and the opening issue date when available. Simulator scenarios supply these facts as fixtures. |
 | `actor` | object | The acting account's roles in this case and its office. |
 | `now` | timestamp | The command's received time. |

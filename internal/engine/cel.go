@@ -84,6 +84,9 @@ func compile(d *Definition) (*compiled, Problems) {
 	}
 	for _, e := range d.Events {
 		add("event "+e.Code+" guard", e.Guard, cel.BoolType)
+		for _, ef := range e.Effects {
+			add("event "+e.Code+" effect participant", ef.Participant, cel.StringType)
+		}
 	}
 	for _, r := range d.Rules {
 		add("rule "+r.Code+" condition", r.Condition, cel.BoolType)
@@ -137,6 +140,18 @@ func (c *compiled) evalBool(expr string, ec evalCtx) (bool, error) {
 		return false, fmt.Errorf("%s gave %v, not true or false", expr, v)
 	}
 	return bool(b), nil
+}
+
+func (c *compiled) evalString(expr string, ec evalCtx) (string, error) {
+	v, err := c.eval(expr, ec)
+	if err != nil {
+		return "", err
+	}
+	s, ok := v.(types.String)
+	if !ok {
+		return "", fmt.Errorf("%s gave %v, not text", expr, v)
+	}
+	return string(s), nil
 }
 
 func (c *compiled) evalDate(expr string, ec evalCtx) (calendar.Date, error) {

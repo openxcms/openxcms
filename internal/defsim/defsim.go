@@ -53,6 +53,7 @@ type Expect struct {
 	DocketEntries *int           `yaml:"docketEntries,omitempty"`
 	OpenTasks     *int           `yaml:"openTasks,omitempty"`
 	Deadlines     []DeadlineWant `yaml:"deadlines,omitempty"`
+	OpenDeadlines *int           `yaml:"openDeadlines,omitempty"` // how many deadlines are open in all
 	Notices       *int           `yaml:"notices,omitempty"`
 	Records       map[string]int `yaml:"records,omitempty"` // kind → count
 	Restricted    []string       `yaml:"restricted,omitempty"`
@@ -60,8 +61,9 @@ type Expect struct {
 }
 
 type DeadlineWant struct {
-	Rule string `yaml:"rule"`
-	Due  string `yaml:"due"`
+	Rule        string `yaml:"rule"`
+	Due         string `yaml:"due"`
+	Participant string `yaml:"participant,omitempty"` // the participant it binds, when it binds one
 }
 
 // Result is a run's report and whether every expectation held.
@@ -245,9 +247,14 @@ func (st *state) check(e Expect, at time.Time, env engine.Env, when string, fail
 		fail("%s: %d notices, expected %d", when, st.notices, *e.Notices)
 	}
 	for _, d := range e.Deadlines {
-		if !slices.ContainsFunc(st.c.Deadlines, func(o engine.OpenDeadline) bool { return o.Rule == d.Rule && o.Due.String() == d.Due }) {
+		if !slices.ContainsFunc(st.c.Deadlines, func(o engine.OpenDeadline) bool {
+			return o.Rule == d.Rule && o.Due.String() == d.Due && (d.Participant == "" || o.Participant == d.Participant)
+		}) {
 			fail("%s: no deadline %s due %s (have %v)", when, d.Rule, d.Due, st.c.Deadlines)
 		}
+	}
+	if e.OpenDeadlines != nil && len(st.c.Deadlines) != *e.OpenDeadlines {
+		fail("%s: %d open deadlines, expected %d (have %v)", when, len(st.c.Deadlines), *e.OpenDeadlines, st.c.Deadlines)
 	}
 	for kind, n := range e.Records {
 		if len(st.c.Records[kind]) != n {

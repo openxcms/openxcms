@@ -42,6 +42,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0036](0036-postgresql-19.md) | Run PostgreSQL 19, from the PostgreSQL apt repository | Accepted |
 | [0037](0037-specialized-read-replicas.md) | Give each read replica one job | Accepted |
 | [0038](0038-filing-acceptance-and-case-ordering.md) | Verify filing evidence and order follow-up work by case | Accepted |
+| [0039](0039-practice-expansion-alongside-the-pilot.md) | Practice areas deepen alongside the pilot | Accepted |
 
 ## Template
 

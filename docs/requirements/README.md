@@ -11,6 +11,7 @@ The [use cases](../use-cases/README.md) follow selected processes step by step a
 | [Probate](probate.md) | Decedent estates, wills, personal representatives, creditor claims, inventories, distribution, trusts, and involuntary mental health commitments. |
 | [Civil](civil.md) | General civil, small claims, landlord–tenant, service, default, judgments and their enforcement, and appeals from limited jurisdiction. |
 | [Family](family.md) | Dissolution, parentage, custody, support, protection orders, and juvenile dependency and delinquency. |
+| [Coverage: civil, criminal and traffic](coverage.md) | Which civil, criminal and traffic requirements are built, partly built or missing, with the evidence. |
 | [Criminal](criminal.md) | Felony, misdemeanor, and traffic: charges, pretrial release and bail, warrants, pleas, sentencing, probation, restitution, and criminal history reporting. |
 
 ## How to read a requirement

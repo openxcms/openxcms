@@ -228,14 +228,14 @@ func (w *worker) loadCase(ctx context.Context, tx pgx.Tx, caseID uuid.UUID) (*en
 	}); err != nil {
 		return nil, versionID, courtID, err
 	}
-	rows, err = tx.Query(ctx, `SELECT rule, due::text, COALESCE(responsible_role, '') FROM deadline WHERE case_id = $1 AND status = 'open' ORDER BY due`, caseID)
+	rows, err = tx.Query(ctx, `SELECT rule, due::text, COALESCE(responsible_role, ''), COALESCE(responsible_participant, '') FROM deadline WHERE case_id = $1 AND status = 'open' ORDER BY due`, caseID)
 	if err != nil {
 		return nil, versionID, courtID, err
 	}
 	if c.Deadlines, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (engine.OpenDeadline, error) {
 		var d engine.OpenDeadline
 		var due string
-		if err := r.Scan(&d.Rule, &due, &d.Responsible); err != nil {
+		if err := r.Scan(&d.Rule, &due, &d.Responsible, &d.Participant); err != nil {
 			return d, err
 		}
 		d.Due, err = calendar.ParseDate(due)

@@ -1,0 +1,96 @@
+name: One count amended, another dismissed, the third convicted and sentenced
+definition: criminal-felony-counts.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_charges
+    actor: clerk
+    at: "2027-04-01T09:00:00-07:00"
+    input:
+      participants:
+        - { id: state, role: prosecution, name: State of Riverbend }
+        - { id: morrow, role: defendant, name: Ellis Morrow }
+      counts:
+        - { defendant: morrow, number: 2, statute: "RC 12.04", level: felony, offenseDate: "2027-03-30" }
+      filing: { items: [{ lead: true, review: accepted, document: dv-complaint }] }
+    rejected: use_case
+  - event: file_charges
+    actor: clerk
+    at: "2027-04-01T09:10:00-07:00"
+    input:
+      participants:
+        - { id: state, role: prosecution, name: State of Riverbend }
+        - { id: morrow, role: defendant, name: Ellis Morrow }
+      counts:
+        - { defendant: morrow, number: 1, statute: "RC 12.04", level: felony, offenseDate: "2027-03-30" }
+        - { defendant: morrow, number: 2, statute: "RC 14.10", level: misdemeanor, offenseDate: "2027-03-30" }
+        - { defendant: morrow, number: 3, statute: "RC 15.01", level: felony, offenseDate: "2027-03-30" }
+      filing: { items: [{ lead: true, review: accepted, document: dv-complaint }] }
+    expect: { state: charged, openTasks: 1, records: { criminal.count: 3 } }
+  # An amendment needs a reason and a real change. The original stays.
+  - event: amend_charge
+    actor: clerk
+    at: "2027-04-10T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, changeKind: amendment, statute: "RC 12.04", level: felony, reason: Same charge, filing: { items: [{ lead: true, review: accepted, document: dv-amend }] } }
+    rejected: use_case
+  - event: amend_charge
+    actor: clerk
+    at: "2027-04-10T09:10:00-07:00"
+    input: { defendant: morrow, count: 1, changeKind: amendment, statute: "RC 12.05", level: misdemeanor, reason: Reduced at the prosecutor's request, filing: { items: [{ lead: true, review: accepted, document: dv-amend }] } }
+  - event: record_plea
+    actor: clerk
+    at: "2027-04-15T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, plea: not_guilty, pleaDate: "2027-04-15" }
+  # A conviction on a plea needs a plea of guilty or no contest first.
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-04-20T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, disposition: convicted_plea, order: { signed: true, entryDate: "2027-04-20", document: dv-order } }
+    rejected: use_case
+  - event: record_plea
+    actor: clerk
+    at: "2027-04-22T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, plea: no_contest, pleaDate: "2027-04-22" }
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-04-22T10:00:00-07:00"
+    input: { defendant: morrow, count: 1, disposition: convicted_plea, order: { signed: true, entryDate: "2027-04-22", document: dv-order } }
+    expect: { notices: 1 }
+  # The dismissed count needs a reason and is never sentenced.
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-04-22T10:10:00-07:00"
+    input: { defendant: morrow, count: 2, disposition: dismissed, order: { signed: true, entryDate: "2027-04-22", document: dv-order } }
+    rejected: use_case
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-04-22T10:20:00-07:00"
+    input: { defendant: morrow, count: 2, disposition: dismissed, reason: Witness unavailable, order: { signed: true, entryDate: "2027-04-22", document: dv-order } }
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-04-22T10:30:00-07:00"
+    input: { defendant: morrow, count: 3, disposition: acquitted, order: { signed: true, entryDate: "2027-04-22", document: dv-order } }
+  # Count 1 is convicted and needs a sentence before the case closes.
+  - event: close_case
+    actor: clerk
+    at: "2027-04-23T09:00:00-07:00"
+    input: {}
+    rejected: use_case
+  - event: enter_sentence
+    actor: clerk
+    at: "2027-05-10T09:00:00-07:00"
+    input: { defendant: morrow, count: 2, probationMonths: 12, order: { signed: true, document: dv-sentence } }
+    rejected: use_case
+  - event: enter_sentence
+    actor: clerk
+    at: "2027-05-10T09:10:00-07:00"
+    input: { defendant: morrow, count: 1, jailDays: 30, creditDays: 31, order: { signed: true, document: dv-sentence } }
+    rejected: use_case
+  - event: enter_sentence
+    actor: clerk
+    at: "2027-05-10T09:20:00-07:00"
+    input: { defendant: morrow, count: 1, jailDays: 30, creditDays: 2, probationMonths: 12, fine: "250.00 USD", order: { signed: true, document: dv-sentence } }
+  - event: close_case
+    actor: clerk
+    at: "2027-05-11T09:00:00-07:00"
+    input: {}
+    expect: { state: closed, records: { criminal.count: 3 } }

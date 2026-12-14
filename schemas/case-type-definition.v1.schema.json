@@ -234,7 +234,17 @@
           "properties": {
             "type": { "const": "deadline" },
             "rule": { "$ref": "#/$defs/code" },
-            "responsible": { "$ref": "#/$defs/code" }
+            "responsible": { "$ref": "#/$defs/code" },
+            "participant": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "rule"],
+          "properties": {
+            "type": { "const": "satisfyDeadline" },
+            "rule": { "$ref": "#/$defs/code" },
+            "participant": { "type": "string", "minLength": 1 }
           }
         },
         {

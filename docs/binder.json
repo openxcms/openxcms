@@ -566,6 +566,13 @@
           ]
         },
         {
+          "title": "Requirement coverage: civil, criminal and traffic",
+          "type": "Markdown",
+          "filename": "docs/requirements/coverage.md",
+          "description": "Which civil, criminal and traffic requirements are built, partly built or missing, with the evidence for each.",
+          "tags": ["civil", "criminal", "traffic", "coverage"]
+        },
+        {
           "title": "Civil requirements",
           "type": "Markdown",
           "filename": "docs/requirements/civil.md",
@@ -1206,6 +1213,13 @@
             "replicas",
             "read path"
           ]
+        },
+        {
+          "title": "0039. Practice areas deepen alongside the pilot",
+          "type": "Markdown",
+          "filename": "docs/adr/0039-practice-expansion-alongside-the-pilot.md",
+          "description": "Later practices may deepen in the shared engine and their own packages while the pilot keeps first priority.",
+          "tags": ["ADR", "scope", "practice areas"]
         },
         {
           "title": "0038. Verify filing evidence and order follow-up work by case",

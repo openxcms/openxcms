@@ -179,6 +179,8 @@ func Validate(d *Definition, o Options) (*Version, error) {
 			case "deadline":
 				ruleOf(w, ef.Rule, "dueDate")
 				role(w+" responsible", ef.Responsible)
+			case "satisfyDeadline":
+				ruleOf(w, ef.Rule, "dueDate")
 			case "applyRule":
 				ruleOf(w, ef.Rule)
 			case "notice":

@@ -1,6 +1,6 @@
 # 0008. Pilot completed in stages
 
-- Status: Accepted
+- Status: Accepted. [ADR 0039](0039-practice-expansion-alongside-the-pilot.md) amends its sequencing: later practices may deepen alongside the pilot.
 - Date: 2026-12-01
 
 ## Context

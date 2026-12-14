@@ -328,11 +328,18 @@ func (w *worker) apply(ctx context.Context, env *processor.Env, a applyArgs) (an
 			return nil, "", err
 		}
 	}
+	for _, ref := range out.Satisfied {
+		if _, err := tx.Exec(ctx, `UPDATE deadline SET status = 'satisfied', closed_event_id = $4
+			WHERE case_id = $1 AND rule = $2 AND status = 'open' AND ($3 = '' OR responsible_participant = $3)`,
+			a.caseID, ref.Rule, ref.Participant, eventID); err != nil {
+			return nil, "", err
+		}
+	}
 	for _, d := range out.Deadlines {
 		trace, _ := json.Marshal(d.Trace)
-		if _, err := tx.Exec(ctx, `INSERT INTO deadline (deadline_id, case_id, rule, authority, responsible_role, due, trace, created_event_id)
-			VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6::date, $7, $8)`,
-			uuid.New(), a.caseID, d.Rule, d.Authority, d.Responsible, d.Due.String(), trace, eventID); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO deadline (deadline_id, case_id, rule, authority, responsible_role, responsible_participant, due, trace, created_event_id)
+			VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), $7::date, $8, $9)`,
+			uuid.New(), a.caseID, d.Rule, d.Authority, d.Responsible, d.Participant, d.Due.String(), trace, eventID); err != nil {
 			return nil, "", err
 		}
 	}
