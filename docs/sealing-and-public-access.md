@@ -35,7 +35,7 @@ Domain rule 3 says access is applied at the point of disclosure. This document c
 - Confidential by default: juvenile, family, guardianship, and protective-order records are excluded unless court policy publishes a specific record type.
 - Bulk data for researchers and the press comes from the same projection, with the same rules.
 - Public search does not reveal that a restricted record exists.
-- **On the write path** (ADR 0028) the processor rewrites a case's rows in `public_case`, `public_party`, `public_hearing`, and `public_docket` in the transaction of each change to it, under the court's policy (`cmd/processor -public-policy`, example [`definitions/public-policy.yaml`](../definitions/public-policy.yaml)). A changed policy rebuilds the projection at start-up. The API's public endpoints read only those tables, as the `openxcms_public` role (`OPENXCMS_PUBLIC_URL`), which may read nothing else.
+- **On the write path** (ADR 0028) the processor rewrites a case's rows in `public_case`, `public_party`, `public_hearing`, and `public_docket` in the transaction of each change to it, under the court's policy (`cmd/processor -public-policy`, example [`definitions/public-policy.yaml`](../definitions/public-policy.yaml)). A changed policy rebuilds the projection at start-up. The API's public endpoints read only those tables, as the `openxcms_public` role (`OPENXCMS_PUBLIC_URL`), which may read nothing else. They read them on the [public replica](public-replica.md), a separate server that receives only those tables and their columns by logical replication, so the court record is not on the server the portal uses ([ADR 0040](adr/0040-public-replica-by-logical-replication.md)).
 
 ### The public portal
 

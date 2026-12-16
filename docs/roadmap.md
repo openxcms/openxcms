@@ -49,7 +49,7 @@ The [development site](dev-server.md) combines the database-backed API with an i
 
 ### 1. A development environment
 
-[Local clusters](adr/0021-development-databases-without-containers.md) run [PostgreSQL 19](adr/0036-postgresql-19.md) with a primary, one streaming replica for all read roles, the separate queue and an annotation database. [Development setup](../scripts/dev-db.sh) includes migrations and a write-once document directory. The [integration suite](../tests/integration/) uses these services locally.
+[Local clusters](adr/0021-development-databases-without-containers.md) run [PostgreSQL 19](adr/0036-postgresql-19.md) with a primary, one streaming replica for the staff, reader and reporting roles, the separate queue, an annotation database and a [public replica](public-replica.md) that holds only the public projection. [Development setup](../scripts/dev-db.sh) includes migrations and a write-once document directory. The [integration suite](../tests/integration/) uses these services locally.
 
 ### 2. The write path
 
@@ -70,6 +70,8 @@ The [case tests](../tests/integration/casework_test.go) cover a change of fiduci
 ### 5. Access, sealing, and the public projection
 
 [Disclosure controls](adr/0028-sealing-audited-reads-and-the-public-projection.md) cover sealing, expungement, audited reads, break-glass access and the public projection. Add a screen for reviewing emergency access grants and test confidential accountings across every read path. The 50,000-case bulk sealing exercise belongs with Criminal.
+
+The portal now reads a [public replica](public-replica.md) that receives only the four `public_*` tables and their columns by logical replication ([ADR 0040](adr/0040-public-replica-by-logical-replication.md)), so the court record is not on the server the public uses. [The public replica's integration test](../tests/integration/public_replica_test.go) covers opening, sealing and unsealing through it. Its open work is lag metrics, a WAL limit on its slot, failover slots and TLS on the subscription.
 
 ### 6. Identity and the court browser
 

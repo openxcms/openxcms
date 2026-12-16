@@ -8,8 +8,9 @@
 //   - Queue: the queue database (ADR 0003): the API enqueues, the processor
 //     claims and records outcomes.
 //   - Annotation: one organization's annotation database (ADR 0018).
-//   - Public: a replica, as a role that may read only the public projection
-//     (ADR 0028); the public API's only database.
+//   - Public: the public replica, which holds only the public projection
+//     (ADR 0040), as a role that may read only it (ADR 0028); the public
+//     API's only database.
 //   - External: a replica, as the role the external reader service uses,
 //     which may only call the external_* functions (ADR 0030).
 package store
@@ -50,11 +51,11 @@ type Replica struct {
 	waitingOnce sync.Once
 }
 
-// Public is a pool on a replica as the public role, which may read only the
-// public_* tables.
+// Public is a pool on the public replica as the public role. The public
+// replica holds only the public_* tables, by logical replication (ADR 0040).
 type Public struct{ Pool *pgxpool.Pool }
 
-// OpenPublic connects to a replica as the public role.
+// OpenPublic connects to the public replica as the public role.
 func OpenPublic(ctx context.Context, url string, o Options) (*Public, error) {
 	pool, _, err := open(ctx, url, o)
 	if err != nil {

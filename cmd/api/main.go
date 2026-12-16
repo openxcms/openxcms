@@ -6,7 +6,7 @@
 //	OPENXCMS_QUEUE_API_URL  the queue database, as the API role
 //	OPENXCMS_REPLICA_URL    a replica
 //	OPENXCMS_OBJECTS        the object store directory (development)
-//	OPENXCMS_PUBLIC_URL     a replica, as the role that reads only the public projection
+//	OPENXCMS_PUBLIC_URL     the public replica, which holds only the public projection (ADR 0040), as the public role
 //	OPENXCMS_OIDC_CLIENT_SECRET  the OIDC client's secret, with -auth oidc
 //
 // With -auth oidc it signs users in through the court's OpenID Connect

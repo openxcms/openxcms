@@ -14,7 +14,8 @@ This page maps each part of the [architecture](architecture.html) to Amazon Web 
 | `cmd/api`, `cmd/processor`, `cmd/delivery`, `cmd/reader` | Amazon ECS on AWS Fargate (or Amazon EKS) | Long-running containers. Not Lambda: see [goroutines and Lambda](#goroutines-and-lambda). |
 | Scheduled and event-driven jobs | AWS Lambda, Amazon EventBridge Scheduler | Purging processed commands, scanning staged uploads, rebuilding static sites. |
 | Primary, synchronous standby | Amazon RDS for PostgreSQL Multi-AZ, or Amazon Aurora PostgreSQL | See [the court record database](#the-court-record-database). |
-| Read replicas (workspace, public, reader, reporting) | RDS read replicas, or Aurora replicas behind custom endpoints | One replica per job. |
+| Read replicas (workspace, reader, reporting) | RDS read replicas, or Aurora replicas behind custom endpoints | One replica per job. |
+| Public replica | A separate RDS for PostgreSQL instance, subscribed by logical replication | Holds only the public projection ([ADR 0040](adr/0040-public-replica-by-logical-replication.md)). |
 | Queue database | Its own RDS for PostgreSQL Multi-AZ instance | Separate from the primary, `synchronous_commit = on`. |
 | Annotation databases | One RDS instance per organization; Aurora Serverless v2 for small ones | Own credentials, keys, and backups. |
 | Document bytes | Amazon S3 with Object Lock | Staged uploads in a separate bucket without lock. |
@@ -71,11 +72,11 @@ There are two managed choices.
 | --- | --- |
 | Primary + synchronous standby | A **Multi-AZ DB instance**. The standby in a second Availability Zone receives every write synchronously, takes no reads, and is promoted on failure, which is what [ADR 0037](adr/0037-specialized-read-replicas.md) asks of the standby. |
 | Workspace replicas | Two RDS read replicas in different Availability Zones, `max_standby_streaming_delay` low. The API lists both. |
-| Public replica | One read replica, `openxcms_public` role only. |
+| Public replica | A separate RDS instance, not a read replica, that subscribes to the primary's `openxcms_public` publication. Set `rds.logical_replication = 1` in the primary's parameter group (a reboot), grant `rds_replication` to `openxcms_publication`, and set `max_slot_wal_keep_size`. Steps in [the public replica](public-replica.md#production). |
 | Reader replica | One read replica, reachable from the reader service's VPC through PrivateLink. |
 | Reporting replica | One read replica with `max_standby_streaming_delay = -1` and `hot_standby_feedback = off`, in its own parameter group. |
 
-RDS read replicas are PostgreSQL streaming replicas, so `WAIT FOR LSN`, `pg_last_wal_replay_lsn()`, and the replica-lag metric work as in development. Each replica has its own endpoint, which maps directly to `OPENXCMS_REPLICA_URL`, `OPENXCMS_PUBLIC_URL`, `OPENXCMS_EXTERNAL_URL`, and the reporting URL. A **Multi-AZ DB cluster** (one writer, two readable standbys) also works, but its standbys are its failover targets: do not route reads to them, or a report can slow commits.
+The other RDS read replicas are PostgreSQL streaming replicas, so `WAIT FOR LSN`, `pg_last_wal_replay_lsn()`, and the replica-lag metric work as in development. Each replica has its own endpoint, which maps directly to `OPENXCMS_REPLICA_URL`, `OPENXCMS_PUBLIC_URL`, `OPENXCMS_EXTERNAL_URL`, and the reporting URL. A **Multi-AZ DB cluster** (one writer, two readable standbys) also works, but its standbys are its failover targets: do not route reads to them, or a report can slow commits.
 
 ### Aurora PostgreSQL
 
@@ -149,10 +150,11 @@ Object Lock in compliance mode cannot be shortened, even by the account's root u
 
 | Development | AWS |
 | --- | --- |
-| `scripts/dev-db.sh` clusters on ports 5433–5436 | RDS or Aurora instances, one per role |
+| `scripts/dev-db.sh` clusters on ports 5433–5437 | RDS or Aurora instances, one per role |
 | `OPENXCMS_PRIMARY_URL` | The writer endpoint, in the processor's secret only |
 | `OPENXCMS_REPLICA_URL` | The workspace replicas (or Aurora custom endpoint) |
-| `OPENXCMS_PUBLIC_URL`, `OPENXCMS_EXTERNAL_URL` | The public and reader replicas |
+| `OPENXCMS_PUBLIC_URL` | The public replica instance |
+| `OPENXCMS_EXTERNAL_URL` | The reader replica |
 | `OPENXCMS_QUEUE_*_URL` | The queue database, one role per service |
 | `OPENXCMS_ANNOTATION_URL` | The court's annotation database. Other organizations' come from the organization table. |
 | Write-once object store directory | The S3 Object Lock bucket |

@@ -43,6 +43,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0037](0037-specialized-read-replicas.md) | Give each read replica one job | Accepted |
 | [0038](0038-filing-acceptance-and-case-ordering.md) | Verify filing evidence and order follow-up work by case | Accepted |
 | [0039](0039-practice-expansion-alongside-the-pilot.md) | Practice areas deepen alongside the pilot | Accepted |
+| [0040](0040-public-replica-by-logical-replication.md) | Serve the portal from a public replica that holds only the projection | Accepted |
 
 ## Template
 

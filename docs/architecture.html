@@ -23,7 +23,7 @@
 <figure>
 <svg viewBox="0 0 1000 800" width="1000" height="800" role="img" aria-labelledby="overview-t overview-d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
   <title id="overview-t">OPEN x CMS architecture overview</title>
-  <desc id="overview-d">Browsers call the API over HTTPS and receive outcomes over secure websockets; attorneys also use the read-only reader service. The API writes notes to the organization's annotation database and enqueues commands in the queue database. The command processor claims commands from the queue, commits each in one transaction to the primary, and records the outcome and commit LSN back in the queue. The primary streams to a synchronous standby kept for failover and to a pool of read replicas, each with its own job: workspace replicas serve the API's reads and wait for a command's LSN, the public replica serves only the public projection, the reader replica serves the attorneys' reader service, and the reporting replica runs reports, exports, and long queries. Delivery workers send outgoing messages from the queue database. Case type definitions configure the processor; document bytes live in write-once object storage.</desc>
+  <desc id="overview-d">Browsers call the API over HTTPS and receive outcomes over secure websockets; attorneys also use the read-only reader service. The API writes notes to the organization's annotation database and enqueues commands in the queue database. The command processor claims commands from the queue, commits each in one transaction to the primary, and records the outcome and commit LSN back in the queue. The primary streams to a synchronous standby kept for failover and to a pool of read replicas, each with its own job: workspace replicas serve the API's reads and wait for a command's LSN, the public replica, a logical subscriber, holds and serves only the public projection, the reader replica serves the attorneys' reader service, and the reporting replica runs reports, exports, and long queries. Delivery workers send outgoing messages from the queue database. Case type definitions configure the processor; document bytes live in write-once object storage.</desc>
   <defs>
     <marker id="overview-aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#f59e0b"/></marker>
     <marker id="overview-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#38bdf8"/></marker>
@@ -70,7 +70,7 @@
   <text x="850" y="391" fill="#94a3b8" font-size="12" text-anchor="middle">reader service · external_* functions</text>
   <rect x="475" y="414" width="240" height="52" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
   <text x="595" y="435" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Public replica</text>
-  <text x="595" y="453" fill="#94a3b8" font-size="12" text-anchor="middle">public API · public_* tables only</text>
+  <text x="595" y="453" fill="#94a3b8" font-size="12" text-anchor="middle">public API · holds only public_* tables</text>
   <rect x="730" y="414" width="240" height="52" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
   <text x="850" y="435" fill="#f1f5f9" font-size="14" font-weight="600" text-anchor="middle">Reporting replica</text>
   <text x="850" y="453" fill="#94a3b8" font-size="12" text-anchor="middle">reports · exports · long queries</text>
@@ -269,14 +269,14 @@
 <thead><tr><th>Replica</th><th>Who reads it</th><th>How it is tuned</th></tr></thead>
 <tbody>
 <tr><td>Workspace replicas (two or more)</td><td>The API: staff and filer reads, live updates, access checks. Role <code>openxcms_reader</code>, <code>OPENXCMS_REPLICA_URL</code>.</td><td>Low lag. Serves reads that wait for a command's LSN. Queries that would hold up replay are cancelled.</td></tr>
-<tr><td>Public replica</td><td>The public API and portal. Role <code>openxcms_public</code>, granted only the <code>public_*</code> tables, <code>OPENXCMS_PUBLIC_URL</code>.</td><td>May sit in a separate network zone. Sized for public traffic, so a surge there leaves staff reads alone.</td></tr>
+<tr><td>Public replica</td><td>The public API and portal. A separate server that subscribes, by logical replication, to the primary's publication of the four <code>public_*</code> tables and their columns, and holds nothing else. Role <code>openxcms_public</code>, <code>OPENXCMS_PUBLIC_URL</code>. <a href="public-replica.md">The public replica</a>, <a href="adr/0040-public-replica-by-logical-replication.md">ADR 0040</a></td><td>May sit in a separate network zone. Sized for public traffic, so a surge there leaves staff reads alone. A mistake on it can expose only what is already public.</td></tr>
 <tr><td>Reader replica</td><td>The external reader service for attorneys, through the <code>external_*</code> functions only. <code>OPENXCMS_EXTERNAL_URL</code>.</td><td>Can run outside the court's network (<a href="adr/0030-external-reader-service-appearances-and-enrollment.md">ADR 0030</a>).</td></tr>
 <tr><td>Reporting replica</td><td>Reports, exports, statistics, and conversion reconciliation.</td><td>Long queries are allowed to delay replay rather than be cancelled, so it may lag. It never serves a read that waits for an LSN; a report states the point in time it reflects.</td></tr>
 <tr><td>Synchronous standby</td><td>Nobody: it takes no reads.</td><td>Receives every commit before the primary acknowledges it, so promotion keeps acknowledged writes (<a href="operations.md">operations</a>).</td></tr>
 </tbody>
 </table>
 
-<p>Development runs one replica that plays every read role. The connection settings stay separate, so a deployment adds replicas without changing code.</p>
+<p>Development runs one streaming replica that plays every other read role, and the public replica as a fifth cluster. The connection settings stay separate, so a deployment adds replicas without changing code.</p>
 
 <h2>Five ideas</h2>
 

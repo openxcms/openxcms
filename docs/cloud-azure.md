@@ -14,7 +14,8 @@ This page maps each part of the [architecture](architecture.html) to Microsoft A
 | `cmd/api`, `cmd/processor`, `cmd/delivery`, `cmd/reader` | Azure Container Apps (or Azure Kubernetes Service) | Long-running containers. Not Azure Functions: see [goroutines and Functions](#goroutines-and-functions). |
 | Scheduled and event-driven jobs | Container Apps jobs, Azure Functions | Purging processed commands, scanning staged uploads. |
 | Primary, synchronous standby | Azure Database for PostgreSQL flexible server, zone-redundant high availability | The standby takes no reads. |
-| Read replicas (workspace, public, reader, reporting) | Flexible server read replicas | Five per source; cascading replicas add more. |
+| Read replicas (workspace, reader, reporting) | Flexible server read replicas | Five per source; cascading replicas add more. |
+| Public replica | A separate flexible server, subscribed by logical replication | Holds only the public projection ([ADR 0040](adr/0040-public-replica-by-logical-replication.md)). |
 | Queue database | Its own flexible server, zone-redundant high availability | Separate from the primary, `synchronous_commit = on`. |
 | Annotation databases | One flexible server per organization, Burstable tier for small ones | Own credentials, keys, and backups. |
 | Document bytes | Azure Blob Storage with immutability policies | Staged uploads in a separate container without a policy. |
@@ -67,11 +68,11 @@ Flexible server uses community PostgreSQL with physical streaming replication, s
 | --- | --- |
 | Primary + synchronous standby | **Zone-redundant high availability.** The standby in another availability zone receives every commit synchronously, takes no reads, and is promoted on failure. Azure fences the old primary during failover. |
 | Workspace replicas | Two read replicas in different zones, `max_standby_streaming_delay` low. The API lists both. |
-| Public replica | One read replica, `openxcms_public` role only. |
+| Public replica | A separate flexible server, not a read replica, that subscribes to the primary's `openxcms_public` publication. Set `wal_level = logical` on the primary (a restart), give `openxcms_publication` the `REPLICATION` attribute, and set `max_slot_wal_keep_size`. It does not count toward the primary's five read replicas. Steps in [the public replica](public-replica.md#production). |
 | Reader replica | One read replica with a private endpoint in the reader service's virtual network. |
 | Reporting replica | One read replica with `max_standby_streaming_delay = -1` and `hot_standby_feedback = off`. It can be a cascading replica of another replica, to keep its load off the primary's WAL senders. |
 
-Each replica has its own server name, which maps directly to `OPENXCMS_REPLICA_URL`, `OPENXCMS_PUBLIC_URL`, `OPENXCMS_EXTERNAL_URL`, and the reporting URL. Flexible server's **virtual endpoints** give a writer name and one reader name. That single reader name suits only the workspace pool, not the specialized replicas. A primary has at most five direct replicas, which the pool above uses exactly. Add more as cascading replicas.
+Each replica has its own server name, which maps directly to `OPENXCMS_REPLICA_URL`, `OPENXCMS_PUBLIC_URL`, `OPENXCMS_EXTERNAL_URL`, and the reporting URL. Flexible server's **virtual endpoints** give a writer name and one reader name. That single reader name suits only the workspace pool, not the specialized replicas. A primary has at most five direct replicas. The pool above uses four, since the public replica is a subscriber, not a read replica. Add more as cascading replicas.
 
 Azure HorizonDB, a newer PostgreSQL service with shared storage, is Azure's counterpart to Aurora. The same caution applies as for [Aurora](cloud-aws.md#aurora-postgresql): prove the read-your-own-write wait on it before relying on it.
 
@@ -131,10 +132,11 @@ A locked time-based retention policy cannot be shortened. How destruction orders
 
 | Development | Azure |
 | --- | --- |
-| `scripts/dev-db.sh` clusters on ports 5433–5436 | Flexible servers, one per role |
+| `scripts/dev-db.sh` clusters on ports 5433–5437 | Flexible servers, one per role |
 | `OPENXCMS_PRIMARY_URL` | The primary server, in the processor's Key Vault secret only |
 | `OPENXCMS_REPLICA_URL` | The workspace replicas |
-| `OPENXCMS_PUBLIC_URL`, `OPENXCMS_EXTERNAL_URL` | The public and reader replicas |
+| `OPENXCMS_PUBLIC_URL` | The public replica server |
+| `OPENXCMS_EXTERNAL_URL` | The reader replica |
 | `OPENXCMS_QUEUE_*_URL` | The queue database, one role per service |
 | `OPENXCMS_ANNOTATION_URL` | The court's annotation database. Other organizations' come from the organization table. |
 | Write-once object store directory | The immutable Blob Storage container |

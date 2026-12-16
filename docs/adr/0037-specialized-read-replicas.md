@@ -1,6 +1,6 @@
 # 0037. Give each read replica one job
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0040](0040-public-replica-by-logical-replication.md) (the public replica)
 - Date: 2026-12-05
 
 ## Context
@@ -23,7 +23,7 @@ The primary streams to a pool of replicas. Each has one job, its own database ro
 | Replica | Readers | Connection | Tuning |
 | --- | --- | --- | --- |
 | Workspace, two or more | The API's staff and filer reads, live updates, and access checks | `OPENXCMS_REPLICA_URL` (`openxcms_reader`) | Low lag. Replay comes first: a query that blocks replay is cancelled (`max_standby_streaming_delay` small). Every read that carries a consistency token goes here. |
-| Public | The public API and portal | `OPENXCMS_PUBLIC_URL` (`openxcms_public`) | Sized for public traffic. May sit in its own network zone. |
+| Public | The public API and portal | `OPENXCMS_PUBLIC_URL` (`openxcms_public`) | Sized for public traffic. May sit in its own network zone. Since [ADR 0040](0040-public-replica-by-logical-replication.md), a logical subscriber that holds only the public projection, not a physical copy. |
 | Reader | The external reader service | `OPENXCMS_EXTERNAL_URL` | May run outside the court's network. |
 | Reporting | Reports, exports, statistics, reconciliation | A reporting URL, added with the first report that needs it | Long queries may delay replay rather than be cancelled, so it may lag. It never serves a read that waits for an LSN. A report states the LSN or time it reflects. |
 | Synchronous standby | No one | None | Named in `synchronous_standby_names`, kept for promotion only. |
@@ -31,7 +31,7 @@ The primary streams to a pool of replicas. Each has one job, its own database ro
 Rules:
 
 1. A read that carries a consistency token goes only to a workspace replica. An API instance with several workspace replicas waits on the one it reads from.
-2. Every replica applies the same access functions (`case_disclosure`, `filing_disclosure`), because each is a full physical copy of the primary. The role, not the replica, limits what a reader can reach.
+2. Every streaming replica applies the same access functions (`case_disclosure`, `filing_disclosure`), because each is a full physical copy of the primary. The role, not the replica, limits what a reader can reach.
 3. A deployment may point several settings at the same replica. Development runs one replica for every read role. The settings stay separate, so adding a replica changes configuration, not code.
 4. A new kind of reader gets its own replica and setting only when its load or its network zone differs from the existing ones.
 

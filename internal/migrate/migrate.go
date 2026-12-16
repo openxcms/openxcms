@@ -1,9 +1,10 @@
 // Package migrate applies a migration set to a database: the primary, the
-// queue database, an annotation database, or the development seed. Each set
-// is a directory of *.sql files applied in file-name order, each in its own
-// transaction, and recorded with its SHA-256 in schema_migration. A file
-// already applied is skipped; one that changed after it was applied stops
-// the run, because a migration is never edited once it has run anywhere.
+// queue database, an annotation database, the public replica (ADR 0040),
+// or the development seed. Each set is a directory of *.sql files applied
+// in file-name order, each in its own transaction, and recorded with its
+// SHA-256 in schema_migration. A file already applied is skipped; one that
+// changed after it was applied stops the run, because a migration is never
+// edited once it has run anywhere.
 package migrate
 
 import (
@@ -22,7 +23,7 @@ import (
 )
 
 // Sets are the migration sets, by name, as directories under migrations/.
-var Sets = []string{"primary", "queue", "annotation", "dev-seed"}
+var Sets = []string{"primary", "queue", "annotation", "public", "dev-seed"}
 
 // File is one migration of a set.
 type File struct {

@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Development databases (ADR 0021): four local PostgreSQL clusters, each its
+# Development databases (ADR 0021): five local PostgreSQL clusters, each its
 # own instance as in production, plus a write-once object store directory.
 #
 #   primary     127.0.0.1:5433  the court record; only the processor writes it
-#   replica     127.0.0.1:5434  a streaming replica of the primary; all reads
+#   replica     127.0.0.1:5434  a streaming replica of the primary; staff reads
 #   queue       127.0.0.1:5435  the queue database (ADR 0003)
 #   annotation  127.0.0.1:5436  the court's annotation database (ADR 0018)
+#   public      127.0.0.1:5437  the public replica (ADR 0040): only the public
+#                               projection's tables and columns, by logical
+#                               replication from the primary; the portal's reads
 #
 # Usage: scripts/dev-db.sh create|start|stop|status|env|migrate|upgrade|destroy --yes
 #
@@ -16,6 +19,7 @@
 #   upgrade  move the clusters to this PostgreSQL major version: pg_upgrade
 #            the primary, queue, and annotation databases (copying, so the
 #            old clusters are kept in $DATA/pg<old>), then rebuild the replica
+#            and the public replica
 #   destroy  stop the clusters and delete their data (needs --yes)
 #
 # Run as root: the clusters run as the postgres user, and the env file with
@@ -34,8 +38,8 @@ OBJECTS=$STATE/objects
 SOCK=/var/run/postgresql
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
-declare -A PORT=([primary]=5433 [replica]=5434 [queue]=5435 [annotation]=5436)
-CLUSTERS=(primary replica queue annotation)
+declare -A PORT=([primary]=5433 [replica]=5434 [queue]=5435 [annotation]=5436 [public]=5437)
+CLUSTERS=(primary replica queue annotation public)
 
 die() { echo "dev-db: $*" >&2; exit 1; }
 as_pg() { runuser -u postgres -- "$@"; }
@@ -49,7 +53,7 @@ running() { as_pg "$PGBIN/pg_ctl" -D "$DATA/$1" status >/dev/null 2>&1; }
 [ -x "$PGBIN/initdb" ] || die "PostgreSQL $PG_MAJOR is not installed (apt-get install postgresql-$PG_MAJOR)"
 
 # Passwords persist in the env file, so re-running create keeps them.
-ROLES=(openxcms_migrate openxcms_processor openxcms_reader openxcms_api openxcms_delivery openxcms_replication openxcms_test openxcms_public openxcms_external openxcms_reader_api)
+ROLES=(openxcms_migrate openxcms_processor openxcms_reader openxcms_api openxcms_delivery openxcms_replication openxcms_test openxcms_public openxcms_external openxcms_reader_api openxcms_publication)
 load_env() { # read saved passwords, and generate any missing, in this shell
   if [ -f "$ENVFILE" ]; then set -a; . "$ENVFILE"; set +a; fi
   local r var
@@ -81,9 +85,12 @@ listen_addresses = '127.0.0.1'
 unix_socket_directories = '$SOCK'
 password_encryption = scram-sha-256
 synchronous_commit = on
-wal_level = replica
-max_wal_senders = 5
+wal_level = $( [ "$c" = primary ] && echo logical || echo replica )
+max_wal_senders = 10
 EOF
+  if [ "$c" = public ]; then # the public replica's subscription and its table copies
+    printf 'max_logical_replication_workers = 8\nmax_worker_processes = 16\n' >>"$dir/postgresql.conf"
+  fi
   echo "initialized $c"
 }
 
@@ -112,12 +119,56 @@ database() { # cluster database owner
     -c "ALTER SCHEMA public OWNER TO $owner"
 }
 
+# The primary publishes the public projection by logical replication (ADR
+# 0040). Clusters made before it need wal_level = logical and more WAL
+# senders; the standby must allow at least as many senders as the primary,
+# so it changes first. Each restarts once.
+ensure_logical() {
+  if [ "$(psql_su primary -d postgres -tAc 'SHOW wal_level')" != logical ]; then
+    if [ -f "$DATA/replica/PG_VERSION" ] && ! grep -q '^max_wal_senders = 10' "$DATA/replica/postgresql.conf"; then
+      printf '\n# OPEN x CMS development (ADR 0040)\nmax_wal_senders = 10\n' >>"$DATA/replica/postgresql.conf"
+      if running replica; then as_pg "$PGBIN/pg_ctl" -D "$DATA/replica" -l "$DATA/replica.log" -m fast -w restart >/dev/null; fi
+    fi
+    psql_su primary -d postgres -c "ALTER SYSTEM SET wal_level = logical" -c "ALTER SYSTEM SET max_wal_senders = 10"
+    as_pg "$PGBIN/pg_ctl" -D "$DATA/primary" -l "$DATA/primary.log" -m fast -w restart >/dev/null
+    echo "restarted primary with wal_level = logical"
+  fi
+  # The publication role may stream the publication only, never take a
+  # physical copy of the whole primary (logical replication connections do
+  # not match "replication" lines, so this line stops only physical ones).
+  local hba=$DATA/primary/pg_hba.conf line='host replication openxcms_publication all reject'
+  if ! grep -qxF "$line" "$hba"; then
+    as_pg sed -i "1i $line" "$hba"
+    psql_su primary -d postgres -tAc "SELECT pg_reload_conf()" >/dev/null
+  fi
+}
+
+# The public replica: its cluster, roles, and databases.
+ensure_public() {
+  ensure_logical
+  role primary openxcms_publication REPLICATION
+  init_one public
+  start_one public
+  role public openxcms_migrate; role public openxcms_test; role public openxcms_public
+  # Making a subscription needs pg_create_subscription (PostgreSQL 16+).
+  psql_su public -d postgres -c "GRANT pg_create_subscription TO openxcms_migrate, openxcms_test"
+  database public openxcms_public openxcms_migrate
+  database public openxcms_test openxcms_test
+}
+
+# The publication role's connection string to a primary database, for a
+# subscription.
+publication_source() { # database
+  printf 'host=127.0.0.1 port=%s dbname=%s user=openxcms_publication password=%s sslmode=disable' "${PORT[primary]}" "$1" "$(pw openxcms_publication)"
+}
+
 url() { # role cluster database
   printf 'postgres://%s:%s@127.0.0.1:%s/%s?sslmode=disable' "$1" "$(pw "$1")" "${PORT[$2]}" "$3"
 }
 
-migrate() { # set cluster database
-  (cd "$ROOT" && go run ./cmd/migrate -set "$1" -url "$(url openxcms_migrate "$2" "$3")" | tail -n 1)
+migrate() { # set cluster database [migrate flags]
+  local set=$1 c=$2 db=$3; shift 3
+  (cd "$ROOT" && go run ./cmd/migrate -set "$set" -url "$(url openxcms_migrate "$c" "$db")" "$@" | tail -n 1)
 }
 
 grants() {
@@ -200,6 +251,24 @@ grants() {
     -c "GRANT SELECT, UPDATE (next_seq) ON command_partition TO openxcms_delivery" \
     -c "DROP POLICY IF EXISTS command_mail_service ON command" \
     -c "CREATE POLICY command_mail_service ON command TO openxcms_delivery USING (command_type = 'service.record' AND authority = 'service:mail') WITH CHECK (command_type = 'service.record' AND authority = 'service:mail')"
+  # The publication role reads what the publication sends, to copy it to a
+  # new subscription, and nothing else (ADR 0040).
+  psql_su primary -d openxcms_primary \
+    -c "GRANT CONNECT ON DATABASE openxcms_primary TO openxcms_publication" \
+    -c "GRANT CONNECT ON DATABASE openxcms_test TO openxcms_publication" \
+    -c "GRANT USAGE ON SCHEMA public TO openxcms_publication" \
+    -c "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM openxcms_publication" \
+    -c "DO \$\$ DECLARE t text; BEGIN
+          FOR t IN SELECT tablename FROM pg_publication_tables WHERE pubname = 'openxcms_public' AND schemaname = 'public' LOOP
+            EXECUTE format('GRANT SELECT ON %I TO openxcms_publication', t);
+          END LOOP; END \$\$;"
+  # The public replica: the public role reads its tables, which are all
+  # there is (ADR 0040).
+  psql_su public -d openxcms_public \
+    -c "GRANT CONNECT ON DATABASE openxcms_public TO openxcms_public" \
+    -c "GRANT USAGE ON SCHEMA public TO openxcms_public" \
+    -c "GRANT SELECT ON ALL TABLES IN SCHEMA public TO openxcms_public" \
+    -c "REVOKE SELECT ON schema_migration FROM openxcms_public"
   # Annotation: written directly by the API (ADR 0018).
   psql_su annotation -d openxcms_annotation_court \
     -c "GRANT CONNECT ON DATABASE openxcms_annotation_court TO openxcms_api" \
@@ -223,6 +292,7 @@ PW_OPENXCMS_TEST=$(pw openxcms_test)
 PW_OPENXCMS_PUBLIC=$(pw openxcms_public)
 PW_OPENXCMS_EXTERNAL=$(pw openxcms_external)
 PW_OPENXCMS_READER_API=$(pw openxcms_reader_api)
+PW_OPENXCMS_PUBLICATION=$(pw openxcms_publication)
 # The processor, and only the processor, connects to the primary (ADR 0002).
 OPENXCMS_PRIMARY_URL=$(url openxcms_processor primary openxcms_primary)
 OPENXCMS_REPLICA_URL=$(url openxcms_reader replica openxcms_primary)
@@ -230,8 +300,9 @@ OPENXCMS_QUEUE_API_URL=$(url openxcms_api queue openxcms_queue)
 OPENXCMS_QUEUE_PROCESSOR_URL=$(url openxcms_processor queue openxcms_queue)
 OPENXCMS_QUEUE_DELIVERY_URL=$(url openxcms_delivery queue openxcms_queue)
 OPENXCMS_ANNOTATION_URL=$(url openxcms_api annotation openxcms_annotation_court)
-# The public API reads only the public projection, on the replica.
-OPENXCMS_PUBLIC_URL=$(url openxcms_public replica openxcms_primary)
+# The public API reads the public replica, which holds only the public
+# projection (ADR 0040).
+OPENXCMS_PUBLIC_URL=$(url openxcms_public public openxcms_public)
 # The external reader service (ADR 0030): external_* functions on the
 # replica, and its sessions and read audits in the queue database.
 OPENXCMS_EXTERNAL_URL=$(url openxcms_external replica openxcms_primary)
@@ -242,6 +313,9 @@ OPENXCMS_TEST_DATABASE_URL=$(url openxcms_test primary openxcms_test)
 OPENXCMS_TEST_REPLICA_URL=$(url openxcms_test replica openxcms_test)
 OPENXCMS_TEST_QUEUE_URL=$(url openxcms_test queue openxcms_test)
 OPENXCMS_TEST_ANNOTATION_URL=$(url openxcms_test annotation openxcms_test)
+# The public replica tests subscribe a schema of their own to the primary.
+OPENXCMS_TEST_PUBLIC_URL=$(url openxcms_test public openxcms_test)
+OPENXCMS_TEST_PUBLICATION_SOURCE='$(publication_source openxcms_test)'
 EOF
   echo "wrote $ENVFILE"
 }
@@ -264,6 +338,7 @@ create() {
   database primary openxcms_primary openxcms_migrate
   database queue openxcms_queue openxcms_migrate
   database annotation openxcms_annotation_court openxcms_migrate
+  ensure_public
   # Extensions the primary's migrations use, installed once in public.
   for db in openxcms_primary openxcms_test; do
     psql_su primary -d "$db" -c "CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public"
@@ -281,6 +356,16 @@ upgrade() {
   local oldbin=/usr/lib/postgresql/$old/bin keep=$DATA/pg$old
   [ -x "$oldbin/pg_ctl" ] || die "PostgreSQL $old's programs are needed to upgrade (apt-get install postgresql-$old)"
   [ ! -e "$keep" ] || die "$keep exists: an earlier upgrade's clusters; move or remove it"
+  # The public replica is made again from the projection, so its
+  # subscription and slot go first: a logical slot left on the primary would
+  # stop pg_upgrade.
+  if as_pg "$oldbin/pg_ctl" -D "$DATA/public" status >/dev/null 2>&1; then
+    as_pg "$oldbin/pg_ctl" -D "$DATA/public" -m fast -w stop >/dev/null && echo "stopped public (PostgreSQL $old)"
+  fi
+  if as_pg "$oldbin/pg_ctl" -D "$DATA/primary" status >/dev/null 2>&1; then
+    psql_su primary -d postgres -tAc "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_type = 'logical'" >/dev/null
+  fi
+  rm -rf "$DATA/public"
   for c in replica primary queue annotation; do
     if as_pg "$oldbin/pg_ctl" -D "$DATA/$c" status >/dev/null 2>&1; then
       as_pg "$oldbin/pg_ctl" -D "$DATA/$c" -m fast -w stop >/dev/null && echo "stopped $c (PostgreSQL $old)"
@@ -315,6 +400,7 @@ upgrade() {
   for c in primary queue annotation; do
     as_pg "$PGBIN/vacuumdb" -h "$SOCK" -p "${PORT[$c]}" --all --analyze-in-stages --missing-stats-only >/dev/null
   done
+  run_migrations # makes the public replica again, and subscribes it
   echo "upgraded to PostgreSQL $PG_MAJOR; the PostgreSQL $old clusters are kept in $keep until you remove them"
 }
 
@@ -323,17 +409,22 @@ run_migrations() {
   role primary openxcms_public # added with the public projection (ADR 0028)
   role primary openxcms_external; role queue openxcms_reader_api # added with the external reader service (ADR 0030)
   write_env
-  migrate primary primary openxcms_primary
+  ensure_public # added with the public replica (ADR 0040)
+  write_env
+  migrate primary primary openxcms_primary -publish
   if [ "${OPENXCMS_ENV:-}" = DEV ]; then OPENXCMS_ENV=DEV migrate dev-seed primary openxcms_primary; fi
   migrate queue queue openxcms_queue
   migrate annotation annotation openxcms_annotation_court
+  migrate public public openxcms_public
   grants
+  # Subscribed after the grants, so the first copy may read the projection.
+  migrate public public openxcms_public -subscribe "$(publication_source openxcms_primary)"
 }
 
 case "${1:-}" in
   create) create ;;
   start) for c in "${CLUSTERS[@]}"; do [ -d "$DATA/$c" ] && start_one "$c"; done ;;
-  stop) for c in replica primary queue annotation; do
+  stop) for c in public replica primary queue annotation; do
           running "$c" && as_pg "$PGBIN/pg_ctl" -D "$DATA/$c" -m fast -w stop >/dev/null && echo "stopped $c"
         done; true ;;
   status) for c in "${CLUSTERS[@]}"; do
@@ -344,5 +435,5 @@ case "${1:-}" in
   upgrade) upgrade ;;
   destroy) [ "${2:-}" = --yes ] || die "destroy deletes every development database; add --yes"
            "$0" stop; rm -rf "$DATA" "$ENVFILE"; echo "removed $DATA and $ENVFILE (objects kept in $OBJECTS)" ;;
-  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

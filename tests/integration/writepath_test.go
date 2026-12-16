@@ -38,6 +38,8 @@ type writePath struct {
 	replica *store.Replica
 	queue   *store.Queue
 	annot   *store.Annotation // the court's annotation database, when OPENXCMS_TEST_ANNOTATION_URL is set
+	public  *store.Public     // the public replica, once subscribePublicReplica sets it
+	schema  string            // the test's own schema, the same name on every database
 	objects objstore.Dir
 	lib     *forms.Library
 	proc    *processor.Processor
@@ -75,7 +77,7 @@ func newWritePath(t *testing.T) *writePath {
 	setup("OPENXCMS_TEST_DATABASE_URL", "primary", "dev-seed")
 	setup("OPENXCMS_TEST_QUEUE_URL", "queue")
 	o := store.Options{SearchPath: schema + ", public"}
-	wp := &writePath{ctx: ctx, objects: objstore.Dir{Root: t.TempDir()}}
+	wp := &writePath{ctx: ctx, objects: objstore.Dir{Root: t.TempDir()}, schema: schema}
 	var err error
 	if wp.primary, err = store.OpenPrimary(ctx, os.Getenv("OPENXCMS_TEST_DATABASE_URL"), o); err != nil {
 		t.Fatal(err)

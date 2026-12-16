@@ -858,6 +858,17 @@
           ]
         },
         {
+          "title": "The public replica",
+          "type": "Markdown",
+          "filename": "docs/public-replica.md",
+          "description": "The portal reads a separate server that receives only the public projection's tables and columns from the primary by logical replication: what crosses, the steps to set it up, and the open work.",
+          "tags": [
+            "replicas",
+            "portal",
+            "logical replication"
+          ]
+        },
+        {
           "title": "Data conversion",
           "type": "Markdown",
           "filename": "docs/data-conversion.md",
@@ -1213,6 +1224,13 @@
             "replicas",
             "read path"
           ]
+        },
+        {
+          "title": "0040. Serve the portal from a public replica that holds only the projection",
+          "type": "Markdown",
+          "filename": "docs/adr/0040-public-replica-by-logical-replication.md",
+          "description": "The public replica becomes a logical subscriber to a publication of the four public_* tables, so the court record is not on the server the public uses.",
+          "tags": ["ADR", "replicas", "portal"]
         },
         {
           "title": "0039. Practice areas deepen alongside the pilot",
