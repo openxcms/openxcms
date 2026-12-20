@@ -2,6 +2,7 @@ package binder
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -155,13 +156,52 @@ func TestBadCatalogsAreRefused(t *testing.T) {
 		"image of a document": {`{"title":"x","type":"Image","filename":"doc.md"}`, ".svg or .png"},
 		"html of a document":  {`{"title":"x","type":"HTML","filename":"doc.md"}`, ".html file"},
 		"valid tile":          {`{"title":"x","type":"Markdown","filename":"doc.md"}`, ""},
+		"valid link tile":     {`{"title":"x","type":"Link","href":"../config/"}`, ""},
+		"outside link":        {`{"title":"x","type":"Link","href":"https://example.invalid/"}`, "another part of this site"},
+		"rooted link":         {`{"title":"x","type":"Link","href":"/config/"}`, "another part of this site"},
+		"script link":         {`{"title":"x","type":"Link","href":"javascript:alert(1)"}`, "another part of this site"},
+		"deep link":           {`{"title":"x","type":"Link","href":"../../etc/"}`, "another part of this site"},
+		"link with a file":    {`{"title":"x","type":"Link","href":"../config/","filename":"doc.md"}`, "no filename"},
+		"href on a document":  {`{"title":"x","type":"Markdown","filename":"doc.md","href":"../config/"}`, "only a Link tile"},
 		"valid html tile":     {`{"title":"x","type":"HTML","filename":"page.html"}`, ""},
 	} {
 		catalog := filepath.Join(dir, name+".json")
-		os.WriteFile(catalog, []byte(`{"groups":[{"label":"G","tiles":[`+tc.tile+`]}]}`), 0o644)
+		os.WriteFile(catalog, []byte(`{"groups":[{"label":"G","tiles":[`+tc.tile+`,{"title":"d","type":"Markdown","filename":"doc.md"}]}]}`), 0o644)
 		_, err := Load(dir, catalog)
 		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 			t.Errorf("%s: %v, want %q", name, err, tc.want)
 		}
+	}
+}
+
+// The Configuration group is one tile, a link to the configuration area at
+// /config/: the court's configuration files are shown there, not here.
+func TestConfigurationIsALink(t *testing.T) {
+	raw, _ := os.ReadFile("../../docs/binder.json")
+	var c struct {
+		Groups []struct {
+			Label string
+			Tiles []struct{ Title, Type, Href, Filename string }
+		}
+	}
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, g := range c.Groups {
+		if g.Label != "Configuration" {
+			continue
+		}
+		found = true
+		if len(g.Tiles) != 1 || g.Tiles[0].Title != "Configuration" || g.Tiles[0].Type != "Link" || g.Tiles[0].Href != "../config/" || g.Tiles[0].Filename != "" {
+			t.Errorf("the Configuration group is %+v", g.Tiles)
+		}
+	}
+	if !found {
+		t.Error("no Configuration group")
+	}
+	page, _ := web.ReadFile("web/index.html")
+	if !bytes.Contains(page, []byte("function isLink(tile)")) {
+		t.Error("the page does not draw Link tiles")
 	}
 }

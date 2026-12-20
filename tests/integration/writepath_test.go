@@ -44,6 +44,8 @@ type writePath struct {
 	lib     *forms.Library
 	proc    *processor.Processor
 	apiBase string // set by startAPI
+	// apiNow is the API's clock, if a test moves it with the processor's; nil is the wall clock.
+	apiNow func() time.Time
 }
 
 func newWritePath(t *testing.T) *writePath {

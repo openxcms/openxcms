@@ -96,10 +96,11 @@ Each pane has an `id`, a `type`, a `label` (its accessible name), and a `source`
 
 | Type | Data from `source` | Spec keys |
 | --- | --- | --- |
-| `nav` | An array of folders | `item: { id, label, count, icon }` templates, optional `groupBy` and `filters`. The first item is selected on load. |
+| `nav` | An array of folders, or none with fixed `items` | `item: { id, label, count, icon }` templates, optional `groupBy` and `filters`. The first item is selected on load. With `items: [{ id, label, group, icon }]` in place of a `source`, the entries are given in the spec and translated with it, such as the report catalog. |
 | `list` | An array of rows | `row: { primary, secondary, preview, meta, bold, flags, badges }`, optional `groupBy` and `empty`. Each row's `id` field identifies it. |
 | `calendar` | `{ week, items }` for the week from `?week=YYYY-MM-DD`, or the current week without it | `calendar: { start, days, firstHour, lastHour, minutes }` and `row: { primary, secondary }`, optional `empty`. A week grid: a column per day from `week`, a row per hour, each item at its `start` in the court's time zone, drawn `minutes` long; items at the same time share the column. Items outside the hours are listed under the grid. Previous week, This week, and Next week buttons reload the source. Items are options of a listbox in time order (arrow keys, Home, End), chosen like a list's rows. The source has no query of its own. |
 | `detail` | One object | `header: { title, subtitle, chips }`, `actions` (command ids), `sections`, optional `empty`. |
+| `report` | One report: `{ asOf, stats, series, rows, total, shown }` | `reports`, one for each item of the `nav` pane before it, optional `empty`. See [Reports](#reports). |
 
 A nav pane immediately before a list can define `filters.fields`. Each control has a label, a query parameter `name`, a record `field`, and a type of `from`, `to`, or `select`. The `filters.optionsSource` returns choices keyed by record field. Changing a control sends all active parameters to both pane sources. The API counts and lists cases visible to the user that meet every criterion. Filing date bounds are inclusive. [Case list API](../schemas/case-lists.openapi.yaml)
 
@@ -134,6 +135,16 @@ A detail pane's **`annotations: { field, table }`** says where the record's anno
 ### Dashboards
 
 A pane of type **`tiles`** (no `source`) shows a grid of cards, each with its own data: `{ id, title, icon, view, source, limit, empty, groupBy, item: { primary, secondary, meta, icon, bold }, open }`. A tile may instead have **`commands`** (command ids, no `source` or `item`): a card of large buttons for everyday processes, each with its icon, label, and shortcut. Each command must need no selected record: it opens a view, runs a built-in action, or opens a page (`api` commands and commands with `enabledWhen` are refused). Buttons the user's roles do not allow are left out, and a tile left with none is not shown. The clerk dashboard opens with **Quick actions**: New filing, Open case, Review filings, Hearing calendar, and Take a payment. The examiner gets Open case, Review filings, and Hearing calendar; the judge, Open case and Hearing calendar. A tile's title opens `view`; each line opens its item through the `open` targets. With `groupBy` (a field path), the items follow a heading for each value of that field, indented under it, in the order the source gives them. Tiles reload when the server reports their source changed. Each role starts on its `startView` (see [Roles](#roles)); clerks and examiners start on the Dashboard.
+
+### Reports
+
+A pane of type **`report`** follows a `nav` pane with fixed `items` and has one entry in `reports` for each item, by `id`. Its title is the item's label. Each report is `{ id, description, stats, charts, listing }`:
+
+- `stats: [{ label, value, hint, tone }]` are the dashboard's figures. `value` and `hint` are templates, such as `{stats.rate|percent}`. An empty value shows a dash.
+- `charts: [{ title, type, items, label, value | series, format }]` are bar charts. `type: bars` runs a bar across for each point; `type: columns` stands one up for each, as a time series does. `items` is the field path of the points, `label` a template for each point, and `value` the field of its value. With `series: [{ label, value }]` (up to three), each point has several values, drawn in their own colors with a legend. `format` is `number` (the default) or `percent`.
+- `listing` is a `table` section: `{ type: table, title, rows, columns, empty }`. Its columns may `open` the record a row names.
+
+The user switches between **Dashboard** and **Listing** with tabs (a `tablist`, with arrow keys), and the choice is kept for each report. In a chart, each point is a list item named by its label and values, so a screen reader reads the chart as a list. **Download CSV** loads the source with `?rows=all` and saves the listing's columns, as shown. The clerk workspace's Reports view and its ten reports are described in [reports](reports.md).
 
 ### Roles
 
@@ -190,6 +201,8 @@ Text that shows data is a template: literal text with `{field}` or `{field|forma
 | `time` | An instant | 8:14 AM in the court's time zone |
 | `money` | `{ amount, currency }` in minor units, or an integer in `app.currency` | $435.00 |
 | `number` | A number | Locale-formatted |
+| `percent` | A fraction, such as `0.97` | 97% (at most one decimal) |
+| `month` | `2027-03` | Mar 2027 |
 
 Missing values render as empty text. Separators left dangling at the ends are trimmed.
 

@@ -25,7 +25,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 	eventually(t, judge, "hearings first", `!document.getElementById('view-hearings').hidden && document.documentElement.dataset.role === 'judge'`, 3*time.Second)
 	var rail []string
 	run(t, judge, chromedp.Evaluate(visibleRail, &rail))
-	want := []string{"dashboard@4@Ctrl+Shift+1", "cases@52@Ctrl+Shift+2", "parties@100@Ctrl+Shift+3", "hearings@148@Ctrl+Shift+4", "week@196@Ctrl+Shift+5", "messages@244@Ctrl+Shift+6"}
+	want := []string{"dashboard@4@Ctrl+Shift+1", "cases@52@Ctrl+Shift+2", "parties@100@Ctrl+Shift+3", "hearings@148@Ctrl+Shift+4", "week@196@Ctrl+Shift+5", "reports@244@Ctrl+Shift+6", "messages@292@Ctrl+Shift+7"}
 	if strings.Join(rail, " ") != strings.Join(want, " ") {
 		t.Fatalf("judge rail %v, want %v (no gaps, shortcuts renumbered)", rail, want)
 	}
@@ -53,7 +53,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 	// The View menu lists only the judge's views.
 	var viewMenu []string
 	run(t, judge, chromedp.Evaluate(`[...document.querySelectorAll('#menu-view .menu-item:not([hidden])')].map(n => n.dataset.command)`, &viewMenu))
-	if strings.Join(viewMenu, ",") != "go.dashboard,go.cases,go.parties,go.hearings,go.week,go.messages,app.theme" {
+	if strings.Join(viewMenu, ",") != "go.dashboard,go.cases,go.parties,go.hearings,go.week,go.reports,go.messages,app.theme" {
 		t.Fatalf("View menu %v", viewMenu)
 	}
 	// A hearing's actions keep Continue; Set hearing is nowhere (the Case
@@ -91,7 +91,7 @@ func TestClerkWorkspaceHasTheQueue(t *testing.T) {
 	clerk := browser(t, base, rosaID)
 	var rail []string
 	run(t, clerk, chromedp.Evaluate(visibleRail, &rail))
-	if len(rail) != 8 || !strings.HasPrefix(rail[1], "queues@52@Ctrl+Shift+2") {
+	if len(rail) != 9 || !strings.HasPrefix(rail[1], "queues@52@Ctrl+Shift+2") || !strings.HasPrefix(rail[7], "reports@340@Ctrl+Shift+8") {
 		t.Fatalf("clerk rail %v", rail)
 	}
 	bar := actionsOf(t, clerk, "queues")
@@ -185,9 +185,9 @@ func TestStaffWorkspaces(t *testing.T) {
 		rail                      []string
 	}{
 		{"court investigator", "9a4c7e21-3b5d-4f68-8c1a-2e7f4b9d0c44", "court_investigator", "cases",
-			[]string{"dashboard", "cases", "parties", "hearings", "week", "messages"}},
+			[]string{"dashboard", "cases", "parties", "hearings", "week", "reports", "messages"}},
 		{"courtroom clerk", "e2b8d4f6-6c1a-4d3e-9f5b-7a0c3e8d1b55", "courtroom_clerk", "hearings",
-			[]string{"dashboard", "cases", "parties", "hearings", "week", "messages"}},
+			[]string{"dashboard", "cases", "parties", "hearings", "week", "reports", "messages"}},
 		{"fiscal clerk", "4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "fiscal_clerk", "payments",
 			[]string{"dashboard", "cases", "parties", "payments", "messages"}},
 	} {

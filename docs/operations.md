@@ -10,6 +10,7 @@
 | Synchronous standby | Failover copy of the primary | Takes no reads. Promoted with fencing of the old primary. |
 | Queue database | Commands, outcomes, deliveries | Separate PostgreSQL instance. On the critical path for every write. |
 | Annotation databases | Notes, flags, annotations, bookmarks | One per organization (the court's staff; each law firm or agency), not the court record. Written directly by the API ([ADR 0018](adr/0018-annotation-databases.md)). Not on the court-record write path. |
+| Configuration database | The deployment's settings and their history | Its own PostgreSQL server, `config`. Viewed and changed at `/config/` ([configuration area](configuration-area.md), [ADR 0041](adr/0041-configuration-area-and-database.md)). Not the court record. Changes are recorded, then applied by the deployment. |
 | Object storage | Document bytes | Object lock (WORM) enabled. |
 | `api`, `processor`, `delivery` | Stateless | Scale horizontally. Processors coordinate through partition advisory locks. |
 

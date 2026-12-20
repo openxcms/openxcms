@@ -31,6 +31,8 @@ var Icons = map[string]string{
 	"bell":         `<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>`,
 	"mail":         `<path d="M3 6h18v12H3Z"/><path d="M3 7l9 6 9-6"/>`,
 	"chart":        `<path d="M4 20h16M7 16v-5M12 16V7M17 16V9"/>`,
+	"list":         `<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="17.5" r="1"/>`,
+	"download":     `<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>`,
 	"filter":       `<path d="M4 5h16l-6 7.5V19l-4 2v-8.5Z"/>`,
 	"chevronDown":  `<path d="M6 9l6 6 6-6"/>`,
 	"chevronRight": `<path d="M9 6l6 6-6 6"/>`,

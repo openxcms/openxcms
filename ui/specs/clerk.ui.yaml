@@ -40,6 +40,7 @@ shell:
         - command: go.hearings
         - command: go.week
         - command: go.payments
+        - command: go.reports
         - command: go.messages
         - separator: true
         - command: app.theme
@@ -106,6 +107,7 @@ shell:
     - { id: hearings, icon: calendar, label: Hearings, view: hearings }
     - { id: week, icon: grid, label: Hearing week, view: week }
     - { id: payments, icon: cash, label: Payments, view: payments }
+    - { id: reports, icon: chart, label: Reports, view: reports }
     - id: messages
       icon: chat
       label: Messages
@@ -138,6 +140,7 @@ commands:
   go.hearings: { label: Hearings, icon: calendar, view: hearings }
   go.week: { label: Hearing week, icon: grid, view: week }
   go.payments: { label: Payments, icon: cash, view: payments }
+  go.reports: { label: Reports, icon: chart, view: reports }
   go.messages: { label: Messages, icon: chat, view: messages }
 
   # Built-in actions
@@ -1147,6 +1150,257 @@ views:
               - { label: Date, value: "{date|date}", width: 116 }
               - { label: Transaction, value: "{text}" }
               - { label: Amount, value: "{amount|money}", width: 100, align: end }
+
+  # Reports (ADR 0042): each report is one answer from the API, viewed as a
+  # dashboard (its figures and charts) or as a listing (its rows), which
+  # can be downloaded. The figures come from the reporting replica.
+  reports:
+    label: Reports
+    panes:
+      - id: catalog
+        type: nav
+        label: Reports
+        width: 250
+        groupBy: group
+        item: { id: "{id}", label: "{label}", icon: "{icon}" }
+        items:
+          - { id: caseload, label: Active caseload, group: Caseload, icon: folder }
+          - { id: filings, label: New filings, group: Caseload, icon: inbox }
+          - { id: pendingAge, label: Age of pending cases, group: Caseload, icon: clock }
+          - { id: clearance, label: Clearance rate, group: Court performance, icon: check }
+          - { id: timeToDisposition, label: Time to disposition, group: Court performance, icon: clock }
+          - { id: hearingCertainty, label: Hearing date certainty, group: Court performance, icon: calendar }
+          - { id: upcomingHearings, label: Upcoming hearings, group: Calendar, icon: calendar }
+          - { id: judgeWorkload, label: Judicial workload, group: Calendar, icon: people }
+          - { id: guardianship, label: Guardianships and conservatorships, group: Practice areas, icon: person }
+          - { id: protectiveOrders, label: Protective orders in force, group: Practice areas, icon: flag }
+
+      - id: report
+        type: report
+        label: Report
+        source: "/api/v1/reports/{catalog.selected.id}"
+        empty: Choose a report
+        reports:
+          - id: caseload
+            description: Cases filed and not yet disposed, by practice area, status, and county.
+            stats:
+              - { label: Active cases, value: "{stats.active|number}" }
+              - { label: Opened in the last 30 days, value: "{stats.opened30|number}" }
+              - { label: Disposed in the last 30 days, value: "{stats.disposed30|number}" }
+              - { label: Confidential, value: "{stats.confidential|number}" }
+            charts:
+              - { title: By practice area, type: bars, items: series.byPractice, label: "{label}", value: value }
+              - { title: By status, type: bars, items: series.byStatus, label: "{label}", value: value }
+              - { title: By county, type: bars, items: series.byCounty, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Active cases, newest first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Caption, value: "{caption}" }
+                - { label: Practice area, value: "{practice}", width: 150 }
+                - { label: Status, value: "{status}", width: 140 }
+                - { label: Filed, value: "{filed|date}", width: 110 }
+                - { label: Days pending, value: "{ageDays|number}", width: 100, align: end }
+
+          - id: filings
+            description: Cases filed in the last twelve months, by month and practice area, against the twelve months before.
+            stats:
+              - { label: Filed in the last 12 months, value: "{stats.last12|number}" }
+              - { label: The 12 months before, value: "{stats.prior12|number}" }
+              - { label: Change, value: "{stats.change|percent}" }
+              - { label: This month so far, value: "{stats.thisMonth|number}" }
+            charts:
+              - { title: Filings by month, type: columns, items: series.byMonth, label: "{label|month}", value: value }
+              - { title: By practice area, type: bars, items: series.byPractice, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Cases filed in the last 12 months, newest first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Caption, value: "{caption}" }
+                - { label: Practice area, value: "{practice}", width: 150 }
+                - { label: Case type, value: "{caseType}", width: 170 }
+                - { label: Judge, value: "{judge}", width: 150 }
+                - { label: Filed, value: "{filed|date}", width: 110 }
+
+          - id: pendingAge
+            description: How long the active cases have been pending since filing (CourTools measure 4).
+            stats:
+              - { label: Active cases, value: "{stats.active|number}" }
+              - { label: Median days pending, value: "{stats.medianDays|number}" }
+              - { label: Pending over a year, value: "{stats.overYear|number}", hint: "{stats.overYearShare|percent} of active cases", tone: warning }
+              - { label: "Oldest, in days", value: "{stats.oldestDays|number}" }
+            charts:
+              - { title: Active cases by age, type: columns, items: series.byAge, label: "{label}", value: value }
+              - { title: Median days pending by practice area, type: bars, items: series.medianByPractice, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Active cases, oldest first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Caption, value: "{caption}" }
+                - { label: Practice area, value: "{practice}", width: 150 }
+                - { label: Status, value: "{status}", width: 140 }
+                - { label: Filed, value: "{filed|date}", width: 110 }
+                - { label: Days pending, value: "{ageDays|number}", width: 100, align: end }
+
+          - id: clearance
+            description: Cases disposed as a share of cases filed, by month over the last twelve (CourTools measure 2). Below 100%, the pending caseload grows.
+            stats:
+              - { label: "Clearance rate, 12 months", value: "{stats.rate|percent}" }
+              - { label: Filed, value: "{stats.filed|number}" }
+              - { label: Disposed, value: "{stats.disposed|number}" }
+              - { label: Caseload change, value: "{stats.net|number}" }
+            charts:
+              - title: Filed and disposed by month
+                type: columns
+                items: series.byMonth
+                label: "{label|month}"
+                series:
+                  - { label: Filed, value: filed }
+                  - { label: Disposed, value: disposed }
+              - { title: Clearance rate by practice area, type: bars, items: series.rateByPractice, label: "{label}", value: value, format: percent }
+            listing:
+              type: table
+              title: By month, latest first
+              rows: rows
+              columns:
+                - { label: Month, value: "{month|month}" }
+                - { label: Filed, value: "{filed|number}", width: 110, align: end }
+                - { label: Disposed, value: "{disposed|number}", width: 110, align: end }
+                - { label: Clearance rate, value: "{rate|percent}", width: 130, align: end }
+
+          - id: timeToDisposition
+            description: Days from filing to disposition for the cases disposed in the last twelve months (CourTools measure 3).
+            stats:
+              - { label: Disposed in the last 12 months, value: "{stats.disposed|number}" }
+              - { label: Median days, value: "{stats.medianDays|number}" }
+              - { label: "90th percentile, in days", value: "{stats.p90Days|number}" }
+              - { label: Disposed within a year, value: "{stats.within365|percent}" }
+            charts:
+              - { title: Median days by practice area, type: bars, items: series.medianByPractice, label: "{label}", value: value }
+              - { title: Cases by time to disposition, type: columns, items: series.byDuration, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Cases disposed in the last 12 months, latest first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Caption, value: "{caption}" }
+                - { label: Practice area, value: "{practice}", width: 150 }
+                - { label: Filed, value: "{filed|date}", width: 110 }
+                - { label: Disposed, value: "{disposed|date}", width: 110 }
+                - { label: Days, value: "{days|number}", width: 80, align: end }
+
+          - id: hearingCertainty
+            description: Of the hearings set for the last 90 days, the share held on the day set, and those continued or vacated (CourTools measure 5).
+            stats:
+              - { label: Hearings with an outcome, value: "{stats.hearings|number}" }
+              - { label: Held as set, value: "{stats.certainty|percent}" }
+              - { label: Continued, value: "{stats.continued|number}", tone: warning }
+              - { label: Vacated, value: "{stats.vacated|number}" }
+            charts:
+              - { title: By outcome, type: bars, items: series.byStatus, label: "{label}", value: value }
+              - { title: "Held as set, by hearing type", type: bars, items: series.certaintyByType, label: "{label}", value: value, format: percent }
+            listing:
+              type: table
+              title: Hearings continued or vacated, latest first
+              rows: rows
+              columns:
+                - { label: Set for, value: "{start|datetime}", width: 180 }
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Hearing, value: "{hearingType}" }
+                - { label: Courtroom, value: "{courtroom}", width: 100 }
+                - { label: Outcome, value: "{statusLabel}", width: 110 }
+
+          - id: upcomingHearings
+            description: The hearings set for today and the next thirteen days, by day, courtroom, and hearing type.
+            stats:
+              - { label: Hearings, value: "{stats.hearings|number}" }
+              - { label: Today, value: "{stats.today|number}" }
+              - { label: Courtrooms, value: "{stats.courtrooms|number}" }
+              - { label: Cases, value: "{stats.cases|number}" }
+            charts:
+              - { title: Hearings by day, type: columns, items: series.byDay, label: "{label|date}", value: value }
+              - { title: By courtroom, type: bars, items: series.byCourtroom, label: "{label}", value: value }
+              - { title: By hearing type, type: bars, items: series.byType, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Hearings in time order
+              rows: rows
+              columns:
+                - { label: Time, value: "{start|datetime}", width: 180 }
+                - { label: Courtroom, value: "{courtroom}", width: 100 }
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Hearing, value: "{hearingType}" }
+                - { label: Status, value: "{statusLabel}", width: 110 }
+
+          - id: judgeWorkload
+            description: Each judge's active cases, filings and dispositions over twelve months, and hearings set for the next thirty days.
+            stats:
+              - { label: Judges, value: "{stats.judges|number}" }
+              - { label: Active cases, value: "{stats.active|number}" }
+              - { label: Average per judge, value: "{stats.averageActive|number}" }
+              - { label: Most for one judge, value: "{stats.mostActive|number}" }
+            charts:
+              - { title: Active cases by judge, type: bars, items: series.activeByJudge, label: "{label}", value: value }
+              - { title: Hearings in the next 30 days, type: bars, items: series.hearingsByJudge, label: "{label}", value: value }
+            listing:
+              type: table
+              title: By judge, most active cases first
+              rows: rows
+              columns:
+                - { label: Judge, value: "{judge}" }
+                - { label: Active, value: "{active|number}", width: 90, align: end }
+                - { label: "Filed, 12 months", value: "{filed|number}", width: 130, align: end }
+                - { label: "Disposed, 12 months", value: "{disposed|number}", width: 150, align: end }
+                - { label: Clearance, value: "{clearance|percent}", width: 100, align: end }
+                - { label: "Hearings, 30 days", value: "{hearings30|number}", width: 140, align: end }
+
+          - id: guardianship
+            description: The active guardianship and conservatorship cases, the pilot's practice area, each with its next hearing.
+            stats:
+              - { label: Active cases, value: "{stats.active|number}" }
+              - { label: Hearings in the next 90 days, value: "{stats.hearings90|number}" }
+              - { label: No hearing set, value: "{stats.noHearing|number}", tone: warning }
+            charts:
+              - { title: By status, type: bars, items: series.byStatus, label: "{label}", value: value }
+              - { title: By county, type: bars, items: series.byCounty, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Active cases, next hearing first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Caption, value: "{caption}" }
+                - { label: Status, value: "{status}", width: 150 }
+                - { label: Next hearing, value: "{nextHearing|datetime}", width: 180 }
+                - { label: Hearing, value: "{nextHearingType}", width: 220 }
+
+          - id: protectiveOrders
+            description: The protective orders in force, soonest to expire first.
+            stats:
+              - { label: In force, value: "{stats.inForce|number}" }
+              - { label: Expiring in 30 days, value: "{stats.expiring30|number}", tone: warning }
+              - { label: Temporary, value: "{stats.temporary|number}" }
+            charts:
+              - { title: By order type, type: bars, items: series.byType, label: "{label}", value: value }
+              - { title: By status, type: bars, items: series.byStatus, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Orders in force, soonest to expire first
+              rows: rows
+              columns:
+                - { label: Order, value: "{number}", width: 150 }
+                - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Order type, value: "{orderType}" }
+                - { label: Status, value: "{status}", width: 100 }
+                - { label: Expires, value: "{expires|date}", width: 110 }
+                - { label: Days left, value: "{daysLeft|number}", width: 90, align: end }
 
   messages:
     label: Messages

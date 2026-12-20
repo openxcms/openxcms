@@ -75,7 +75,7 @@ func TestMigrationsAndDevSeed(t *testing.T) {
 	apply(t, ctx, conn, "primary")
 	apply(t, ctx, conn, "dev-seed")
 
-	for table, want := range map[string]int{"app_user": 11, "app_group": 5, "user_group": 6, "group_role": 4, "court": 1, "message": 2, "user_permission": 2, "user_role": 10} {
+	for table, want := range map[string]int{"app_user": 11, "app_group": 6, "user_group": 7, "group_role": 5, "court": 1, "message": 2, "user_permission": 2, "user_role": 10} {
 		var n int
 		if err := conn.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -118,8 +118,8 @@ func TestMigrationsAndDevSeed(t *testing.T) {
 			UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id = $1) r`, daniel).Scan(&held); err != nil {
 		t.Fatal(err)
 	}
-	if held != "configuration_manager,examiner,hearing_coordinator" {
-		t.Errorf("Daniel holds %q, want configuration_manager,examiner,hearing_coordinator", held)
+	if held != "configuration_manager,deployment_manager,examiner,hearing_coordinator" {
+		t.Errorf("Daniel holds %q, want configuration_manager,deployment_manager,examiner,hearing_coordinator", held)
 	}
 }
 

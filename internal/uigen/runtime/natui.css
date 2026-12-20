@@ -307,3 +307,22 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .cal-nav:hover rect { fill: var(--hover); }
 .cal-nav:focus-visible rect { stroke: var(--focus); stroke-width: 2; }
 .cal-nav text { fill: var(--text); font-size: 12px; }
+
+/* Reports (ADR 0042): tabs for the dashboard and the listing, figures, and charts.
+   Series colors are text tokens, so bars keep 3:1 or better on the card in both themes. */
+.report-asof, .report-count, .stat-label, .stat-hint, .chart-legend { fill: var(--text-muted); font-size: 12px; }
+.report-tab text { fill: var(--text-muted); }
+.report-tab use { color: var(--text-muted); }
+.report-tab.on text { fill: var(--text); font-weight: 600; }
+.report-tab.on use { color: var(--accent); }
+.report-tab-mark { fill: transparent; }
+.report-tab.on .report-tab-mark { fill: var(--accent); }
+.report-download use { color: var(--accent); }
+.stat-value { font-size: 28px; font-weight: 600; }
+.report-stat .tone-neutral { color: var(--text); }
+.chart-label { fill: var(--text); font-size: 12px; }
+.chart-value { fill: var(--text-muted); font-size: 12px; }
+.chart-axis { stroke: var(--border); }
+.bar.series-0 { fill: var(--accent); }
+.bar.series-1 { fill: var(--success); }
+.bar.series-2 { fill: var(--warning); }

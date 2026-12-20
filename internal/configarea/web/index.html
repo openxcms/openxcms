@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Configuration · OPEN x CMS</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="config.css">
+<script src="config.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="bar">
+    <p class="brand"><a href="../try/" id="brand-link"><span id="brand-name">OPEN x CMS</span></a> <span id="brand-label">Configuration</span></p>
+    <div class="who" id="who" hidden>
+      <span id="who-name"></span>
+      <span class="who-role" id="who-role"></span>
+      <label class="dev-switch" id="dev-switch" hidden>
+        <span class="visually-hidden">Development user</span>
+        <select id="dev-user"></select>
+      </label>
+      <button class="control" type="button" id="sign-out">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <p class="notice" id="notice" hidden></p>
+
+  <section class="sign-in" id="sign-in" aria-labelledby="sign-in-title" hidden>
+    <h1 id="sign-in-title">Sign in to see the configuration</h1>
+    <p id="sign-in-text">Court staff may view the configuration. Deployment managers may change it.</p>
+    <div id="dev-users" class="dev-users" hidden>
+      <p>Development: choose a fictional user. Daniel Whitfield is a deployment manager.</p>
+      <ul id="dev-user-list"></ul>
+    </div>
+  </section>
+
+  <div id="dashboard" hidden>
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
+      </svg>
+      <input type="search" id="search" placeholder="Search…" aria-label="Search settings" autocomplete="off">
+    </label>
+    <p class="visually-hidden" id="search-status" role="status"></p>
+    <div class="groups" id="groups"></div>
+  </div>
+
+  <div class="detail-layout" id="detail" hidden>
+    <nav class="item-nav" id="item-nav" aria-label="Areas and items"></nav>
+    <article class="item" id="item" aria-labelledby="item-title">
+      <p><a href="#" id="back" class="back">All configuration</a></p>
+      <h1 id="item-title"></h1>
+      <p class="summary" id="item-summary"></p>
+      <dl class="facts" id="item-facts"></dl>
+      <section class="file" id="file" aria-labelledby="file-title" hidden>
+        <h2 id="file-title">File</h2>
+        <p class="readonly-note">Read-only. A configuration file is changed by review where it is kept, such as the court's configuration pack, not here.</p>
+        <pre class="file-text" id="file-text" tabindex="0" role="region"></pre>
+      </section>
+      <form id="item-form" novalidate>
+        <div class="item-actions">
+          <button class="control" type="button" id="edit" hidden>Edit</button>
+          <p class="readonly-note" id="readonly-note" hidden>You may view these settings. A deployment manager may change them.</p>
+        </div>
+        <div id="sections"></div>
+        <div class="save-bar" id="save-bar" hidden>
+          <label class="reason">Reason for the change <span aria-hidden="true">(required)</span>
+            <textarea id="reason" rows="2" maxlength="500" required aria-describedby="reason-error"></textarea>
+          </label>
+          <p class="field-error" id="reason-error"></p>
+          <div class="save-actions">
+            <button class="control primary" type="submit" id="save">Save changes</button>
+            <button class="control" type="button" id="cancel">Cancel</button>
+          </div>
+        </div>
+        <p class="form-status" id="form-status" role="alert" hidden></p>
+      </form>
+      <section class="history" id="history-section" aria-labelledby="history-title">
+        <h2 id="history-title">History</h2>
+        <p id="history-empty" hidden>No changes yet: every setting has its catalog default.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="history-title">
+          <table id="history" hidden>
+            <thead><tr><th scope="col">When</th><th scope="col">Setting</th><th scope="col">From</th><th scope="col">To</th><th scope="col">By</th><th scope="col">Reason</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </article>
+  </div>
+  <p class="load-status" id="load-status" role="alert" hidden></p>
+</main>
+</body>
+</html>

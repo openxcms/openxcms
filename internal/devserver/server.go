@@ -229,6 +229,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+api+"calendars/{id}/settings", s.redacted("hearing", s.handlePreview))
 	mux.HandleFunc("GET "+api+"hearings/{id}/history", s.handleHistory("hearing"))
 	mux.HandleFunc("GET "+api+"hearing-week", s.handleHearingWeek)
+	mux.HandleFunc("GET "+api+"reports/{id}", s.handleReport)
+	mux.HandleFunc("GET "+api+"dev/report-facts", s.handleReportFacts)
 	mux.HandleFunc("GET "+api+"dashboard/messages", s.handleDashboardMessages)
 	mux.HandleFunc("GET "+api+"dashboard/flags", s.handleDashboardFlags)
 	mux.HandleFunc("GET "+api+"dashboard/changes", s.handleDashboardChanges(false))

@@ -108,6 +108,40 @@ func (s *Spec) mapTexts(f func(string) string, messages map[string]string) map[s
 				}
 				p.Filters = &filters
 			}
+			p.Items = append([]NavEntry(nil), p.Items...)
+			for j := range p.Items {
+				t(&p.Items[j].Label)
+				t(&p.Items[j].Group)
+			}
+			reps := make([]Report, len(p.Reports))
+			for j, rp := range p.Reports {
+				t(&rp.Description)
+				rp.Stats = append([]Stat(nil), rp.Stats...)
+				for k := range rp.Stats {
+					t(&rp.Stats[k].Label)
+					t(&rp.Stats[k].Value)
+					t(&rp.Stats[k].Hint)
+				}
+				rp.Charts = append([]Chart(nil), rp.Charts...)
+				for k := range rp.Charts {
+					t(&rp.Charts[k].Title)
+					rp.Charts[k].Series = append([]ChartSeries(nil), rp.Charts[k].Series...)
+					for m := range rp.Charts[k].Series {
+						t(&rp.Charts[k].Series[m].Label)
+					}
+				}
+				t(&rp.Listing.Title)
+				t(&rp.Listing.Empty)
+				rp.Listing.Columns = append([]Column(nil), rp.Listing.Columns...)
+				for k := range rp.Listing.Columns {
+					t(&rp.Listing.Columns[k].Label)
+					t(&rp.Listing.Columns[k].Value)
+				}
+				reps[j] = rp
+			}
+			if p.Reports != nil {
+				p.Reports = reps
+			}
 			if p.Item != nil {
 				it := *p.Item
 				t(&it.Label)

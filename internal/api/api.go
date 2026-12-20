@@ -131,6 +131,7 @@ func New(cfg Config) *Server {
 	s.noticeRoutes(b)
 	s.publicRoutes(b)
 	s.moneyRoutes(b)
+	s.reportRoutes(b)
 	s.mux.HandleFunc("GET "+b+"/events", s.handleEvents)
 	return s
 }

@@ -858,6 +858,28 @@
           ]
         },
         {
+          "title": "Reports",
+          "type": "Markdown",
+          "filename": "docs/reports.md",
+          "description": "The workspace's ten reports, from active caseload to clearance rate and hearing date certainty: each a dashboard of figures and charts or a listing of its cases, with a CSV download.",
+          "tags": [
+            "reports",
+            "court performance",
+            "workspace"
+          ]
+        },
+        {
+          "title": "The configuration area",
+          "type": "Markdown",
+          "filename": "docs/configuration-area.md",
+          "description": "The deployment's databases and integrations as tiles at /config/: staff view their settings, deployment managers change them with a reason, and every change is recorded. The court's configuration files are shown there too.",
+          "tags": [
+            "configuration",
+            "databases",
+            "integrations"
+          ]
+        },
+        {
           "title": "The public replica",
           "type": "Markdown",
           "filename": "docs/public-replica.md",
@@ -1226,6 +1248,20 @@
           ]
         },
         {
+          "title": "0042. Compute each report once, and show it as a dashboard or a listing",
+          "type": "Markdown",
+          "filename": "docs/adr/0042-reports-as-dashboard-or-listing.md",
+          "description": "One answer per report from the reporting replica, under the disclosure rule, drawn as a dashboard or a listing from the UI spec, with downloads built in the browser.",
+          "tags": ["ADR", "reports", "workspace"]
+        },
+        {
+          "title": "0041. Keep the deployment's configuration in a configuration database, viewed and changed at /config/",
+          "type": "Markdown",
+          "filename": "docs/adr/0041-configuration-area-and-database.md",
+          "description": "A config database on its own server, a reviewed catalog of what may be configured, and a binder-like page where deployment managers change settings with a reason.",
+          "tags": ["ADR", "configuration", "operations"]
+        },
+        {
           "title": "0040. Serve the portal from a public replica that holds only the projection",
           "type": "Markdown",
           "filename": "docs/adr/0040-public-replica-by-logical-replication.md",
@@ -1442,47 +1478,27 @@
     },
     {
       "label": "Configuration",
-      "footer": "Examples of what a court configures",
+      "footer": "The deployment's configuration, at /config/",
       "tiles": [
         {
-          "title": "clerk.roles.json",
-          "type": "JSON",
-          "filename": "ui/roles/clerk.roles.json",
-          "description": "What each workspace role sees and may do, down to fields and records",
+          "title": "Configuration",
+          "type": "Link",
+          "href": "../config/",
+          "description": "The configuration area: the databases, the integrations, and the court's configuration files, such as its roles and form packets",
           "tags": [
+            "configuration",
             "roles",
-            "configuration"
-          ],
-          "thumbnail": "key"
-        },
-        {
-          "title": "1-guardianship.packet.yaml",
-          "type": "Text",
-          "filename": "definitions/forms/1-guardianship.packet.yaml",
-          "description": "The guardianship petition packet: its forms, the case it opens, and its parties",
-          "tags": [
             "packet",
-            "guardianship"
+            "databases",
+            "integrations"
           ],
-          "thumbnail": "archive"
-        },
-        {
-          "title": "4-account.packet.yaml",
-          "type": "Text",
-          "filename": "definitions/forms/4-account.packet.yaml",
-          "description": "The conservator's account, reviewed by an examiner before acceptance",
-          "tags": [
-            "packet",
-            "account",
-            "review"
-          ],
-          "thumbnail": "checklist"
+          "thumbnail": "gear"
         }
       ],
       "layout": {
         "x": 9,
         "y": 46,
-        "columns": 3
+        "columns": 1
       }
     },
     {

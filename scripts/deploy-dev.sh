@@ -61,12 +61,17 @@ go run ./cmd/demogen -out "$SITE/try" -workspace-href /workspace/ -forms-href /w
 rm -rf "$SITE/forms" "$SITE/demo.css"
 
 [[ -f /var/lib/openxcms/dev-db.env ]] && scripts/dev-db.sh migrate
-for cmd in devserver processor delivery api; do go build -o "bin/$cmd" "./cmd/$cmd"; done
+for cmd in devserver processor delivery api configsvc; do go build -o "bin/$cmd" "./cmd/$cmd"; done
 if systemctl list-unit-files openxcms-api.service >/dev/null 2>&1; then
   for u in openxcms-devserver openxcms-processor openxcms-delivery openxcms-api; do systemctl restart "$u.service"; done
   echo "Restarted openxcms-devserver, openxcms-processor, openxcms-delivery, and openxcms-api"
+  if systemctl list-unit-files openxcms-config.service >/dev/null 2>&1; then
+    systemctl restart openxcms-config.service && echo "Restarted openxcms-config"
+  else
+    echo "The configuration area is not installed: rerun scripts/install-dev-service.sh"
+  fi
   scripts/publish-dev-case-types.sh
 else
   echo "The services are not installed: run scripts/install-dev-service.sh once"
 fi
-echo "Deployed to $SITE (https://openxcms.org/): the home page at /, the demo at /try/, the workspace at /workspace/, and the docs at /docs/"
+echo "Deployed to $SITE (https://openxcms.org/): the home page at /, the demo at /try/, the workspace at /workspace/, the docs at /docs/, and the configuration area at /config/"

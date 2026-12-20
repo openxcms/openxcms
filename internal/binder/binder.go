@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -27,6 +28,11 @@ var web embed.FS
 
 // Kinds of tile the binder shows.
 var documentTypes = map[string]bool{"markdown": true, "html": true, "text": true, "json": true, "image": true}
+
+// A Link tile opens another part of this site, such as the configuration
+// area: a relative address of one folder beside the binder's, such as
+// "../config/". It names no document and never leads off the site.
+var linkPattern = regexp.MustCompile(`^\.\./[a-z][a-z0-9-]*/$`)
 
 // Image file extensions an Image tile may name.
 var imageTypes = map[string]bool{".svg": true, ".png": true}
@@ -50,6 +56,7 @@ type Tile struct {
 	Title    string `json:"title"`
 	Type     string `json:"type"`
 	Filename string `json:"filename"`
+	Href     string `json:"href"`
 }
 
 // Site is a checked catalog, ready to build.
@@ -74,8 +81,17 @@ func Load(root, catalog string) (*Site, error) {
 	for _, g := range c.Groups {
 		for _, t := range g.Tiles {
 			kind := strings.ToLower(t.Type)
+			if kind == "link" {
+				if t.Filename != "" || !linkPattern.MatchString(t.Href) {
+					return nil, fmt.Errorf("binder: link tile %q needs an href of another part of this site, such as ../config/, and no filename", t.Title)
+				}
+				continue
+			}
 			if !documentTypes[kind] {
-				return nil, fmt.Errorf("binder: tile %q in %q has type %q; use Markdown, HTML, Text, JSON, or Image", t.Title, g.Label, t.Type)
+				return nil, fmt.Errorf("binder: tile %q in %q has type %q; use Markdown, HTML, Text, JSON, Image, or Link", t.Title, g.Label, t.Type)
+			}
+			if t.Href != "" {
+				return nil, fmt.Errorf("binder: tile %q: only a Link tile has an href", t.Title)
 			}
 			name, err := clean(t.Filename)
 			if err != nil {
@@ -186,4 +202,11 @@ func (s *Site) Build(out string) error {
 		}
 	}
 	return nil
+}
+
+// Styles is the binder's stylesheet, which the configuration area
+// (internal/configarea) shares so the two pages look alike.
+func Styles() []byte {
+	b, _ := web.ReadFile("web/styles.css")
+	return b
 }

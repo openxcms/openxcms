@@ -263,7 +263,8 @@ type View struct {
 	Panes  []Pane  `yaml:"panes" json:"panes"`
 }
 
-// Pane is one column of a view. Type is nav, list, or detail.
+// Pane is one column of a view. Type is nav, list, calendar, detail,
+// tiles, or report.
 type Pane struct {
 	ID       string       `yaml:"id" json:"id"`
 	Type     string       `yaml:"type" json:"type"`
@@ -295,6 +296,67 @@ type Pane struct {
 	Object string `yaml:"object" json:"object,omitempty"`
 	// Calendar lays a calendar pane's items out on a week grid.
 	Calendar *CalendarGrid `yaml:"calendar" json:"calendar,omitempty"`
+	// Items are a nav pane's entries given in the spec, in place of a
+	// source, such as the reports a Reports view lists.
+	Items []NavEntry `yaml:"items" json:"items,omitempty"`
+	// Reports are a report pane's reports, one for each item of the nav
+	// pane before it, by id. The source answers the selected report.
+	Reports []Report `yaml:"reports" json:"reports,omitempty"`
+}
+
+// NavEntry is one entry of a nav pane with fixed items. Group is the
+// heading it is listed under, with the pane's groupBy: group.
+type NavEntry struct {
+	ID    string `yaml:"id" json:"id"`
+	Label string `yaml:"label" json:"label"`
+	Group string `yaml:"group" json:"group,omitempty"`
+	Icon  string `yaml:"icon" json:"icon,omitempty"`
+}
+
+// Report is one report of a report pane (ADR 0042). Each report can be
+// viewed as a dashboard, its stats and charts, or as a listing, a table of
+// its rows; the user switches between them, and may download the listing.
+// Its title is the nav entry's label.
+type Report struct {
+	ID          string  `yaml:"id" json:"id"`
+	Description string  `yaml:"description" json:"description"`
+	Stats       []Stat  `yaml:"stats" json:"stats"`
+	Charts      []Chart `yaml:"charts" json:"charts,omitempty"`
+	// Listing is a table section: its title, the field path of its rows,
+	// and its columns, which may open the record a row names.
+	Listing Section `yaml:"listing" json:"listing"`
+}
+
+// Stat is one figure of a report's dashboard, such as "Active cases". Its
+// value is a template, such as "{stats.rate|percent}"; an empty value is
+// shown as a dash.
+type Stat struct {
+	Label string `yaml:"label" json:"label"`
+	Value string `yaml:"value" json:"value"`
+	Hint  string `yaml:"hint" json:"hint,omitempty"` // a short line under the figure
+	Tone  string `yaml:"tone" json:"tone,omitempty"`
+}
+
+// Chart is a bar chart of a report's dashboard. Bars run across, one per
+// point, with its label and value; columns stand up, one per point, as a
+// time series does. Items is the field path of the points; Value the field
+// of each point's value, or Series several values, each drawn in its own
+// color with a legend.
+type Chart struct {
+	Title  string        `yaml:"title" json:"title"`
+	Type   string        `yaml:"type" json:"type"` // bars or columns
+	Items  string        `yaml:"items" json:"items"`
+	Label  string        `yaml:"label" json:"label"`
+	Value  string        `yaml:"value" json:"value,omitempty"`
+	Series []ChartSeries `yaml:"series" json:"series,omitempty"`
+	// Format formats each value: number (the default) or percent.
+	Format string `yaml:"format" json:"format,omitempty"`
+}
+
+// ChartSeries is one value of each point of a chart with several.
+type ChartSeries struct {
+	Label string `yaml:"label" json:"label"`
+	Value string `yaml:"value" json:"value"`
 }
 
 // CalendarGrid is a calendar pane: a week of days by hours, with each item

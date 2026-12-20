@@ -1,0 +1,760 @@
+# The configuration area's catalog (ADR 0041, docs/configuration-area.md).
+#
+# It says what may be configured: the areas (groups of tiles), their items
+# (one tile each), and, for each kind of item, its settings with their
+# types, defaults, and help. The configuration database holds each
+# setting's current value and every change. This file is reviewed like
+# code; a value is changed on the page, not here.
+#
+# This is the development deployment at openxcms.org, with fictional
+# names and addresses. A court's deployment keeps its own catalog in its
+# configuration pack (ADR 0010).
+#
+# Setting types: text, number (unit, min, max), boolean, choice (options),
+# choices (several options), schedule (five-field cron, UTC), url (https),
+# secret_ref (the name of a secret in the secret store, never the secret).
+# "per: replica" makes one setting for each replica (the items of the
+# streaming_replica and logical_replica kinds), such as a WAL limit.
+#
+# An item with "file" instead of "kind" shows one of the court's
+# configuration files, such as its roles or a form packet, read-only. Its
+# path is relative to root, which is relative to this file. The file is
+# changed by review where it is kept, never on the page.
+
+brand:
+  name: OPEN x CMS
+  label: Configuration
+
+root: ../..
+
+notice: >-
+  Changes are recorded here with their reason and history. They are not yet
+  applied to the servers automatically: the deployment applies them
+  (docs/configuration-area.md).
+
+kinds:
+  primary:
+    sections:
+      - label: Write-ahead log for each replica
+        settings:
+          - key: wal_limit
+            per: replica
+            label: WAL retention limit
+            type: number
+            unit: MB
+            min: 64
+            max: 1048576
+            default: 16384
+            help: >-
+              How much write-ahead log the primary keeps for this replica while
+              it is behind or down. PostgreSQL applies one limit to every slot
+              (max_slot_wal_keep_size), so the primary uses the largest of
+              these; a replica past its own limit raises an alert, or is cut
+              loose if its action says so.
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: wal_limit_action
+            per: replica
+            label: When the limit is passed
+            type: choice
+            options: [Alert only, Invalidate the slot and rebuild the replica]
+            default: Alert only
+            help: >-
+              Invalidating the slot protects the primary's disk; the replica then
+              has to be rebuilt (a streaming replica) or resubscribed (the public
+              replica).
+            takes_effect: The replication monitor
+          - key: lag_alert
+            per: replica
+            label: Lag alert
+            type: number
+            unit: seconds
+            min: 1
+            max: 86400
+            default: 60
+            help: Alert when this replica is further behind the primary than this.
+            takes_effect: Alert rules
+      - label: Write-ahead log
+        settings:
+          - key: wal_level
+            label: WAL level
+            type: choice
+            options: [replica, logical]
+            default: logical
+            help: logical is needed by the public replica's publication (ADR 0040).
+            takes_effect: ALTER SYSTEM on the primary, then a restart
+          - key: max_wal_size
+            label: Maximum WAL between checkpoints
+            type: number
+            unit: MB
+            min: 64
+            max: 1048576
+            default: 2048
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: checkpoint_timeout
+            label: Checkpoint interval
+            type: number
+            unit: seconds
+            min: 30
+            max: 86400
+            default: 300
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: wal_compression
+            label: Compress full-page images in WAL
+            type: choice
+            options: ['off', lz4, zstd]
+            default: lz4
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+      - label: Durability and failover
+        settings:
+          - key: synchronous_commit
+            label: Synchronous commit
+            type: choice
+            options: ['on', remote_write, remote_apply]
+            default: 'on'
+            help: >-
+              on waits for the synchronous standby to flush each commit.
+              remote_apply also waits for it to replay, which ties writes to the
+              standby's speed and needs an ADR (engineering backlog item 22).
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: synchronous_standby
+            label: Synchronous standby
+            type: text
+            default: none in development
+            help: The standby named in synchronous_standby_names. It takes no reads (ADR 0037).
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: failover_slots
+            label: Carry replication slots to the standby
+            type: boolean
+            default: false
+            help: >-
+              sync_replication_slots on the standby, so the public replica's slot
+              survives a promotion (PostgreSQL 17+).
+            takes_effect: The standby's settings, then a restart
+      - label: Backup and recovery
+        settings:
+          - key: base_backup_schedule
+            label: Base backup schedule
+            type: schedule
+            default: 0 2 * * *
+            help: When a full base backup starts (cron, UTC).
+            takes_effect: The backup job
+          - key: wal_archiving
+            label: Continuous WAL archiving
+            type: boolean
+            default: true
+            takes_effect: ALTER SYSTEM on the primary, then a restart
+          - key: archive_retention
+            label: Keep backups and archived WAL for
+            type: number
+            unit: days
+            min: 7
+            max: 3650
+            default: 35
+            takes_effect: The backup job
+          - key: recovery_point_objective
+            label: Most data that may be lost
+            type: number
+            unit: minutes
+            min: 0
+            max: 1440
+            default: 5
+            help: The court's recovery point objective (operations, backup and recovery).
+            takes_effect: Recorded; checked by the restore drill
+          - key: recovery_time_objective
+            label: Longest time to restore service
+            type: number
+            unit: hours
+            min: 1
+            max: 168
+            default: 4
+            takes_effect: Recorded; checked by the restore drill
+          - key: restore_drill
+            label: Restore drill
+            type: choice
+            options: [Monthly, Quarterly, Twice a year]
+            default: Quarterly
+            takes_effect: The operations calendar
+      - label: Connections and sessions
+        settings:
+          - key: max_connections
+            label: Maximum connections
+            type: number
+            min: 10
+            max: 5000
+            default: 200
+            help: Every standby must allow at least as many.
+            takes_effect: ALTER SYSTEM on the primary and every standby, then a restart
+          - key: statement_timeout
+            label: Statement timeout for the processor
+            type: number
+            unit: milliseconds
+            min: 100
+            max: 600000
+            default: 30000
+            help: Engineering backlog item 13.
+            takes_effect: ALTER ROLE openxcms_processor SET
+          - key: lock_timeout
+            label: Lock wait for the processor
+            type: number
+            unit: milliseconds
+            min: 10
+            max: 60000
+            default: 2000
+            help: Shorter than a partition lease takeover, so a stale fence cannot block the next owner.
+            takes_effect: ALTER ROLE openxcms_processor SET
+          - key: idle_in_transaction_timeout
+            label: Idle-in-transaction timeout
+            type: number
+            unit: milliseconds
+            min: 1000
+            max: 3600000
+            default: 60000
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: tls_min_version
+            label: Minimum TLS version
+            type: choice
+            options: [TLSv1.2, TLSv1.3]
+            default: TLSv1.2
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+      - label: Logging
+        settings:
+          - key: log_min_duration_statement
+            label: Log statements slower than
+            type: number
+            unit: milliseconds
+            min: -1
+            max: 600000
+            default: 500
+            help: -1 turns it off. Logged statements show parameters as $1, never values.
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: log_statement
+            label: Log statements by kind
+            type: choice
+            options: [none, ddl]
+            default: ddl
+            help: mod and all are not offered, because they would write case data to the log.
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: log_connections
+            label: Log connections
+            type: boolean
+            default: true
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: log_lock_waits
+            label: Log long lock waits
+            type: boolean
+            default: true
+            takes_effect: ALTER SYSTEM on the primary, then a reload
+          - key: log_retention
+            label: Keep server logs for
+            type: number
+            unit: days
+            min: 1
+            max: 400
+            default: 30
+            takes_effect: The log rotation job
+      - label: Maintenance
+        settings:
+          - key: maintenance_window
+            label: Maintenance window
+            type: text
+            default: Sundays 01:00–03:00 court time
+            help: When restarts and upgrades may happen.
+            takes_effect: The operations calendar
+
+  streaming_replica:
+    sections:
+      - label: Use
+        settings:
+          - key: uses
+            label: Serves
+            type: choices
+            options: [Workspace, Reader service, Reporting, Portal]
+            default: [Workspace]
+            help: Each read role has its own connection setting (ADR 0037).
+            takes_effect: The services' connection settings
+          - key: network_zone
+            label: Network zone
+            type: choice
+            options: [Court network, Outer zone, Reader zone]
+            default: Court network
+            takes_effect: The network configuration
+      - label: Replication
+        settings:
+          - key: max_standby_streaming_delay
+            label: Longest a query may hold up replay
+            type: number
+            unit: milliseconds
+            min: -1
+            max: 3600000
+            default: 1000
+            help: Small for workspace replicas, so a clerk's next read is not kept waiting. -1 never cancels (reporting).
+            takes_effect: ALTER SYSTEM on the replica, then a reload
+          - key: hot_standby_feedback
+            label: Hot standby feedback
+            type: boolean
+            default: false
+            takes_effect: ALTER SYSTEM on the replica, then a reload
+          - key: physical_slot
+            label: Use a replication slot
+            type: boolean
+            default: false
+            help: >-
+              With a slot the primary keeps WAL for the replica (up to the
+              primary's WAL retention limit for it). Without one, a replica that is
+              down for long must be rebuilt (engineering backlog item 29).
+            takes_effect: The replica is recreated with the slot
+      - label: Backup
+        settings:
+          - key: backup
+            label: Backup
+            type: choice
+            options: [Not backed up; rebuilt from the primary, Daily snapshot]
+            default: Not backed up; rebuilt from the primary
+            takes_effect: The backup job
+          - key: snapshot_schedule
+            label: Snapshot schedule
+            type: schedule
+            default: 30 3 * * *
+            help: Used only with daily snapshots.
+            takes_effect: The backup job
+      - label: Connections
+        settings:
+          - key: max_connections
+            label: Maximum connections
+            type: number
+            min: 10
+            max: 5000
+            default: 200
+            help: At least the primary's.
+            takes_effect: ALTER SYSTEM on the replica, then a restart
+          - key: statement_timeout
+            label: Statement timeout for readers
+            type: number
+            unit: milliseconds
+            min: 100
+            max: 600000
+            default: 5000
+            takes_effect: ALTER ROLE on the replica's reader roles
+
+  logical_replica:
+    sections:
+      - label: Use
+        settings:
+          - key: uses
+            label: Serves
+            type: choices
+            options: [Portal, Bulk data for researchers and the press]
+            default: [Portal]
+            takes_effect: The services' connection settings
+          - key: network_zone
+            label: Network zone
+            type: choice
+            options: [Court network, Outer zone]
+            default: Court network
+            help: >-
+              The publication's credential can decode the primary's whole WAL, so
+              the server that holds it stays in the court's network; the public API
+              may sit in the outer zone (ADR 0040).
+            takes_effect: The network configuration
+      - label: Subscription
+        settings:
+          - key: subscription_tls
+            label: TLS on the subscription
+            type: choice
+            options: [disable, require, verify-full]
+            default: disable
+            help: disable is for development only; production uses verify-full.
+            takes_effect: cmd/migrate -subscribe with the new connection string
+          - key: max_sync_workers
+            label: Tables copied at once
+            type: number
+            min: 1
+            max: 8
+            default: 2
+            takes_effect: ALTER SYSTEM on the replica, then a reload
+          - key: disable_on_error
+            label: Stop the subscription on an error
+            type: boolean
+            default: false
+            help: Otherwise it retries; either way the lag alert fires.
+            takes_effect: ALTER SUBSCRIPTION
+      - label: Backup
+        settings:
+          - key: backup
+            label: Backup
+            type: choice
+            options: [Not backed up; resubscribed from the primary, Daily snapshot]
+            default: Not backed up; resubscribed from the primary
+            help: Resubscribing copies the projection as it is, so no withdrawn row can come back from a restore.
+            takes_effect: The backup job
+      - label: Connections
+        settings:
+          - key: max_connections
+            label: Maximum connections
+            type: number
+            min: 10
+            max: 5000
+            default: 300
+            help: Sized for public traffic.
+            takes_effect: ALTER SYSTEM on the replica, then a restart
+          - key: statement_timeout
+            label: Statement timeout for the public role
+            type: number
+            unit: milliseconds
+            min: 100
+            max: 60000
+            default: 2000
+            takes_effect: ALTER ROLE openxcms_public SET
+          - key: rate_limit
+            label: Public searches per address
+            type: number
+            unit: per minute
+            min: 1
+            max: 10000
+            default: 120
+            takes_effect: The public API's rate limiter
+
+  service_database:
+    sections:
+      - label: Backup and retention
+        settings:
+          - key: backup_schedule
+            label: Base backup schedule
+            type: schedule
+            default: 15 2 * * *
+            takes_effect: The backup job
+          - key: archive_retention
+            label: Keep backups for
+            type: number
+            unit: days
+            min: 7
+            max: 3650
+            default: 35
+            takes_effect: The backup job
+          - key: retention
+            label: Keep rows for
+            type: number
+            unit: days
+            min: 1
+            max: 36500
+            default: 30
+            help: Processed commands in the queue database; notes in an annotation database; changes in the configuration database.
+            takes_effect: The retention job
+      - label: Availability
+        settings:
+          - key: standby
+            label: Synchronous standby
+            type: boolean
+            default: false
+            help: The queue database needs one in production, so acknowledged commands survive a promotion.
+            takes_effect: The database's replication settings
+          - key: max_connections
+            label: Maximum connections
+            type: number
+            min: 10
+            max: 5000
+            default: 100
+            takes_effect: ALTER SYSTEM, then a restart
+
+  integration:
+    sections:
+      - label: Status
+        settings:
+          - key: status
+            label: Status
+            type: choice
+            options: [Enabled, Disabled, Planned]
+            default: Planned
+            takes_effect: The integration's service, at its next start
+          - key: environment
+            label: Partner environment
+            type: choice
+            options: [None, Sandbox, Production]
+            default: None
+            takes_effect: The integration's service, at its next start
+      - label: Connection
+        settings:
+          - key: endpoint
+            label: Endpoint
+            type: url
+            default: ''
+            takes_effect: The integration's service, at its next start
+          - key: auth
+            label: Authentication
+            type: choice
+            options: [None, Mutual TLS, OAuth client credentials, Signed messages, API key]
+            default: None
+            takes_effect: The integration's service, at its next start
+          - key: credential
+            label: Credential
+            type: secret_ref
+            default: ''
+            help: The secret's name in the secret store, such as kv/efile/client. The secret itself is never entered here.
+            takes_effect: The integration's service, at its next start
+          - key: timeout
+            label: Request timeout
+            type: number
+            unit: seconds
+            min: 1
+            max: 600
+            default: 30
+            takes_effect: The integration's service, at its next start
+      - label: Delivery
+        settings:
+          - key: schedule
+            label: Batch schedule
+            type: schedule
+            default: '*/15 * * * *'
+            help: For batch exchanges; messages from the outbox are sent as they are handed off.
+            takes_effect: The integration's service, at its next start
+          - key: max_attempts
+            label: Attempts before a message is dead
+            type: number
+            min: 1
+            max: 100
+            default: 8
+            takes_effect: The delivery worker
+          - key: backoff
+            label: First retry after
+            type: number
+            unit: seconds
+            min: 1
+            max: 86400
+            default: 30
+            help: Each later retry waits twice as long.
+            takes_effect: The delivery worker
+          - key: contact
+            label: Partner contact
+            type: text
+            default: ''
+            help: A role or a desk, not a person's private details.
+            takes_effect: Recorded
+
+areas:
+  - id: databases
+    label: Databases
+    footer: PostgreSQL servers of this deployment
+    items:
+      - id: primary
+        kind: primary
+        title: Primary
+        icon: database
+        summary: The court record. Only the command processor connects to it; it streams and publishes to the replicas.
+        tags: [postgresql, wal, backup, logging, failover]
+        facts:
+          - [Address, '127.0.0.1:5433']
+          - [Database, openxcms_primary]
+          - [Connects, cmd/processor only (ADR 0002)]
+          - [Feeds, 'The workspace replica (streaming) and the public replica (logical, ADR 0040)']
+          - [PostgreSQL, '19']
+      - id: workspace-replica
+        kind: streaming_replica
+        title: Workspace replica
+        icon: replica
+        summary: A streaming copy of the primary that serves staff and filers, the reader service, and reports.
+        tags: [replica, streaming, workspace, reader, reporting]
+        facts:
+          - [Address, '127.0.0.1:5434']
+          - [Replicates, 'Every table, by streaming replication']
+          - [Settings, OPENXCMS_REPLICA_URL and OPENXCMS_EXTERNAL_URL]
+          - [Roles, openxcms_reader and openxcms_external]
+        defaults:
+          uses: [Workspace, Reader service, Reporting]
+      - id: public-replica
+        kind: logical_replica
+        title: Public replica
+        icon: globe
+        summary: Holds only the public projection, by logical replication. The portal's only database.
+        tags: [replica, logical, portal, public]
+        facts:
+          - [Address, '127.0.0.1:5437']
+          - [Database, openxcms_public]
+          - [Replicates, 'public_case, public_party, public_hearing, public_docket (25 columns), publication openxcms_public']
+          - [Setting, OPENXCMS_PUBLIC_URL]
+          - [Role, openxcms_public]
+      - id: queue
+        kind: service_database
+        title: Queue database
+        icon: queue
+        summary: Commands, outcomes, and deliveries. On the critical path of every write.
+        tags: [queue, commands, delivery]
+        facts:
+          - [Address, '127.0.0.1:5435']
+          - [Database, openxcms_queue]
+          - [Holds, 'Accepted commands, their outcomes, and outgoing messages (ADR 0003)']
+        defaults:
+          retention: 30
+          backup_schedule: 0 * * * *
+      - id: annotation-court
+        kind: service_database
+        title: Court annotations
+        icon: note
+        summary: The court staff's notes, flags, annotations, and bookmarks. Not the court record.
+        tags: [annotations, notes]
+        facts:
+          - [Address, '127.0.0.1:5436']
+          - [Database, openxcms_annotation_court]
+          - [Organization, The court's staff (ADR 0018)]
+        defaults:
+          retention: 3650
+      - id: config
+        kind: service_database
+        title: Configuration database
+        icon: gear
+        summary: The settings on this page and every change to them.
+        tags: [configuration]
+        facts:
+          - [Address, '127.0.0.1:5438']
+          - [Database, config]
+          - [Holds, 'Current values and the change history (ADR 0041)']
+        defaults:
+          retention: 36500
+
+  - id: integrations
+    label: Integrations
+    footer: Partners and services outside the court record
+    items:
+      - id: efiling
+        kind: integration
+        title: E-filing
+        icon: inbox
+        summary: Filings from e-filing service providers, by OASIS ECF.
+        tags: [ecf, efsp, filing]
+        facts:
+          - [Standard, OASIS Electronic Court Filing 5.01]
+          - [Direction, Inbound filings; outbound notices of acceptance]
+      - id: criminal-history
+        kind: integration
+        title: Criminal history repository
+        icon: shield
+        summary: Dispositions reported to the state repository, once each.
+        tags: [criminal, disposition, repository]
+        facts:
+          - [Direction, 'Outbound, from the outbox']
+          - [Data shared, 'Dispositions of reportable counts']
+      - id: motor-vehicles
+        kind: integration
+        title: Motor vehicle agency
+        icon: car
+        summary: Convictions and failures to appear reported for licenses.
+        tags: [traffic, license]
+        facts:
+          - [Direction, 'Outbound, from the outbox']
+      - id: jail
+        kind: integration
+        title: Jail management
+        icon: lock
+        summary: Bookings in, release orders and commitments out.
+        tags: [criminal, custody]
+        facts:
+          - [Direction, Both]
+      - id: mail
+        kind: integration
+        title: Mail and notices
+        icon: mail
+        summary: Notices printed and mailed; the mail service confirms service.
+        tags: [notices, service, delivery]
+        facts:
+          - [Sender, cmd/delivery]
+          - [In development, Senders log message IDs only]
+        defaults:
+          status: Enabled
+          environment: Sandbox
+          max_attempts: 8
+      - id: email
+        kind: integration
+        title: Email
+        icon: at
+        summary: Electronic notices to parties who agreed to them.
+        tags: [notices, email]
+        facts:
+          - [Sender, cmd/delivery]
+      - id: payments
+        kind: integration
+        title: Payment processor
+        icon: card
+        summary: Fees and fines paid by card. Card data never reaches the system.
+        tags: [money, payments]
+        facts:
+          - [Ledger, internal/ledger (ADR 0031)]
+      - id: staff-sign-in
+        kind: integration
+        title: Staff sign-in
+        icon: key
+        summary: The identity provider for court staff, by OpenID Connect, with MFA.
+        tags: [oidc, identity, mfa]
+        facts:
+          - [Protocol, OpenID Connect (ADR 0029)]
+          - [Still to choose, 'The identity provider (AGENTS.md, open decisions)']
+      - id: attorney-sign-in
+        kind: integration
+        title: Attorney sign-in
+        icon: key
+        summary: The identity provider for the reader service, by OpenID Connect.
+        tags: [oidc, identity, reader]
+        facts:
+          - [Protocol, OpenID Connect (ADR 0030)]
+      - id: object-storage
+        kind: integration
+        title: Document storage
+        icon: archive
+        summary: Write-once storage for document bytes, by SHA-256.
+        tags: [documents, worm, storage]
+        facts:
+          - [In development, A write-once directory (OPENXCMS_OBJECTS)]
+        defaults:
+          status: Enabled
+          environment: Sandbox
+      - id: form-finder
+        kind: integration
+        title: Form finder
+        icon: search
+        summary: Matches a demo visitor's request to a court form, through OpenRouter (demo only).
+        tags: [demo, forms]
+        facts:
+          - [Decision, ADR 0033]
+          - [Data shared, 'The visitor''s request text, never case data']
+        defaults:
+          status: Enabled
+          environment: Production
+          auth: API key
+          credential: env/DEEPSEEK_KEY
+          endpoint: https://openrouter.ai/api/v1
+      - id: telemetry
+        kind: integration
+        title: Telemetry
+        icon: pulse
+        summary: Traces and metrics to an OpenTelemetry collector. No case data.
+        tags: [opentelemetry, metrics, tracing]
+        facts:
+          - [Propagation, 'Correlation ID through API, queue, processor, outbox, delivery']
+        defaults:
+          status: Disabled
+  - id: files
+    label: Configuration files
+    footer: Examples of what a court configures
+    items:
+      - id: clerk-roles
+        file: ui/roles/clerk.roles.json
+        title: clerk.roles.json
+        icon: key
+        summary: What each workspace role sees and may do, down to fields and records.
+        tags: [roles, configuration, json]
+        facts:
+          - [Read by, 'cmd/uigen and the API, which enforces it (ADR 0014, ADR 0015)']
+      - id: guardianship-packet
+        file: definitions/forms/1-guardianship.packet.yaml
+        title: 1-guardianship.packet.yaml
+        icon: archive
+        summary: 'The guardianship petition packet: its forms, the case it opens, and its parties.'
+        tags: [packet, guardianship, forms, yaml]
+        facts:
+          - [Read by, 'cmd/formgen, the API, and the command processor (internal/forms)']
+      - id: account-packet
+        file: definitions/forms/4-account.packet.yaml
+        title: 4-account.packet.yaml
+        icon: checklist
+        summary: The conservator's account, reviewed by an examiner before acceptance.
+        tags: [packet, account, review, forms, yaml]
+        facts:
+          - [Read by, 'cmd/formgen, the API, and the command processor (internal/forms)']

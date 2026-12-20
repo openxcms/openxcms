@@ -29,6 +29,15 @@ const (
 // RuntimeMessages are the runtime's own strings. They are localized with the spec.
 var RuntimeMessages = map[string]string{
 	"filter":             "Filter",
+	"reportShowAs":       "Show the report as",
+	"reportDashboard":    "Dashboard",
+	"reportListing":      "Listing",
+	"reportDownload":     "Download CSV",
+	"reportShowing":      "Showing {shown} of {total}",
+	"reportAsOf":         "As of {when}",
+	"reportNoRows":       "Nothing to list",
+	"reportNoData":       "No data",
+	"reportDownloaded":   "Downloaded {count} rows",
 	"allOptions":         "All",
 	"clearFilters":       "Clear filters",
 	"filterResults":      "Showing {count}",

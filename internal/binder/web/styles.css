@@ -744,6 +744,8 @@ body.has-group-nav {
 }
 .group-button:hover { color: #fff; }
 button.tile { font-family: inherit; font-size: inherit; text-align: center; }
+a.tile-link { display: block; text-decoration: none; text-align: center; }
+a.nav-row { text-decoration: none; }
 .group-button:focus-visible, .nav-row:focus-visible, .tile:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;

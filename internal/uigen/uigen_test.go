@@ -80,7 +80,7 @@ func TestGenerateExample(t *testing.T) {
 		`class="menu-title"`:         len(s.Shell.MenuBar),
 		`role="tabpanel"`:            len(s.Views),
 		`aria-controls="view-cases"`: 1,
-		`role="separator"`:           12, // two in each of the five three-pane views, one in Messages and in Hearing week
+		`role="separator"`:           13, // two in each of the five three-pane views, one in Messages, Hearing week, and Reports
 		`data-attach=`:               1,
 		`class="compose-input"`:      3, // cases, parties, messages
 	}
@@ -115,7 +115,7 @@ func TestPreviewCoversEverySourceWithoutPlaceholders(t *testing.T) {
 					sources = append(sources, tile.Source)
 				}
 			}
-		} else {
+		} else if p.Source != "" { // a nav pane with fixed items reads nothing
 			sources = append(sources, p.Source)
 			if p.Filters != nil {
 				sources = append(sources, p.Filters.OptionsSource)

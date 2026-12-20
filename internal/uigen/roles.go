@@ -520,7 +520,9 @@ func (role Role) ForbiddenReads(s *Spec) []*regexp.Regexp {
 	hiddenTiles := "\x00tiles" // pseudo-view: tiles the role does not show
 	for id, v := range s.Views {
 		for _, p := range v.Panes {
-			byView[id] = append(byView[id], p.Source)
+			if p.Source != "" {
+				byView[id] = append(byView[id], p.Source)
+			}
 			if p.Filters != nil {
 				byView[id] = append(byView[id], p.Filters.OptionsSource)
 			}

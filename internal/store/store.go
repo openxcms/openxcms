@@ -13,6 +13,8 @@
 //     API's only database.
 //   - External: a replica, as the role the external reader service uses,
 //     which may only call the external_* functions (ADR 0030).
+//   - Config: the configuration database (ADR 0041), the configuration
+//     area's settings and their history; never the court record.
 package store
 
 import (
@@ -75,6 +77,18 @@ func OpenExternal(ctx context.Context, url string, o Options) (*External, error)
 		return nil, err
 	}
 	return &External{Pool: pool}, nil
+}
+
+// Config is a pool on the configuration database.
+type Config struct{ Pool *pgxpool.Pool }
+
+// OpenConfig connects to the configuration database.
+func OpenConfig(ctx context.Context, url string, o Options) (*Config, error) {
+	pool, _, err := open(ctx, url, o)
+	if err != nil {
+		return nil, err
+	}
+	return &Config{Pool: pool}, nil
 }
 
 // Queue is a pool on the queue database.

@@ -35,9 +35,11 @@ Accepted [architecture decision records](docs/adr/README.md) are binding. Do not
 | UI spec format and generator | [ui-specification.md](docs/ui-specification.md) |
 | Court form and packet definitions, filing, issued documents | [forms.md](docs/forms.md) |
 | Workspace roles: what each user role sees and may do, down to fields and records | [roles.md](docs/roles.md) |
+| Reports: caseload, court performance, and calendar figures, each a dashboard or a listing | [reports.md](docs/reports.md) |
 | Forms, accessibility, language, performance budgets | [forms-and-ux.md](docs/forms-and-ux.md) |
 | Legacy data conversion | [data-conversion.md](docs/data-conversion.md) |
 | The documentation binder: every document as a tile, a public, read-only static site at openxcms.org/docs | [binder.md](docs/binder.md) |
+| The configuration area: databases and integrations as tiles, viewed by staff and changed by deployment managers, and the court's configuration files, read-only, at openxcms.org/config | [configuration-area.md](docs/configuration-area.md) |
 | Backup, recovery, observability | [operations.md](docs/operations.md) |
 | Threats and security controls | [threat-model.md](docs/threat-model.md) |
 | Evidence behind the model | [reference-systems.md](docs/reference-systems.md), [research library](docs/research/README.md) |
@@ -158,6 +160,7 @@ cmd/portalgen/      public portal: search, records, and advanced search over the
 cmd/devserver/      development stand-in API (OPENXCMS_ENV=DEV only), see docs/dev-server.md
 cmd/migrate/        applies a migration set: primary, queue, annotation, or dev-seed
 cmd/binder/         builds the documentation binder: a static, read-only site of the project's documents as tiles, see docs/binder.md
+cmd/configsvc/      the configuration area at /config/: databases and integrations, their settings and change history, see docs/configuration-area.md
 internal/queue/     queue database: commands, partitions, delivery
 internal/processor/ the command processor's core: leases, fencing, receipts, outcomes, outbox handoff
 internal/api/       the production API's handlers, outcome push, and metrics
@@ -178,6 +181,7 @@ internal/calendar/  court calendars and deadline calculation (no database access
 internal/domain/    shared and practice-specific domain records
 internal/ledger/    double-entry ledger for court money
 internal/pdfa/      PDF/A-2b archival copies drawn from the court's SVG
+internal/reports/   the workspace's reports: figures, chart series, and listing rows from the cases a viewer may see (no database access)
 internal/publicview/ the public projection: the processor keeps public_* tables under the court's publication policy
 internal/publicreplica/ the public replica: what the primary publishes to it (tables, columns), publish and subscribe
 internal/uigen/     UI spec parsing, validation, rendering; runtime/ holds natui.js and natui.css
@@ -185,6 +189,7 @@ internal/webclient/ the command transport (commands.js) shared by the generated 
 internal/devdata/   generated fictional cases and parties, and their search index
 internal/devserver/ the development server's handlers
 internal/binder/    the binder's builder; web/ holds its page and styles
+internal/configarea/ the configuration area: catalog, value checks, the config database, its handlers; web/ holds its page
 internal/testenv/   OPENXCMS_ENV=DEV test gate
 internal/store/     database access (primary and replica kept separate)
 internal/demo/      demo start page and court forms use-case page generation
@@ -195,6 +200,7 @@ migrations/primary/   schema migrations for the primary, applied in file-name or
 migrations/queue/   schema migrations for the queue database
 migrations/annotation/  schema migrations for each annotation database (notes, flags, annotations, bookmarks)
 migrations/public/  schema migrations for the public replica: only the public projection's tables
+migrations/config/  schema migrations for the configuration database (config): settings, values, and their history
 migrations/dev-seed/  fictional seed data, applied only when OPENXCMS_ENV=DEV
 ui/specs/           UI specs (*.ui.yaml)
 ui/roles/           what each user role sees and may do (*.roles.json), per UI spec
@@ -204,6 +210,7 @@ ui/preview/         fictional preview data for UI specs
 ui/demo/            the demo start page spec (demo.yaml)
 ui/splash/          the home page spec (splash.yaml): every text on openxcms.org's front page
 ui/portal/          the public portal spec (portal.yaml)
+ui/config/          the configuration area's catalog (catalog.yaml): what may be configured
 ui/assets/          images copied into generated UIs (the logo, development avatars)
 ui/brand/           full-size brand source files (logo)
 tests/e2e/          browser tests (Go, chromedp) against the development server
@@ -240,7 +247,7 @@ Keep the primary, replica, queue-database, and annotation-database connection ty
 
 - Go test packages call `testenv.Main` from `TestMain` (`internal/testenv`).
 - End-to-end tests (`tests/e2e`) need Chrome or Chromium on PATH, or `OPENXCMS_CHROME` set to the binary; they skip otherwise. Set `OPENXCMS_AXE` to the local axe-core `axe.min.js` for the accessibility scan. CI supplies both dependencies.
-- Database tests (`tests/integration`) need `OPENXCMS_TEST_DATABASE_URL`, and the write path tests also `OPENXCMS_TEST_QUEUE_URL` and `OPENXCMS_TEST_REPLICA_URL`, and the public replica test `OPENXCMS_TEST_PUBLIC_URL` and `OPENXCMS_TEST_PUBLICATION_SOURCE` (`source <(scripts/dev-db.sh env)` sets them all); they create and drop their own schemas, and skip otherwise.
+- Database tests (`tests/integration`) need `OPENXCMS_TEST_DATABASE_URL`, and the write path tests also `OPENXCMS_TEST_QUEUE_URL` and `OPENXCMS_TEST_REPLICA_URL`, and the public replica test `OPENXCMS_TEST_PUBLIC_URL` and `OPENXCMS_TEST_PUBLICATION_SOURCE`, and the configuration tests `OPENXCMS_TEST_CONFIG_URL` (`source <(scripts/dev-db.sh env)` sets them all); they create and drop their own schemas, and skip otherwise.
 - Python end-to-end suites skip in `conftest.py` unless `OPENXCMS_ENV` is `DEV`.
 - For now `OPENXCMS_ENV` is `DEV` everywhere: `.claude/settings.json` sets it for Claude Code sessions, and `scripts/deploy-dev.sh` sets it when unset.
 
@@ -257,7 +264,7 @@ General rules:
 
 ## Development databases
 
-PostgreSQL 19 ([ADR 0036](docs/adr/0036-postgresql-19.md)) runs as five local clusters, each its own instance: primary (5433), its streaming replica (5434), the queue database (5435), the court's annotation database (5436), and the public replica (5437), which receives only the public projection by logical replication ([public replica](docs/public-replica.md)), with production-like roles ([ADR 0021](docs/adr/0021-development-databases-without-containers.md)). As root:
+PostgreSQL 19 ([ADR 0036](docs/adr/0036-postgresql-19.md)) runs as six local clusters, each its own instance: primary (5433), its streaming replica (5434), the queue database (5435), the court's annotation database (5436), the public replica (5437), which receives only the public projection by logical replication ([public replica](docs/public-replica.md)), and the configuration database `config` (5438, [configuration area](docs/configuration-area.md)), with production-like roles ([ADR 0021](docs/adr/0021-development-databases-without-containers.md)). As root:
 
 ```sh
 OPENXCMS_ENV=DEV scripts/dev-db.sh create   # create, start, set roles, migrate, write /var/lib/openxcms/dev-db.env
@@ -280,7 +287,8 @@ scripts/dev-db.sh destroy --yes           # delete every development database
 - the [home page](docs/dev-server.md#home-page) at https://openxcms.org/: what OPEN x CMS is, with Try it, Documentation, and Download;
 - the [demo start page](docs/dev-server.md#demo-start-page) at https://openxcms.org/try/ (Try it): a tile for each development user (opening the workspace as that user), Forms (a page of form use cases), and the [public portal](docs/sealing-and-public-access.md#the-public-portal);
 - the clerk workspace at https://openxcms.org/workspace/, with the court forms page (`forms/`), the judges' order page (`orders/`), and the public portal (`portal/`);
-- the [documentation binder](docs/binder.md) at https://openxcms.org/docs/.
+- the [documentation binder](docs/binder.md) at https://openxcms.org/docs/;
+- the [configuration area](docs/configuration-area.md) at https://openxcms.org/config/ (`cmd/configsvc`): the databases and integrations, viewed by staff and changed by deployment managers, and the court's configuration files (roles, form packets), read-only. The binder's Configuration tile links to it.
 
 The OPEN x CMS logo and title on the workspace, forms, orders, and portal pages link to the demo start page, and its logo links to the home page. Development builds (`OPENXCMS_ENV=DEV`) include the user switcher; production builds do not.
 

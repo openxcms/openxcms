@@ -56,10 +56,11 @@ Types:
 - `Text`: shown as plain text, such as a YAML definition;
 - `JSON`: shown as text or as a tree, such as a role file.
 - `Image`: an `.svg` or `.png` shown in place. An optional `alt` gives its text alternative; without one, the description is used.
+- `Link`: a tile that opens another part of this site instead of a document. It has an `href` and no `filename`. The `href` is a relative address of one folder beside the binder's, such as `../config/`, never an outside address. The **Configuration** group is one such tile: it opens the [configuration area](configuration-area.md), which shows the deployment's databases and integrations and the court's configuration files, such as its roles and form packets.
 
 A document with diagrams is an HTML page with the diagrams inline as SVG, such as [the architecture](architecture.html), not Markdown with image links and a text copy of each picture. Write its SVG with presentation attributes (`fill`, `stroke`, `font-size`), not a `<style>` element or `class`, and prefix its `id`s so two diagrams on one page do not collide. Each diagram's `<title>` and `<desc>` are its text alternative.
 
-`binder -check` refuses a catalog with any other type, an `Image` tile that names anything but an `.svg` or `.png`, an `HTML` tile that names anything but an `.html` file, or a filename that is absolute, leaves the repository, names a hidden file, or does not exist. The build checks the catalog the same way, and also refuses a folder or a file over 4 MiB. Add a tile when you add a document, and run `-check`.
+`binder -check` refuses a catalog with any other type, a `Link` tile whose `href` is not of the form `../<folder>/` or that names a file, an `href` on any other tile, an `Image` tile that names anything but an `.svg` or `.png`, an `HTML` tile that names anything but an `.html` file, or a filename that is absolute, leaves the repository, names a hidden file, or does not exist. The build checks the catalog the same way, and also refuses a folder or a file over 4 MiB. Add a tile when you add a document, and run `-check`.
 
 ## Running it
 
@@ -73,10 +74,12 @@ go run ./cmd/binder -out /tmp/docs && (cd /tmp/docs && python3 -m http.server 80
 - `internal/binder`:
   - the catalog in the repository is valid, and the build has a byte-for-byte copy of every document it lists, where the page asks for it, and no other file;
   - a rebuild leaves nothing of an older catalog behind;
-  - a bad catalog is refused;
+  - a bad catalog is refused, including a `Link` tile to an outside, rooted, or `javascript:` address;
+  - the Configuration group is one `Link` tile to `../config/`;
   - the page sends nothing to a server, has no sign-in, tabs, or absolute addresses, and puts its search box left of the path.
 - `tests/e2e/binder_test.go`, against the built site served as static files at `/docs/`:
   - the binder opens without signing in, shows the groups, searches, and opens a document rendered and read-only, with no tabs and its search box left of its path;
+  - the Configuration group holds one tile, a link to `../config/`;
   - searching the document marks a match;
   - a link in the ADR index opens ADR 0005 in the binder, and no link in it leads outside the binder;
   - the architecture page, an HTML tile, shows its diagrams inline, drops what is not allowed, and opens a linked ADR in the binder;

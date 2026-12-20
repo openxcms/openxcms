@@ -30,7 +30,10 @@
     bookmarks: new Set(), // "table/row" of each of the user's bookmarks (shell.bookmarks)
     flash: {}, // "view/pane" → { keys, old }: what to highlight when the pane redraws with new data
     week: {}, // "view/pane" → first day (YYYY-MM-DD) a calendar pane shows; absent for the current week
+    reportMode: {}, // report id → 'dashboard' or 'listing'
   };
+  const REPORT_MODE_KEY = 'openxcms.reportMode';
+  try { Object.assign(state.reportMode, JSON.parse(localStorage.getItem(REPORT_MODE_KEY) || '{}')); } catch (_) { /* storage blocked */ }
 
   // ---------------------------------------------------------------- helpers
   function el(tag, attrs, parent) {
@@ -105,6 +108,8 @@
   const fmtDate = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'short', day: 'numeric', timeZone: tz });
   const fmtDateTime = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz });
   const fmtTime = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: tz });
+  const fmtPercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1 });
+  const fmtMonth = new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'short', timeZone: 'UTC' });
   const money = {};
   function format(v, f) {
     if (v == null || v === '') return '';
@@ -116,6 +121,8 @@
         case 'datetime': return fmtDateTime.format(new Date(v));
         case 'time': return fmtTime.format(new Date(v));
         case 'number': return new Intl.NumberFormat(lang).format(v);
+        case 'percent': return fmtPercent.format(v);
+        case 'month': { const [y, m] = String(v).split('-').map(Number); return fmtMonth.format(Date.UTC(y, m - 1, 1)); }
         case 'money': {
           const amount = typeof v === 'object' ? v.amount : v;
           const cur = (typeof v === 'object' && v.currency) || spec.app.currency;
@@ -224,6 +231,16 @@
   async function loadPane(viewId, idx, quiet, filtersChanged) {
     const pane = viewOf(viewId).panes[idx];
     if (pane.type === 'tiles') return loadTiles(viewId, idx, quiet);
+    if (pane.items) { // fixed entries from the spec, such as the reports
+      const key = viewId + '/' + pane.id;
+      state.data[key] = { value: pane.items };
+      if (!(state.sel[viewId] || {})[pane.id] && pane.items.length) {
+        select(viewId, idx, pane.items[0], rowID(pane, pane.items[0], 0), false, true);
+        return;
+      }
+      drawPane(viewId, idx);
+      return;
+    }
     const key = viewId + '/' + pane.id;
     const seq = (state.seq[key] || 0) + 1;
     state.seq[key] = seq;
@@ -301,13 +318,14 @@
     const W = scroller.clientWidth;
     const d = state.data[viewId + '/' + pane.id] || {};
     let h;
-    if (d.loading) h = message(svg, W, pane.type === 'detail' ? '' : msg('loading'));
+    if (d.loading) h = message(svg, W, pane.type === 'detail' || pane.type === 'report' ? '' : msg('loading'));
     else if (d.error) h = message(svg, W, d.error);
     else if (d.empty) h = message(svg, W, pane.empty || '');
     else if (pane.type === 'nav') h = drawNav(svg, W, viewId, idx, pane, d.value || []);
     else if (pane.type === 'list') h = drawList(svg, W, viewId, idx, pane, d.value || []);
     else if (pane.type === 'calendar') h = drawCalendar(svg, W, viewId, idx, pane, d.value || {});
     else if (pane.type === 'tiles') h = drawTiles(svg, W, viewId, pane, d.value || {});
+    else if (pane.type === 'report') h = drawReport(svg, W, viewId, idx, pane, d.value || {});
     else h = drawDetail(svg, W, viewId, pane, d.value || {});
     svg.setAttribute('height', Math.max(h, scroller.clientHeight));
     const chat = pane.sections && pane.sections[0] && pane.sections[0].type === 'thread';
@@ -774,6 +792,235 @@
       g.insertBefore(el('line', { class: 'tl-line', x1: 22, x2: 22, y1: firstDot, y2: lastDot }), g.querySelector('.tl-dot'));
     }
     return y;
+  }
+
+  // ---------------------------------------------------------------- reports
+  // A report pane (ADR 0042) draws the report chosen in the nav pane before
+  // it, from one answer, in either of two ways: a dashboard of its figures
+  // and charts, or a listing of its rows. Tabs switch between them, and the
+  // choice is kept for each report. The listing can be downloaded as CSV.
+  function reportOf(viewId, idx, pane) {
+    const nav = viewOf(viewId).panes[idx - 1];
+    const sel = state.sel[viewId] && state.sel[viewId][nav.id];
+    const rep = sel && pane.reports.find(r => r.id === sel.__id);
+    return { rep, title: sel ? bind(nav.item.label, sel) : pane.label };
+  }
+
+  function setReportMode(viewId, idx, id, mode, focus) {
+    state.reportMode[id] = mode;
+    try { localStorage.setItem(REPORT_MODE_KEY, JSON.stringify(state.reportMode)); } catch (_) { /* storage blocked */ }
+    drawPane(viewId, idx);
+    if (focus) paneEl(viewId, viewOf(viewId).panes[idx].id).querySelector(`[role="tab"][data-mode="${mode}"]`)?.focus();
+  }
+
+  function drawReport(svg, W, viewId, idx, pane, data) {
+    const { rep, title } = reportOf(viewId, idx, pane);
+    svg.setAttribute('role', 'document');
+    svg.setAttribute('aria-label', title);
+    if (!rep) return message(svg, W, pane.empty || '');
+    const pad = 24, cw = W - pad * 2;
+    clip(text(svg, pad, 44, title, 'detail-title', { role: 'heading', 'aria-level': 2 }), cw);
+    let y = 44 + 12;
+    y += wrap(svg, pad, y + 14, rep.description, cw, 20, 'detail-subtitle');
+    if (data.asOf) {
+      y += 6;
+      text(svg, pad, y + 14, msg('reportAsOf', { when: format(data.asOf, 'datetime') }), 'report-asof');
+      y += 20;
+    }
+    // Tabs: Dashboard | Listing, with Download CSV at the right.
+    y += 16;
+    const mode = state.reportMode[rep.id] === 'listing' ? 'listing' : 'dashboard';
+    const bar = el('g', { class: 'report-tabs', role: 'tablist', 'aria-label': msg('reportShowAs'), transform: `translate(${pad},${y})` }, svg);
+    const panelId = `report-panel-${viewId}`;
+    let x = 0;
+    ['dashboard', 'listing'].forEach(m => {
+      const on = m === mode;
+      const t = el('g', { class: 'report-tab cmd-btn' + (on ? ' on' : ''), role: 'tab', tabindex: on ? 0 : -1, 'aria-selected': on,
+        'aria-controls': panelId, id: `report-tab-${viewId}-${m}`, 'data-mode': m }, bar);
+      const r = el('rect', { class: 'hit', x, y: 0, height: 32, rx: 4 }, t);
+      icon(t, m === 'dashboard' ? 'chart' : 'list', x + 8, 7, 18);
+      const label = text(t, x + 32, 20.5, msg(m === 'dashboard' ? 'reportDashboard' : 'reportListing'));
+      const bw = width(label) + 44;
+      r.setAttribute('width', bw);
+      el('rect', { class: 'report-tab-mark', x: x + 6, y: 30, width: bw - 12, height: 2, rx: 1 }, t);
+      t.addEventListener('click', () => setReportMode(viewId, idx, rep.id, m, true));
+      t.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') {
+          e.preventDefault();
+          const next = e.key === 'Home' ? 'dashboard' : e.key === 'End' ? 'listing' : (m === 'dashboard' ? 'listing' : 'dashboard');
+          setReportMode(viewId, idx, rep.id, next, true);
+        } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setReportMode(viewId, idx, rep.id, m, true); }
+      });
+      x += bw + 4;
+    });
+    const dl = el('g', { class: 'cmd-btn report-download', role: 'button', tabindex: 0, 'data-id': 'report-download', 'aria-label': msg('reportDownload') }, svg);
+    const dr = el('rect', { class: 'hit', y, height: 32, rx: 4 }, dl);
+    const dt = text(dl, 0, y + 20.5, msg('reportDownload'));
+    const dw = width(dt) + 42;
+    const dx = Math.max(pad + x + 12, W - pad - dw);
+    dr.setAttribute('x', dx); dr.setAttribute('width', dw);
+    icon(dl, 'download', dx + 8, y + 7, 18);
+    dt.setAttribute('x', dx + 32);
+    const go = () => downloadReport(viewId, pane, rep, title);
+    dl.addEventListener('click', go);
+    dl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    y += 32;
+    el('line', { class: 'table-sep', x1: pad, x2: W - pad, y1: y + 0.5, y2: y + 0.5 }, svg);
+    y += 20;
+    const panel = el('g', { class: 'report-panel', role: 'tabpanel', id: panelId, 'aria-labelledby': `report-tab-${viewId}-${mode}` }, svg);
+    y = mode === 'dashboard' ? drawDashboard(panel, pad, cw, y, rep, data) : drawListing(panel, pad, cw, y, rep, data);
+    return y + pad;
+  }
+
+  function drawDashboard(g, pad, cw, y, rep, data) {
+    // Figures: up to four to a row.
+    const per = Math.max(1, Math.min(rep.stats.length, Math.floor((cw + 12) / (180 + 12))));
+    const sw = (cw - 12 * (per - 1)) / per, sh = 92;
+    const figs = el('g', { role: 'list', 'aria-label': rep.description }, g);
+    rep.stats.forEach((st, i) => {
+      const sx = pad + (i % per) * (sw + 12), sy = y + Math.floor(i / per) * (sh + 12);
+      const value = bind(st.value, data) || '—';
+      const hint = bind(st.hint, data);
+      const card = el('g', { class: 'report-stat', role: 'listitem', 'aria-label': [st.label, value, hint].filter(Boolean).join(': ') }, figs);
+      el('rect', { class: 'section-card', x: sx, y: sy, width: sw, height: sh, rx: 8 }, card);
+      clip(text(card, sx + 16, sy + 26, st.label, 'stat-label'), sw - 32);
+      const vt = el('g', { class: 'tone-' + (st.tone || 'neutral') }, card);
+      clip(text(vt, sx + 16, sy + 62, value, 'stat-value'), sw - 32);
+      if (hint) clip(text(card, sx + 16, sy + 82, hint, 'stat-hint'), sw - 32);
+    });
+    y += Math.ceil(rep.stats.length / per) * (sh + 12) + 8;
+    // Charts: two to a row when there is room.
+    const cper = cw >= 820 ? 2 : 1, chw = (cw - 16 * (cper - 1)) / cper;
+    let rowMax = 0;
+    (rep.charts || []).forEach((ch, i) => {
+      if (i % cper === 0 && i > 0) { y += rowMax + 16; rowMax = 0; }
+      const h = drawChart(g, pad + (i % cper) * (chw + 16), y, chw, ch, data);
+      rowMax = Math.max(rowMax, h);
+    });
+    return y + rowMax;
+  }
+
+  // drawChart draws one chart in a card and returns its height. Each point
+  // is a list item named by its label and value, so the chart reads as a
+  // list without the drawing; the listing holds the records.
+  function drawChart(parent, x, y, w, ch, data) {
+    const points = get(data, ch.items) || [];
+    const series = ch.series || [{ label: '', value: ch.value }];
+    const fmt = v => (v == null ? '—' : format(v, ch.format || 'number'));
+    const g = el('g', { class: 'section report-chart', role: 'figure', 'aria-label': ch.title, transform: `translate(${x},${y})` }, parent);
+    const card = el('rect', { class: 'section-card', x: 0, y: 0, width: w, rx: 8 }, g);
+    text(g, 16, 28, ch.title, 'section-title');
+    let cy = 44;
+    if (series.length > 1) { // legend
+      let lx = 16;
+      series.forEach((se, k) => {
+        el('rect', { class: 'bar series-' + k, x: lx, y: cy - 10, width: 12, height: 12, rx: 2 }, g);
+        const t = text(g, lx + 18, cy, se.label, 'chart-legend');
+        lx += 18 + width(t) + 16;
+      });
+      cy += 14;
+    }
+    const list = el('g', { role: 'list', 'aria-label': ch.title }, g);
+    const max = Math.max(0, ...points.flatMap(p => series.map(se => Number(get(p, se.value)) || 0)));
+    const scale = v => (max > 0 ? (Number(v) || 0) / max : 0);
+    const itemLabel = p => {
+      const label = bind(ch.label, p);
+      const vals = series.map(se => (se.label ? se.label + ' ' : '') + fmt(get(p, se.value)));
+      return label + ': ' + vals.join(', ');
+    };
+    if (!points.length) {
+      text(g, 16, cy + 22, msg('reportNoData'), 'empty');
+      cy += 40;
+    } else if (ch.type === 'bars') {
+      const labelW = Math.min(200, Math.round(w * 0.38)), valueW = 64;
+      const barX = 16 + labelW + 8, barW = Math.max(40, w - barX - valueW - 16);
+      cy += 4;
+      points.forEach(p => {
+        const item = el('g', { role: 'listitem', 'aria-label': itemLabel(p) }, list);
+        el('title', null, item).textContent = itemLabel(p);
+        clip(text(item, 16, cy + 15, bind(ch.label, p), 'chart-label'), labelW);
+        const rowH = 8 + series.length * 14;
+        series.forEach((se, k) => {
+          const v = get(p, se.value);
+          const bw = Math.max(v ? 2 : 0, scale(v) * barW);
+          el('rect', { class: 'bar series-' + k, x: barX, y: cy + 4 + k * 14, width: bw, height: 12, rx: 2 }, item);
+          text(item, barX + bw + 6, cy + 14 + k * 14, fmt(v), 'chart-value');
+        });
+        cy += Math.max(24, rowH + 4);
+      });
+    } else { // columns
+      const chartH = 140, base = cy + chartH;
+      const n = points.length, gap = n > 1 ? Math.min(12, (w - 32) / n * 0.25) : 0;
+      const colW = (w - 32 - gap * (n - 1)) / n, barW = colW / series.length;
+      el('line', { class: 'chart-axis', x1: 16, x2: w - 16, y1: base + 0.5, y2: base + 0.5 }, g);
+      // Labels that do not fit under their column are shown for every k-th.
+      const widest = Math.max(...points.map(p => bind(ch.label, p).length)) * 7;
+      const every = Math.max(1, Math.ceil(widest / Math.max(1, colW + gap)));
+      points.forEach((p, i) => {
+        const item = el('g', { role: 'listitem', 'aria-label': itemLabel(p) }, list);
+        el('title', null, item).textContent = itemLabel(p);
+        const px = 16 + i * (colW + gap);
+        series.forEach((se, k) => {
+          const v = get(p, se.value);
+          const bh = Math.max(v ? 2 : 0, scale(v) * (chartH - 18));
+          el('rect', { class: 'bar series-' + k, x: px + k * barW + 1, y: base - bh, width: Math.max(1, barW - 2), height: bh, rx: 2 }, item);
+        });
+        if (series.length === 1 && colW >= 26) text(item, px + colW / 2, base - Math.max(0, scale(get(p, series[0].value)) * (chartH - 18)) - 5, fmt(get(p, series[0].value)), 'chart-value', { 'text-anchor': 'middle' });
+        if (i % every === 0) clip(text(item, px + colW / 2, base + 16, bind(ch.label, p), 'chart-label', { 'text-anchor': 'middle' }), colW * every + gap * (every - 1));
+      });
+      cy = base + 28;
+    }
+    card.setAttribute('height', cy + 8);
+    return cy + 8;
+  }
+
+  function drawListing(g, pad, cw, y, rep, data) {
+    const sec = rep.listing;
+    const rows = get(data, sec.rows) || [];
+    const total = data.total ?? rows.length, shown = data.shown ?? rows.length;
+    const box = el('g', { class: 'section', role: 'group', 'aria-label': sec.title, transform: `translate(${pad},${y})` }, g);
+    const card = el('rect', { class: 'section-card', x: 0, y: 0, width: cw, rx: 8 }, box);
+    text(box, 16, 28, sec.title, 'section-title');
+    const count = text(box, cw - 16, 28, msg('reportShowing', { shown: format(shown, 'number'), total: format(total, 'number') }), 'report-count', { 'text-anchor': 'end', role: 'status' });
+    count.setAttribute('aria-live', 'polite');
+    let sy;
+    if (!rows.length) { text(box, 16, 66, sec.empty || msg('reportNoRows'), 'empty'); sy = 84; }
+    else sy = drawTable(box, cw, 50, sec, data);
+    card.setAttribute('height', sy + 12);
+    return y + sy + 12;
+  }
+
+  // csvCell quotes a value for CSV, and keeps a spreadsheet from reading a
+  // value as a formula (CSV injection).
+  function csvCell(v) {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  async function downloadReport(viewId, pane, rep, title) {
+    const path = resolve(pane.source, viewId);
+    if (!path) return;
+    let data;
+    try { data = await load(path + (path.includes('?') ? '&' : '?') + 'rows=all'); }
+    catch (e) {
+      try { data = await load(path); } // the preview has the first page only
+      catch (_) { toast(e.noPreview ? msg('noPreviewData') : msg('loadFailed')); return; }
+    }
+    const cols = rep.listing.columns;
+    const rows = get(data, rep.listing.rows) || [];
+    const lines = [cols.map(c => csvCell(c.label)).join(',')];
+    rows.forEach(r => lines.push(cols.map(c => csvCell(bind(c.value, r))).join(',')));
+    const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const day = String(data.asOf || '').slice(0, 10);
+    a.download = `${rep.id}${day ? '-' + day : ''}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(msg('reportDownloaded', { count: format(rows.length, 'number') }));
   }
 
   // layoutLines breaks text into lines no wider than maxW, keeping the author's

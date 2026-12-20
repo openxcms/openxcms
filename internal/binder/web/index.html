@@ -1313,13 +1313,25 @@
     }
   }
 
+  // A Link tile opens another part of this site, such as ../config/ (the
+  // build checks its href); it is a link, not a document to open here.
+  function isLink(tile) {
+    return tile?.type?.toLowerCase() === 'link' && /^\.\.\/[a-z][a-z0-9-]*\/$/.test(tile.href || '');
+  }
+
   function createTile(tile, group) {
-    const article = createElement('button', 'tile');
-    article.type = 'button';
+    let article;
+    if (isLink(tile)) {
+      article = createElement('a', 'tile tile-link');
+      article.href = tile.href;
+    } else {
+      article = createElement('button', 'tile');
+      article.type = 'button';
+      article.setAttribute('aria-controls', 'group-nav');
+      article.addEventListener('click', () => selectGroup(group, tile));
+      tileButtons.push({ button: article, group, tile });
+    }
     article.setAttribute('aria-label', tile.title);
-    article.setAttribute('aria-controls', 'group-nav');
-    article.addEventListener('click', () => selectGroup(group, tile));
-    tileButtons.push({ button: article, group, tile });
     const label = createElement('div', 'label');
     const icon = document.createElementNS(svgNamespace, 'svg');
     icon.setAttribute('class', 'tile-icon');
@@ -1404,6 +1416,13 @@
           return;
         }
         const child = createElement('li');
+        if (isLink(tile)) {
+          const link = createElement('a', 'nav-row nav-tile', tile.title);
+          link.href = tile.href;
+          child.append(link);
+          children.append(child);
+          return;
+        }
         const tileButton = createElement('button', 'nav-row nav-tile', tile.title);
         tileButton.type = 'button';
         tileButton.title = tile.title;

@@ -37,7 +37,7 @@ func startAPI(t *testing.T, wp *writePath) string {
 // startAPIWith starts the API, in front of a stand-in server if fallback is set.
 func startAPIWith(t *testing.T, wp *writePath, fallback *url.URL) string {
 	t.Helper()
-	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Staging: wp.objects, Objects: wp.objects, Forms: wp.lib,
+	srv := api.New(api.Config{Now: wp.apiNow, Queue: wp.queue, Replica: wp.replica, Staging: wp.objects, Objects: wp.objects, Forms: wp.lib,
 		Auth: api.DevSessions{Replica: wp.replica}, ReadWait: 300 * time.Millisecond, Fallback: fallback, Annotation: wp.annot, Public: wp.public})
 	ctx, cancel := context.WithCancel(wp.ctx)
 	t.Cleanup(cancel)

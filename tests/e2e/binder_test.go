@@ -82,6 +82,14 @@ func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
 	}
 	axeScan(t, ctx, "binder", "main")
 
+	// Configuration is one tile, a link to the configuration area.
+	var config string
+	run(t, ctx, chromedp.Evaluate(`(() => { const f = document.querySelector('#groups .frame[aria-label="Configuration"]'), tiles = f ? [...f.querySelectorAll('.tile')] : [];
+		return tiles.map(n => n.localName + ' ' + n.getAttribute('href') + ' ' + n.querySelector('strong').textContent).join('|'); })()`, &config))
+	if config != "a ../config/ Configuration" {
+		t.Errorf("the Configuration group holds %q", config)
+	}
+
 	// Search narrows the tiles; opening one renders its Markdown read-only.
 	run(t, ctx, chromedp.SendKeys(`#search`, "conservatorship", chromedp.ByQuery))
 	eventually(t, ctx, "search narrows", `document.querySelectorAll('.tile').length > 0 && document.querySelectorAll('.tile').length < 10`, 3*time.Second)

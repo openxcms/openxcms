@@ -28,7 +28,7 @@ var browserReserved = map[string]bool{
 }
 
 // Formatters available in bindings: {field|formatter}.
-var Formatters = map[string]bool{"date": true, "datetime": true, "time": true, "money": true, "number": true}
+var Formatters = map[string]bool{"date": true, "datetime": true, "time": true, "money": true, "number": true, "percent": true, "month": true}
 
 // Actions are the built-in commands handled by the runtime, not the API.
 var Actions = map[string]bool{
@@ -722,6 +722,10 @@ func (c *checker) views() {
 				if p.Source != "" {
 					c.fail(pp+".source", "a tiles pane has no source; each tile has its own")
 				}
+			} else if len(p.Items) > 0 {
+				if p.Source != "" {
+					c.fail(pp+".source", "a nav pane with items has no source")
+				}
 			} else {
 				c.apiPath(pp+".source", p.Source, earlier)
 			}
@@ -772,6 +776,9 @@ func (c *checker) views() {
 				}
 			}
 			c.pane(pp, p)
+			if p.Type == "report" {
+				c.reportPane(pp, p, v.Panes[:i])
+			}
 			earlier[p.ID] = true
 		}
 		c.recordCommands(vp, v)
@@ -791,7 +798,7 @@ func (c *checker) pane(pp string, p Pane) {
 		c.fail(pp+".tiles", "only tiles panes have tiles")
 	}
 	switch p.Type {
-	case "tiles":
+	case "tiles", "report":
 	case "nav":
 		if p.Item == nil {
 			c.fail(pp+".item", "is required for a nav pane")
@@ -803,6 +810,20 @@ func (c *checker) pane(pp string, p Pane) {
 		c.binding(pp+".item.icon", p.Item.Icon)
 		if p.Item.ID == "" || p.Item.Label == "" {
 			c.fail(pp+".item", "needs id and label")
+		}
+		ids := map[string]bool{}
+		for i, it := range p.Items {
+			ip := fmt.Sprintf("%s.items[%d]", pp, i)
+			if !reID.MatchString(it.ID) || ids[it.ID] {
+				c.fail(ip+".id", "requires a unique lowerCamel identifier, got %q", it.ID)
+			}
+			ids[it.ID] = true
+			if it.Label == "" {
+				c.fail(ip+".label", "is required")
+			}
+			if it.Icon != "" {
+				c.icon(ip+".icon", it.Icon)
+			}
 		}
 	case "calendar":
 		g := p.Calendar
@@ -889,7 +910,7 @@ func (c *checker) pane(pp string, p Pane) {
 			}
 		}
 	default:
-		c.fail(pp+".type", "must be nav, list, calendar, detail, or tiles, got %q", p.Type)
+		c.fail(pp+".type", "must be nav, list, calendar, detail, tiles, or report, got %q", p.Type)
 	}
 	if p.Type != "list" && p.Type != "calendar" && p.Row != nil {
 		c.fail(pp+".row", "only list and calendar panes have a row")
@@ -900,8 +921,97 @@ func (c *checker) pane(pp string, p Pane) {
 	if p.Type != "nav" && p.Item != nil {
 		c.fail(pp+".item", "only nav panes have an item")
 	}
+	if p.Type != "nav" && len(p.Items) > 0 {
+		c.fail(pp+".items", "only nav panes have items")
+	}
+	if p.Type != "report" && len(p.Reports) > 0 {
+		c.fail(pp+".reports", "only report panes have reports")
+	}
 	if p.Type != "detail" && (p.Header != nil || len(p.Sections) > 0 || len(p.Actions) > 0 || p.Compose != nil) {
 		c.fail(pp, "only detail panes have header, actions, sections, or compose")
+	}
+}
+
+// reportPane checks a report pane: it follows a nav pane with items, and
+// has exactly one report for each item, each with figures and a listing.
+func (c *checker) reportPane(pp string, p Pane, before []Pane) {
+	if len(before) == 0 || before[len(before)-1].Type != "nav" || len(before[len(before)-1].Items) == 0 {
+		c.fail(pp, "a report pane follows a nav pane with items, one for each report")
+		return
+	}
+	items := map[string]bool{}
+	for _, it := range before[len(before)-1].Items {
+		items[it.ID] = true
+	}
+	if len(p.Reports) == 0 {
+		c.fail(pp+".reports", "needs at least one report")
+	}
+	seen := map[string]bool{}
+	for i, r := range p.Reports {
+		rp := fmt.Sprintf("%s.reports[%d]", pp, i)
+		if seen[r.ID] {
+			c.fail(rp+".id", "duplicate report %q", r.ID)
+		}
+		seen[r.ID] = true
+		if !items[r.ID] {
+			c.fail(rp+".id", "%q is not an item of the nav pane before it", r.ID)
+		}
+		if r.Description == "" {
+			c.fail(rp+".description", "is required (it says what the report counts)")
+		}
+		if len(r.Stats) == 0 {
+			c.fail(rp+".stats", "needs at least one figure for the dashboard")
+		}
+		for j, st := range r.Stats {
+			sp := fmt.Sprintf("%s.stats[%d]", rp, j)
+			if st.Label == "" || st.Value == "" {
+				c.fail(sp, "needs a label and a value")
+			}
+			c.binding(sp+".value", st.Value)
+			c.binding(sp+".hint", st.Hint)
+			c.tone(sp+".tone", st.Tone)
+		}
+		for j, ch := range r.Charts {
+			cp := fmt.Sprintf("%s.charts[%d]", rp, j)
+			if ch.Title == "" {
+				c.fail(cp+".title", "is required (it names the chart)")
+			}
+			if ch.Type != "bars" && ch.Type != "columns" {
+				c.fail(cp+".type", "must be bars or columns, got %q", ch.Type)
+			}
+			c.fieldPath(cp+".items", ch.Items)
+			if ch.Label == "" {
+				c.fail(cp+".label", "is required")
+			}
+			c.binding(cp+".label", ch.Label)
+			if (ch.Value == "") == (len(ch.Series) == 0) {
+				c.fail(cp, "needs a value or series, not both")
+			}
+			if ch.Value != "" {
+				c.fieldPath(cp+".value", ch.Value)
+			}
+			if len(ch.Series) > 3 {
+				c.fail(cp+".series", "draws at most 3 series, got %d", len(ch.Series))
+			}
+			for k, se := range ch.Series {
+				if se.Label == "" {
+					c.fail(fmt.Sprintf("%s.series[%d].label", cp, k), "is required (the legend shows it)")
+				}
+				c.fieldPath(fmt.Sprintf("%s.series[%d].value", cp, k), se.Value)
+			}
+			if ch.Format != "" && ch.Format != "number" && ch.Format != "percent" {
+				c.fail(cp+".format", "must be number or percent, got %q", ch.Format)
+			}
+		}
+		if r.Listing.Type != "table" {
+			c.fail(rp+".listing.type", "must be table, got %q", r.Listing.Type)
+		}
+		c.section(rp+".listing", r.Listing)
+	}
+	for id := range items {
+		if !seen[id] {
+			c.fail(pp+".reports", "has no report for the nav item %q", id)
+		}
 	}
 }
 

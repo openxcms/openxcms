@@ -865,7 +865,8 @@
             "list",
             "calendar",
             "detail",
-            "tiles"
+            "tiles",
+            "report"
           ]
         },
         "label": {
@@ -966,13 +967,62 @@
                   "$ref": "#/$defs/template"
                 }
               }
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "description": "Fixed entries in place of a source, such as the reports a Reports view lists.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "group": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "$ref": "#/$defs/icon"
+                  }
+                }
+              }
             }
           },
           "required": [
-            "item",
-            "source"
+            "item"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "source"
+              ],
+              "not": {
+                "required": [
+                  "items"
+                ]
+              }
+            },
+            {
+              "required": [
+                "items"
+              ],
+              "not": {
+                "required": [
+                  "source"
+                ]
+              }
+            }
+          ]
         },
         {
           "properties": {
@@ -1416,6 +1466,150 @@
           },
           "required": [
             "tiles"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": true,
+            "type": {
+              "const": "report"
+            },
+            "label": true,
+            "width": true,
+            "source": true,
+            "empty": true,
+            "reports": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "description",
+                  "stats",
+                  "listing"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "stats": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "label",
+                        "value"
+                      ],
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "value": {
+                          "$ref": "#/$defs/template"
+                        },
+                        "hint": {
+                          "$ref": "#/$defs/template"
+                        },
+                        "tone": {
+                          "$ref": "#/$defs/tone"
+                        }
+                      }
+                    }
+                  },
+                  "charts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "title",
+                        "type",
+                        "items",
+                        "label"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "type": {
+                          "enum": [
+                            "bars",
+                            "columns"
+                          ]
+                        },
+                        "items": {
+                          "$ref": "#/$defs/fieldPath"
+                        },
+                        "label": {
+                          "$ref": "#/$defs/template"
+                        },
+                        "value": {
+                          "$ref": "#/$defs/fieldPath"
+                        },
+                        "format": {
+                          "enum": [
+                            "number",
+                            "percent"
+                          ]
+                        },
+                        "series": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "label",
+                              "value"
+                            ],
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "value": {
+                                "$ref": "#/$defs/fieldPath"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "oneOf": [
+                        {
+                          "required": [
+                            "value"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "series"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "listing": {
+                    "$ref": "#/$defs/section"
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "source",
+            "reports"
           ],
           "additionalProperties": false
         }

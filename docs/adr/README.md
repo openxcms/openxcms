@@ -44,6 +44,8 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0038](0038-filing-acceptance-and-case-ordering.md) | Verify filing evidence and order follow-up work by case | Accepted |
 | [0039](0039-practice-expansion-alongside-the-pilot.md) | Practice areas deepen alongside the pilot | Accepted |
 | [0040](0040-public-replica-by-logical-replication.md) | Serve the portal from a public replica that holds only the projection | Accepted |
+| [0041](0041-configuration-area-and-database.md) | Keep the deployment's configuration in a configuration database, viewed and changed at /config/ | Accepted |
+| [0042](0042-reports-as-dashboard-or-listing.md) | Compute each report once, and show it as a dashboard or a listing | Accepted |
 
 ## Template
 

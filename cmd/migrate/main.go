@@ -2,7 +2,7 @@
 //
 //	go run ./cmd/migrate -set queue -url "$OPENXCMS_QUEUE_URL"
 //
-// Sets: primary, queue, annotation, public, and dev-seed (only with
+// Sets: primary, queue, annotation, public, config, and dev-seed (only with
 // OPENXCMS_ENV=DEV). Only the processor deployment runs the primary set
 // (AGENTS.md).
 //
