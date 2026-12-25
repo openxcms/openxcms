@@ -130,6 +130,17 @@ A review on December 13, 2026 asked whether Civil and Criminal were complete eno
 
 Complete these checks before enabling live court work.
 
+#### Write-path recovery
+
+1. **Reconcile exhausted commands automatically.** Have the processor recover committed or rejected outcomes from primary receipts and restore the queue status with a consistency token for committed writes. Preserve commands with missing receipts for investigation and check case ordering before any replay. Flag mismatched receipts for investigation.
+2. **Separate infrastructure failures from command-specific failures.** Back off during database or object-storage outages without exhausting the retry budget for every affected command. Keep bounded retries for failures specific to a command.
+3. **Rehearse coordinated failover and disaster recovery.** Exercise both clusters with in-flight commands, synchronous standby loss and old-writer fencing. After promotion or restore, verify that acknowledged writes survived and reconcile queue outcomes, receipts and outbox deliveries. See the [production write-path checks](operations.md#open-work-before-enabling-production-writes).
+4. **Run outbox handoff independently of command completion.** Give the processor a separate relay loop so a delivery backlog cannot delay queue outcomes. Verify restart and duplicate handling.
+5. **Fix the mail delivery role's queue permissions.** Let the worker submit and retry its own `service.record` commands while preserving the existing restrictions on access to other commands.
+6. **Test with deployment database roles and interrupted connections.** Exercise enqueue, commit recovery, processor takeover and outbox replay using the service roles and real connection failures.
+
+#### Other readiness checks
+
 - **Access and records.** Verify workstation binding, court roles, disclosure and audit with development features disabled. Test object lock and digest checks. Resolve findings from an independent [security review and penetration test](threat-model.md).
 - **Continuity.** Rehearse fenced promotion of both the primary and queue clusters. Restore the court record, queue and documents to a consistent point. Restore each organization's annotations independently. Measure against the court's [recovery targets](operations.md#backup-and-recovery).
 - **Usability.** Verify WCAG 2.1 AA in English and Spanish with axe-core, keyboard and assistive technology testing. Measure the [95th percentile budgets](forms-and-ux.md#performance-budgets) under representative load. Allow 200 ms for reads, 1 s for command outcomes, 500 ms to read a new write and 1.5 s for a usable case or docket screen.
