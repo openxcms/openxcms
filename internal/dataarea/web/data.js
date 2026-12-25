@@ -62,36 +62,18 @@ function integrationTitle(id) {
   return catalog.integrations.find(item => item.id === id)?.title || id;
 }
 
-function integrationSource(service, signal) {
-  const back = el("a","← " + messages.back);
-  back.href = "#";
-  main.append(back);
-  heading(service.title);
-  main.append(el("p",messages.extractHelp));
-  const label = el("label",messages.source,"text-field");
-  const source = el("select");
-  source.id = "extract-source";
-  for (const item of catalog.items) source.append(option(item.id,item.label));
-  label.append(source);
-  const actions = el("div",null,"actions");
-  actions.append(label,button(messages.build,() => {
-    const item = catalog.items.find(i => i.id === source.value);
-    const report = {...layout(item),integration:service.id,mode:"listing",figures:[],charts:[]};
-    editor(report,catalog.reports[item.id],true,"listing",signal);
-  },"build"));
-  main.append(actions);
-  const saved = catalog.copies.filter(c => c.integration === service.id);
-  if (saved.length) {
-    const tiles = el("div",null,"tiles");
-    tiles.append(...saved.map(tile));
-    main.append(el("h2",messages.savedExtracts),tiles);
-  }
+function newDefinition(extract, signal, service, template = "", draftName = "") {
+  const item = catalog.items.find(i => i.id === template);
+  const report = item ? layout(item) : {template:"",name:"",columns:[],figures:[],charts:[],mode:"dashboard"};
+  report.adminCreate = !service;
+  if (extract) Object.assign(report,{integration:service || "@custom",mode:"listing",figures:[],charts:[]});
+  editor(report,catalog.reports[template] || {listing:{columns:[]},stats:[]},true,report.mode,signal,true,draftName);
 }
 
 function tile(report) {
   const spec = catalog.reports[report.template];
   const a = el("a", null, "tile");
-  a.href = "#" + report.id;
+  a.href = "#" + (report.integration && report.canEdit && !report.delivered ? "configure/" : "") + report.id;
   const description = report.integration ? integrationTitle(report.integration) + " · SQL" : spec.description;
   a.title = report.name + " · " + description;
   const label = el("span", null, "label");
@@ -143,7 +125,7 @@ function binder() {
       for (const r of items) {
         const source = catalog.items.find(i => i.id === r.template);
         const text = [name,r.name,source?.label,source?.group,catalog.reports[r.template]?.description,
-          r.integration ? integrationTitle(r.integration)+" SQL FiveQL" : "",
+          r.integration ? integrationTitle(r.integration)+" SQL" : "",
           warehouse(r.template) ? "ClickHouse OLAP" : ""].join(" ").toLowerCase();
         if (words.every(w => text.includes(w))) tiles.append(tile(r));
       }
@@ -285,7 +267,7 @@ async function download(report, columns, notice, signal) {
   } catch { if (!signal.aborted) notice.textContent = messages.unavailable; }
 }
 
-function editor(report, spec, clone, mode, signal) {
+function editor(report, spec, clone, mode, signal, fresh = false, draftName = "") {
   main.replaceChildren();
   const extract = report.integration;
   heading(report.adminCreate ? (extract ? messages.newIntegration : messages.newReport) : extract ? integrationTitle(extract) + " · SQL" : clone ? messages.copyTitle : messages.editTitle);
@@ -295,19 +277,60 @@ function editor(report, spec, clone, mode, signal) {
   name.id = "name";
   name.required = true;
   name.maxLength = 100;
-  name.value = clone ? "" : report.name;
+  name.value = clone ? draftName : report.name;
   name.placeholder = report.name;
   const nameLabel = el("label",extract ? messages.extractName : messages.name,"text-field");
   nameLabel.append(name);
-  const source = extract ? catalog.items.find(i => i.id === report.template).label : report.name;
-  form.append(el("p",messages.source + " · " + source,"muted"),nameLabel,el("p",messages.noPersonal,"muted"));
+  form.className = "definition";
+  const toolbar = el("div",null,"query-bar");
+  const source = el("select");
+  source.id = report.adminCreate ? "new-source" : "extract-source";
+  source.append(option("",messages.pick,!report.template));
+  for (const item of catalog.items) source.append(option(item.id,item.label,item.id === report.template));
+  source.disabled = !fresh;
+  source.onchange = () => {
+    if (report.template && !confirm(messages.changeSource)) {
+      source.value = report.template;
+      return;
+    }
+    const service = report.adminCreate ? undefined : extract;
+    const choice = $("new-service")?.value;
+    newDefinition(!!extract,signal,service,source.value,name.value);
+    if (choice) $("new-service").value = choice;
+    $(source.id).focus();
+  };
+  const sourceLabel = el("label",messages.source);
+  sourceLabel.append(source);
+  toolbar.append(sourceLabel);
+  if (fresh && report.adminCreate && extract) {
+    const service = el("select");
+    service.id = "new-service";
+    service.append(option("@custom",messages.standalone));
+    for (const item of catalog.integrations) service.append(option(item.id,item.title));
+    const label = el("label",messages.service);
+    label.append(service);
+    toolbar.append(label);
+  }
+  toolbar.append(nameLabel);
+  const configure = button(messages.build,() => {
+    settings.hidden = !settings.hidden;
+    configure.setAttribute("aria-expanded",String(!settings.hidden));
+    if (!settings.hidden) settings.scrollIntoView({block:"nearest"});
+  },"build");
+  const settings = el("div",null,"settings");
+  settings.hidden = true;
+  configure.setAttribute("aria-expanded","false");
+  configure.disabled = !report.template;
+  toolbar.append(configure);
+  form.append(toolbar);
+  settings.append(el("p",messages.noPersonal,"muted"),el("p",extract ? messages.extractQueryHelp : messages.queryHelp,"muted"));
   const initial = el("select");
   if (!extract) {
     initial.id = "mode";
     for (const key of ["dashboard","listing"]) initial.append(option(key,messages[key],key === mode));
     const viewLabel = el("label",messages.mode,"text-field");
     viewLabel.append(initial);
-    form.append(viewLabel);
+    settings.append(viewLabel);
   }
   const fields = el("div",null,"fields");
   for (const [key,choices] of [["figures",spec.stats],["charts",spec.charts || []],["columns",spec.listing.columns]]) {
@@ -326,7 +349,8 @@ function editor(report, spec, clone, mode, signal) {
     }
     fields.append(group);
   }
-  form.append(fields);
+  settings.append(fields);
+  form.append(settings);
   const query = queryEditor(form,report,spec,signal);
   const permissions = new Map();
   if (clone || report.owner) {
@@ -343,9 +367,9 @@ function editor(report, spec, clone, mode, signal) {
       label.append(select);
       access.append(label);
     }
-    form.append(access);
+    settings.append(access);
   }
-  const schedule = scheduleEditor(form,report,clone);
+  const schedule = scheduleEditor(settings,report,clone);
   const error = el("p",null,"error");
   error.setAttribute("role","alert");
   const actions = el("div",null,"actions");
@@ -355,16 +379,28 @@ function editor(report, spec, clone, mode, signal) {
   submit.id = "save";
   actions.append(submit,button(messages.cancel,() => {
     if (report.adminCreate || (extract && !report.revision)) location.hash = "";
+    else if (location.hash.startsWith("#configure/")) location.hash = report.id;
     else route();
   },"cancel"));
-  form.append(error,actions);
+  submit.disabled = !report.template;
+  toolbar.append(actions);
+  toolbar.after(error);
+  if (fresh && !report.adminCreate && extract) {
+    const saved = catalog.copies.filter(c => c.integration === extract);
+    if (saved.length) {
+      const tiles = el("div",null,"tiles");
+      tiles.append(...saved.map(tile));
+      form.append(el("h2",messages.savedExtracts),tiles);
+    }
+  }
   main.append(form);
-  name.focus();
+  if (fresh) source.focus(); else name.focus();
   let last, requestId;
   form.onsubmit = async event => {
     event.preventDefault();
+    if (!report.template || submit.disabled) return;
     const data = new FormData(form);
-    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:extract,sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
+    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:$("new-service")?.value || extract,sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
       figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
       viewRoles:report.viewRoles,editRoles:report.editRoles};
     if (!body.name || (clone && body.name === report.name)) {
@@ -392,7 +428,7 @@ function editor(report, spec, clone, mode, signal) {
     }
     try {
       const saved = await request("data/" + report.id + (clone ? "/clone" : ""), {...body,requestId},signal);
-      if (clone) location.hash = saved.id;
+      if (clone || location.hash.startsWith("#configure/")) location.hash = saved.id;
       else await route();
     } catch (status) {
       error.textContent = status === 409 ? messages.conflict : status === 400 ? messages.invalid : messages.failed;
@@ -487,7 +523,12 @@ async function route() {
     if (!id) return binder();
     if (catalog.admin && ["new-report","new-integration"].includes(id)) return newDefinition(id==="new-integration",signal);
     const service = catalog.integrations.find(i => "integration/"+i.id === id);
-    if (service) return integrationSource(service,signal);
+    if (service) return newDefinition(true,signal,service.id);
+    if (id.startsWith("configure/")) {
+      const saved = catalog.copies.find(c => c.id === id.slice(10) && c.integration && c.canEdit);
+      if (!saved) throw 404;
+      return editor(saved,catalog.reports[saved.template],false,saved.mode,signal);
+    }
     const item = catalog.items.find(i => i.id === id);
     const report = item ? layout(item) : catalog.copies.find(c => c.id === id);
     if (!report) throw 404;

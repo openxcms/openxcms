@@ -10,7 +10,7 @@ Clear the search box and choose **Edit layout**. Use the arrows to move a group 
 
 ## Create and schedule
 
-A deployment manager with Reports access (Daniel Whitfield in development) can select **New report** or **New integration**. Select the source listing. For an integration, choose a configured service or **Standalone integration**. Select **Build SQL with FiveQL**, give the definition a name and preview the query.
+A deployment manager with Reports access (Daniel Whitfield in development) can select **New report** or **New integration**. Select the source listing. For an integration, choose a configured service or **Standalone integration**. Give the definition a name and preview the query. Choose **Configure** to set up sharing and scheduling.
 
 1. Under **Role access**, choose who can open the link. Delivery includes the owner and active staff with Reports who have a view or edit grant. A private definition goes only to its owner.
 2. Under **Schedule delivery**, choose **Data binder** for the **Delivered links** group or **Email link** for individual emails. Email is available when the deployment has a mail service. Both links open the latest version under the recipient's current permissions.
@@ -22,7 +22,7 @@ The schedule delivers links. The workspace computes the report when each recipie
 ## Save and share
 
 1. Open a tile. Switch between **Dashboard** and **Listing** to inspect one result. The listing shows up to 100 records. **Download CSV** requests up to 10,000 records and exports the chosen columns.
-2. Choose **Clone** in either view. Enter a new name without personal or case information. Choose the opening view, the figures and charts to display, and the columns to include. Keep at least one dashboard element and one column.
+2. Choose **Clone** in either view. Enter a new name without personal or case information. Choose **Configure**, then select the opening view, the figures and charts to display, and the columns to include. Keep at least one dashboard element and one column.
 3. Leave every role at **No access** for a private copy. To share, choose **View** or **Edit** for each role. A person with multiple roles receives their highest grant. Select **Save copy**. The new tile appears under **Saved reports**.
 4. Open **Edit** to rename a copy or change its layout. Only the owner may change access. If someone saves first, reopen the report before making changes. Cloning a shared copy starts with private permissions and does not change the source.
 
@@ -32,7 +32,7 @@ Sharing includes the layout, listing SQL and backlinks. Every user still needs t
 
 Choose **SQL** on any report. A template or view-only report opens as a new copy. Give it a name. On a copy you can edit, **SQL** opens the current revision. Use **Clone** for an independent version.
 
-Choose listing columns, pick a field and operator, enter a value and choose **Add filter**. Choose a direction and **Add sort** to order rows. Use **Summarize** to group by the selected field and aggregate another column. You can also type one SQLite SELECT directly. **Reset to selected columns** rebuilds the query and clears custom clauses. **Preview rows** shows up to ten results. Save to use the query for the listing and CSV. The dashboard keeps the original figures.
+Search the field list on the left and check the columns to include. **Data** previews up to ten rows. **SQL** shows the editable query. **Graph** charts the first numeric field in the preview, with labels from the first column when available. In **Criteria**, pick a field and operator, enter a value and choose **Add filter**. Choose a direction and **Add sort** to order rows. Use **Summarize** to group by the selected field and aggregate another column. You can also type one SQLite SELECT directly. **Reset to selected columns** rebuilds the query and clears custom clauses. **Preview rows** shows up to ten results. Save to use the query for the listing and CSV. The dashboard keeps the original figures.
 
 For example, open **Case flow by practice** and enter
 
@@ -49,9 +49,9 @@ The visual query builder and SQL editor were adapted from [fiveql.com](https://f
 
 ## Integration extracts
 
-1. In **Integrations**, open a service such as **E-filing**. Choose the report listing to use as the source and select **Build SQL with FiveQL**.
+1. In **Integrations**, open a service such as **E-filing**. The editor opens immediately. Choose a listing in **Source** above the editor. New extracts start with no source selected.
 2. Give the extract a name. Select columns, add filters and sorting, or edit the SELECT directly. **Preview rows** checks the query against your authorized listing. You can add backlinks and share the definition by role just as you can for reports.
-3. Choose **Save integration**. Open the result from **Saved integrations** or the service tile. **SQL** reopens the builder. **Download CSV** runs the query again with your current access. Start a new extract to use another service or source.
+3. Choose **Save integration**. Your editable tiles in **Saved integrations** reopen the editor with the saved source selected. **Cancel** opens the saved result. View-only tiles open the result directly. **Download CSV** runs the query again with your current access. Start a new extract to use another service or source.
 
 The configuration database keeps each revision with its service ID, source, SQL, backlinks, ownership and grants. An extract has no dashboard. The same 10,000 source row limit applies. Staff can schedule internal links separately. They never enable the integration or transmit data to a partner. Deployment managers control [connection settings](configuration-area.md#integrations). See [ADR 0049](adr/0049-integration-extracts.md).
 

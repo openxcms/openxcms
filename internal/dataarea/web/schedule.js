@@ -1,34 +1,5 @@
 "use strict";
 
-function newDefinition(extract,signal) {
-  heading(extract ? messages.newIntegration : messages.newReport);
-  const form = el("form");
-  const source = el("select");
-  source.id = "new-source";
-  for (const item of catalog.items) source.append(option(item.id,item.label));
-  const label = el("label",messages.source,"text-field");
-  label.append(source);
-  form.append(label);
-  const service = el("select");
-  if (extract) {
-    service.id = "new-service";
-    service.append(option("@custom",messages.standalone));
-    for (const item of catalog.integrations) service.append(option(item.id,item.title));
-    const group = el("label",messages.service,"text-field");
-    group.append(service);
-    form.append(group);
-  }
-  const actions = el("div",null,"actions");
-  actions.append(button(messages.build,() => {
-    const item = catalog.items.find(i => i.id === source.value);
-    const report = {...layout(item),adminCreate:true};
-    if (extract) Object.assign(report,{integration:service.value,mode:"listing",figures:[],charts:[]});
-    editor(report,catalog.reports[source.value],true,report.mode,signal);
-  },"build"),button(messages.cancel,() => location.hash = ""));
-  form.append(actions);
-  main.append(form);
-}
-
 function scheduleEditor(form, report, clone) {
   if (!catalog.admin || (!clone && !report.owner)) return () => undefined;
   const plan = clone ? null : report.schedule;

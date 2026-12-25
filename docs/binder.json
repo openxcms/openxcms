@@ -1587,8 +1587,8 @@
           "title": "Data",
           "type": "Link",
           "href": "../data/",
-          "description": "Open reports and dashboards or use FiveQL to prepare SQL extracts for integrations.",
-          "tags": ["reports", "dashboard", "analytics", "OLAP", "integrations", "SQL", "FiveQL"],
+          "description": "Open reports and dashboards or prepare SQL extracts for integrations.",
+          "tags": ["reports", "dashboard", "analytics", "OLAP", "integrations", "SQL"],
           "thumbnail": "bar-chart"
         }
       ],

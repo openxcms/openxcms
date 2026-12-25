@@ -108,7 +108,7 @@ function runListing(spec, data, sql, signal) {
         }
         return String(value ?? "");
       }));
-      resolve({columns,rows,total:rows.length,shown:rows.length});
+      resolve({columns,rows,values:result.values,total:rows.length,shown:rows.length});
     }
     signal.addEventListener("abort",stop);
     worker.onerror = stop;
@@ -119,7 +119,7 @@ function runListing(spec, data, sql, signal) {
 
 function queryEditor(form, report, spec, signal) {
   const section = el("fieldset",null,"query");
-  section.append(el("legend",messages.builder),el("p",report.integration ? messages.extractQueryHelp : messages.queryHelp,"muted"));
+  section.setAttribute("aria-label",messages.builder);
   const checks = [...form.querySelectorAll("[name=columns]")];
   const names = spec.listing.columns.map(fieldName);
   const selected = () => names.filter((_,i) => checks[i].checked);
@@ -127,7 +127,6 @@ function queryEditor(form, report, spec, signal) {
   sql.id = "sqlstmt";
   sql.spellcheck = false;
   sql.maxLength = 8192;
-  sql.required = true;
   sql.setAttribute("aria-label",messages.sql);
   const base = () => "SELECT " + selected().join(", ") + "\nFROM " + report.template;
   sql.value = report.sql || base() + ";";
@@ -151,6 +150,7 @@ function queryEditor(form, report, spec, signal) {
   function changed() {
     version++;
     preview.replaceChildren();
+    graph.replaceChildren();
     const projection = sql.value.match(/^\s*SELECT\s+([\w,\s*]+?)\s+FROM\s/i);
     if (!projection || /FROM\s+\(/i.test(sql.value)) return;
     const cols = splitByComma(projection[1]);
@@ -167,10 +167,12 @@ function queryEditor(form, report, spec, signal) {
       sql.value = sql.value.replace(simple,"SELECT " + selected().join(", ") + "\nFROM ");
     } else {
       check.checked = !check.checked;
+      show("data");
       preview.textContent = messages.customProjection;
       return;
     }
     changed();
+    if (sql.hidden) test();
   };
   function criterion() {
     const expr = criterionSQL(field.value,op.value,value.value);
@@ -179,6 +181,8 @@ function queryEditor(form, report, spec, signal) {
     sql.value = "SELECT * FROM (\n" + inner + "\n) WHERE " + expr + ";";
     version++;
     preview.replaceChildren();
+    graph.replaceChildren();
+    if (sql.hidden) test();
   }
   function order() {
     // FiveQL's ORDER BY splicer handles flat statements. Keep nested
@@ -186,24 +190,28 @@ function queryEditor(form, report, spec, signal) {
     const statement = sql.value;
     if (/['"()\x60]|--|\/\*/.test(statement)) {
       const inner = statement.trim().replace(/;$/,"");
-      sql.value = "SELECT * FROM (\n" + inner + "\n) ORDER BY " + field.value + " " + sort.value + ";";
+      sql.value = "SELECT * FROM (\n" + inner + "\n) ORDER BY " + sortField.value + " " + sort.value + ";";
     } else {
-      const items = parseOrderBy(statement).filter(item => orderByDisplay(item.expr) !== field.value);
-      items.push({expr:field.value,dir:sort.value});
+      const items = parseOrderBy(statement).filter(item => orderByDisplay(item.expr) !== sortField.value);
+      items.push({expr:sortField.value,dir:sort.value});
       sql.value = setOrderBy(statement,items);
     }
     version++;
     preview.replaceChildren();
+    graph.replaceChildren();
+    if (sql.hidden) test();
   }
-  controls.append(field,op,value,button(messages.filter,criterion,"add-filter"),sort,button(messages.sort,order,"add-sort"));
+  controls.append(field,op,value,button(messages.filter,criterion,"add-filter"));
   const aggregate = select(messages.aggregate,["COUNT","SUM","AVG","MIN","MAX"]);
   const measure = select(messages.measure,names);
   const grouping = el("div",null,"actions");
-  grouping.append(el("span",messages.group),aggregate,measure,button(messages.aggregate,() => {
+  const by = field.cloneNode(true);
+  grouping.append(by,aggregate,measure,button(messages.aggregate,() => {
     const inner = sql.value.trim().replace(/;$/,"");
-    sql.value = "SELECT " + field.value + ", " + aggregate.value + "(" + measure.value +
-      ") AS result\nFROM (\n" + inner + "\n)\nGROUP BY " + field.value + ";";
+    sql.value = "SELECT " + by.value + ", " + aggregate.value + "(" + measure.value +
+      ") AS result\nFROM (\n" + inner + "\n)\nGROUP BY " + by.value + ";";
     changed();
+    if (sql.hidden) test();
   },"add-group"));
   const links = new Set(report.backlinks || []);
   const related = select(messages.related,[]);
@@ -242,18 +250,98 @@ function queryEditor(form, report, spec, signal) {
       const result = await runListing(spec,data,sql.value,signal);
       if (current !== version) return false;
       preview.replaceChildren();
+      drawGraph(result);
       listing(preview,spec,result.columns,{...result,rows:result.rows.slice(0,10),shown:Math.min(result.total,10)});
       return true;
     } catch {
-      if (current === version) preview.textContent = messages.queryError;
+      if (current === version) preview.textContent = graph.textContent = messages.queryError;
       return false;
     }
   }
-  section.append(controls,grouping,backlinks,el("p",messages.sql),sql,
-    button(messages.preview,test,"preview-query"),button(messages.resetQuery,() => {
+  const tree = el("div",null,"field-tree");
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = messages.findField;
+  search.setAttribute("aria-label",messages.findField);
+  const columns = checks[0]?.closest("fieldset") || el("fieldset");
+  if (checks.length) columns.querySelector("legend").textContent = report.template;
+  checks.forEach((check,i) => {
+    check.parentElement.title = names[i];
+    check.onfocus = () => field.value = by.value = sortField.value = names[i];
+  });
+  search.oninput = () => {
+    const term = search.value.trim().toLowerCase();
+    checks.forEach((check,i) => {
+      const label = check.parentElement;
+      label.hidden = !(names[i]+" "+label.textContent).toLowerCase().includes(term);
+    });
+  };
+  tree.append(search,columns);
+  const info = el("div",null,"source-info");
+  info.append(el("h2",messages.source),el("strong",report.template || messages.pick),
+    el("p",spec.description,"muted"),backlinks);
+
+  const graph = el("div",null,"query-graph");
+  function drawGraph(result) {
+    graph.replaceChildren();
+    const values = result.values.slice(0,10);
+    const index = result.columns.findIndex((_,i) => values.some(row => Number.isFinite(row[i])));
+    if (index < 0) { graph.textContent = messages.noGraph; return; }
+    const max = Math.max(1,...values.map(row => Number.isFinite(row[index]) ? Math.abs(row[index]) : 0));
+    graph.append(el("h2",result.columns[index].label));
+    for (const [i,row] of values.entries()) {
+      if (!Number.isFinite(row[index])) continue;
+      const line = el("div",null,"graph-row");
+      const bar = svg("svg",{viewBox:"0 0 100 10",preserveAspectRatio:"none","aria-hidden":"true"});
+      bar.append(svg("rect",{width:100*Math.abs(row[index])/max,height:10,fill:row[index]<0 ? "#f0a09c" : "#74afff"}));
+      line.append(el("span",index ? row[0] : String(i+1)),bar,el("span",result.rows[i][index]));
+      graph.append(line);
+    }
+  }
+  function tabs(parent, choices) {
+    const strip = el("div",null,"query-tabs");
+    const buttons = [];
+    function show(key) {
+      choices.forEach(([id,panel],i) => {
+        panel.hidden = key !== id;
+        buttons[i].setAttribute("aria-pressed",String(key === id));
+      });
+    }
+    parent.append(strip);
+    for (const [id,panel] of choices) {
+      const tab = button(messages[id],() => {
+        show(id);
+        if (id === "sql") sql.focus();
+        if ((id === "data" || id === "graph") && !preview.childNodes.length) test();
+      },"tab-"+id);
+      buttons.push(tab);
+      strip.append(tab);
+      parent.append(panel);
+    }
+    show(choices[0][0]);
+    return show;
+  }
+  const views = el("div",null,"query-views");
+  const show = tabs(views,[["data",preview],["sql",sql],["graph",graph]]);
+  const strip = views.firstChild;
+  strip.append(button(messages.preview,() => { show("data"); test(); },"preview-query"),
+    button(messages.resetQuery,() => {
       sql.value = base()+";";
+      show("sql");
       changed();
-    }),preview);
-  form.append(section);
+    },"reset-query"));
+  const criteria = el("div",null,"criteria");
+  tabs(criteria,[["filters",controls],["grouping",grouping]]);
+  const ordering = el("div",null,"ordering");
+  const sortField = field.cloneNode(true);
+  ordering.append(el("h2",messages.sorting),sortField,sort,button(messages.sort,order,"add-sort"));
+  section.append(tree,views,info,criteria,ordering);
+  form.insertBefore(section,form.querySelector(".settings"));
+  if (!report.template) {
+    section.disabled = true;
+    sql.value = "";
+    preview.textContent = messages.pick;
+  } else if (report.sql) show("sql");
+  else test();
   return {sql,links,test};
 }
