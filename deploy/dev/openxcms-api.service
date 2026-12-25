@@ -10,6 +10,7 @@ Wants=openxcms-devserver.service openxcms-processor.service openxcms-delivery.se
 [Service]
 Environment=OPENXCMS_ENV=DEV
 EnvironmentFile=/var/lib/openxcms/dev-db.env
+EnvironmentFile=-/var/lib/openxcms/olap-reader.env
 WorkingDirectory=/root/openxcms
 ExecStart=/root/openxcms/bin/api -base /workspace -addr 127.0.0.1:8095 -metrics 127.0.0.1:9195 -fallback http://127.0.0.1:9095 -clock-shift 2472h
 Restart=on-failure

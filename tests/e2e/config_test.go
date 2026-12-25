@@ -144,6 +144,11 @@ func TestConfigurationArea(t *testing.T) {
 	}
 	axeScan(t, ctx, "public replica", "main")
 
+	run(t, ctx, chromedp.Navigate(base+"/config/#clickhouse"))
+	eventually(t, ctx, "ClickHouse settings", `document.querySelector("#item-facts").textContent.includes("case_flow_v1") &&
+		document.querySelector("#sections").textContent.includes("Loader credential reference")`, 5*time.Second)
+	axeScan(t, ctx, "ClickHouse settings", "main")
+
 	// A configuration file, moved here from the binder: its text, read-only,
 	// with no Edit button, settings, or history.
 	run(t, ctx,
@@ -170,6 +175,7 @@ func TestConfigurationArea(t *testing.T) {
 	// The primary: change a replica's WAL limit by keyboard, giving a reason.
 	run(t, ctx,
 		chromedp.Navigate(base+"/config/#primary"),
+		chromedp.WaitVisible(`#item-nav a[href="#primary"][aria-current="page"]`, chromedp.ByQuery),
 		chromedp.WaitVisible("#edit", chromedp.ByQuery),
 		chromedp.Focus("#edit", chromedp.ByQuery),
 		chromedp.KeyEvent("\r"),
@@ -208,8 +214,8 @@ func TestConfigurationArea(t *testing.T) {
 
 	// A clerk sees the change but cannot edit.
 	run(t, ctx,
+		// SetValue fires change itself and starts a navigation.
 		chromedp.SetValue("#dev-user", staff[1].UserID, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector("#dev-user").dispatchEvent(new Event("change"))`, nil),
 		chromedp.WaitVisible("#readonly-note", chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector("#edit").hidden + "|" + document.querySelector("#who-role").textContent + "|" + document.querySelector("#history tbody").textContent.includes("4,096 MB")`, &text),
 	)

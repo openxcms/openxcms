@@ -61,7 +61,7 @@ go run ./cmd/demogen -out "$SITE/try" -workspace-href /workspace/ -forms-href /w
 rm -rf "$SITE/forms" "$SITE/demo.css"
 
 [[ -f /var/lib/openxcms/dev-db.env ]] && scripts/dev-db.sh migrate
-for cmd in devserver processor delivery api configsvc; do go build -o "bin/$cmd" "./cmd/$cmd"; done
+for cmd in devserver processor delivery api configsvc olap; do go build -o "bin/$cmd" "./cmd/$cmd"; done
 if systemctl list-unit-files openxcms-api.service >/dev/null 2>&1; then
   for u in openxcms-devserver openxcms-processor openxcms-delivery openxcms-api; do systemctl restart "$u.service"; done
   echo "Restarted openxcms-devserver, openxcms-processor, openxcms-delivery, and openxcms-api"
@@ -71,6 +71,7 @@ if systemctl list-unit-files openxcms-api.service >/dev/null 2>&1; then
     echo "The configuration area is not installed: rerun scripts/install-dev-service.sh"
   fi
   scripts/publish-dev-case-types.sh
+  if systemctl is-active --quiet openxcms-olap.service; then systemctl restart openxcms-olap.service; fi
 else
   echo "The services are not installed: run scripts/install-dev-service.sh once"
 fi

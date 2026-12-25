@@ -106,6 +106,7 @@ func (f *Facts) Merge(other Facts) {
 // rows. Total is how many rows there are; Rows holds at most the limit
 // asked for.
 type Result struct {
+	Engine         string                      `json:"engine,omitempty"`
 	MappingVersion string                      `json:"mappingVersion,omitempty"`
 	ReplayLSN      string                      `json:"replayLSN,omitempty"`
 	ID             string                      `json:"id"`
@@ -119,6 +120,7 @@ type Result struct {
 
 // Options say when and where a report is run.
 type Options struct {
+	Flow    Flow // Preaggregated visible cases for the two flow reports.
 	Mapping *Mapping
 	Now     time.Time
 	Zone    *time.Location // the court's time zone, for days and months
@@ -149,7 +151,7 @@ func ParseLimit(v string) (int, bool) {
 // IDs are the reports, in the order the workspace lists them.
 var IDs = []string{
 	"caseload", "filings", "pendingAge",
-	"clearance", "timeToDisposition", "hearingCertainty",
+	"clearance", "caseFlow", "timeToDisposition", "hearingCertainty",
 	"upcomingHearings", "judgeWorkload",
 	"guardianship", "protectiveOrders",
 	"nodsCases", "cspCaseload", "oversight", "filingReviews",
@@ -159,7 +161,8 @@ var runners = map[string]func(*run){
 	"caseload":          caseload,
 	"filings":           filings,
 	"pendingAge":        pendingAge,
-	"clearance":         clearance,
+	"clearance":         caseFlow,
+	"caseFlow":          caseFlow,
 	"timeToDisposition": timeToDisposition,
 	"hearingCertainty":  hearingCertainty,
 	"upcomingHearings":  upcomingHearings,
@@ -552,58 +555,6 @@ func medians(byPractice map[string][]int) []map[string]any {
 		}
 	}
 	return out
-}
-
-// clearance: cases disposed against cases filed, by month (CourTools 2).
-func clearance(r *run) {
-	months := r.months(12)
-	filedBy, disposedBy := make([]int, 12), make([]int, 12)
-	type pair struct{ filed, disposed int }
-	byPractice := map[string]*pair{}
-	for _, p := range practiceOrder {
-		byPractice[p] = &pair{}
-	}
-	yearAgo := r.yearAgo()
-	end := r.o.Now.Add(time.Nanosecond)
-	filed12, disposed12 := 0, 0
-	for _, c := range r.f.Cases {
-		p := byPractice[c.Practice]
-		if p == nil {
-			p = &pair{}
-			byPractice[c.Practice] = p
-		}
-		if r.filed(c) && !c.Filed.Before(months[0]) {
-			filedBy[monthIndex(months, c.Filed)]++
-		}
-		if disposedIn(c, months[0], end) {
-			disposedBy[monthIndex(months, *c.Disposed)]++
-		}
-		if r.filed(c) && !c.Filed.Before(yearAgo) {
-			filed12++
-			p.filed++
-		}
-		if disposedIn(c, yearAgo, end) {
-			disposed12++
-			p.disposed++
-		}
-	}
-	r.res.Stats = map[string]any{"rate": ratio(disposed12, filed12), "filed": filed12, "disposed": disposed12, "net": filed12 - disposed12}
-	series := []map[string]any{}
-	for i, m := range months {
-		series = append(series, map[string]any{"label": m.Format("2006-01"), "filed": filedBy[i], "disposed": disposedBy[i]})
-	}
-	r.res.Series["byMonth"] = series
-	rates := []map[string]any{}
-	for _, p := range practiceOrder {
-		if v := byPractice[p]; v.filed > 0 {
-			rates = append(rates, map[string]any{"label": PracticeLabels[p], "value": ratio(v.disposed, v.filed)})
-		}
-	}
-	r.res.Series["rateByPractice"] = rates
-	for i := len(months) - 1; i >= 0; i-- {
-		r.res.Rows = append(r.res.Rows, map[string]any{"kind": "month", "id": months[i].Format("2006-01"), "month": months[i].Format("2006-01"),
-			"filed": filedBy[i], "disposed": disposedBy[i], "rate": ratio(disposedBy[i], filedBy[i])})
-	}
 }
 
 // timeToDisposition: days from filing to disposition of the cases disposed

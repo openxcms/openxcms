@@ -33,6 +33,38 @@ notice: >-
   (docs/configuration-area.md).
 
 kinds:
+  clickhouse:
+    sections:
+      - label: Case flow projection
+        settings:
+          - key: enabled
+            label: Use ClickHouse for case flow and clearance
+            type: boolean
+            default: false
+            takes_effect: Set the API connection after the first refresh
+          - key: endpoint
+            label: HTTPS endpoint including database
+            type: url
+            default: ''
+            takes_effect: OPENXCMS_CLICKHOUSE_URL for the API and loader
+          - key: reader
+            label: Reader credential reference
+            type: secret_ref
+            default: ''
+            takes_effect: The API at restart
+          - key: loader
+            label: Loader credential reference
+            type: secret_ref
+            default: ''
+            takes_effect: The refresh job at restart
+          - key: refresh_interval
+            label: Delay between refreshes
+            type: number
+            min: 1
+            max: 86400
+            unit: seconds
+            default: 300
+            takes_effect: The interval flag of cmd/olap
   primary:
     sections:
       - label: Write-ahead log for each replica
@@ -533,7 +565,7 @@ kinds:
 areas:
   - id: databases
     label: Databases
-    footer: PostgreSQL servers of this deployment
+    footer: Court databases and reporting services
     items:
       - id: primary
         kind: primary
@@ -560,6 +592,17 @@ areas:
           - [Roles, openxcms_reader and openxcms_external]
         defaults:
           uses: [Workspace, Reader service, Reporting]
+      - id: clickhouse
+        kind: clickhouse
+        title: ClickHouse analytics
+        icon: database
+        summary: Optional case flow projection for monthly filings, dispositions and clearance by practice.
+        tags: [clickhouse, olap, reporting]
+        facts:
+          - [Source, PostgreSQL reporting replica]
+          - [Table, case_flow_v1]
+          - [Loader, cmd/olap]
+          - [Access, The API checks case visibility on PostgreSQL for every report]
       - id: public-replica
         kind: logical_replica
         title: Public replica

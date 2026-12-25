@@ -65,9 +65,12 @@ func (s *Server) Metrics() http.Handler {
 		fmt.Fprintf(&b, "# HELP openxcms_audited_read_failures_total Reads of restricted material refused because their audit could not be queued.\n# TYPE openxcms_audited_read_failures_total counter\nopenxcms_audited_read_failures_total %d\n", auditFailures.Load())
 		fmt.Fprintf(&b, "# HELP openxcms_read_wait_seconds Time reads waited for the replica to reach their consistency token.\n# TYPE openxcms_read_wait_seconds summary\n")
 		fmt.Fprintf(&b, "openxcms_read_wait_seconds_sum %.6f\nopenxcms_read_wait_seconds_count %d\n", time.Duration(readWaitNanos.Load()).Seconds(), readWaits.Load())
+		b.WriteString("# HELP openxcms_olap_queries_total ClickHouse queries by outcome. Incomplete and failed queries use the replica.\n# TYPE openxcms_olap_queries_total counter\n")
+		fmt.Fprintf(&b, "openxcms_olap_queries_total{outcome=\"success\"} %d\nopenxcms_olap_queries_total{outcome=\"incomplete\"} %d\nopenxcms_olap_queries_total{outcome=\"error\"} %d\n", olapReads.Load(), olapStale.Load(), olapErrors.Load())
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		_, _ = w.Write([]byte(b.String()))
 	})
 }
 
 var conflicts, auditedReads, auditFailures atomic.Int64
+var olapReads, olapStale, olapErrors atomic.Int64

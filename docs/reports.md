@@ -9,6 +9,8 @@ Tabs above the report switch between the two (Arrow Left and Arrow Right, Home a
 
 The API uses one read-only, repeatable-read snapshot on the reporting replica. The response includes `replayLSN`, the observed replay position at the start of the query. Ordinary dashboards can lag the workspace. A request carrying `X-Consistency-Token` waits on the workspace replica and reads its snapshot there. The browser omits that token for routine reports.
 
+**Case flow by practice** and **Clearance rate** can run on [ClickHouse](clickhouse.md) under [ADR 0045](adr/0045-clickhouse-reporting.md). PostgreSQL determines the cases and revisions visible to the viewer. The API uses the PostgreSQL snapshot for the entire calculation when the warehouse is unavailable or incomplete. The response names the engine used for court data. The development server's generated cases are always added separately.
+
 A disposition uses the most recent transition into the current terminal state. Later docket entries that leave the state unchanged preserve that date. The guardianship report counts every scheduled hearing in the next 90 days for active cases. The listing shows the next hearing for each case.
 
 ## The reports
@@ -19,6 +21,7 @@ A disposition uses the most recent transition into the current terminal state. L
 | Caseload | **New filings** | Filed in the last 12 months against the 12 before, the change, and this month. Filings by month, and by practice area. | Cases filed in the last 12 months |
 | Caseload | **Age of pending cases** (CourTools 4) | Median days pending, cases pending over a year, the oldest. Cases by age, and median age by practice area. | Active cases, oldest first |
 | Court performance | **Clearance rate** (CourTools 2) | Disposed as a share of filed over 12 months, the counts, and the caseload change. Filed and disposed by month, and the rate by practice area. | Each month: filed, disposed, rate |
+| Court performance | **Case flow by practice** | Rolling filings, dispositions, net change and clearance. Monthly and practice totals. | One row per month and practice with activity |
 | Court performance | **Time to disposition** (CourTools 3) | Cases disposed in 12 months, median and 90th percentile days, and the share disposed within a year. By practice area and by duration. | Cases disposed, latest first, with days |
 | Court performance | **Hearing date certainty** (CourTools 5) | Of hearings set for the last 90 days with an outcome, the share held on the day set, and the counts continued and vacated. By outcome and by hearing type. | The hearings continued or vacated |
 | Calendar | **Upcoming hearings** | Hearings today and over the next 13 days, today's, the courtrooms and cases. By day, courtroom, and hearing type. | Hearings in time order |

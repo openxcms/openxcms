@@ -13,8 +13,9 @@ cd "$(dirname "$0")/.."
 SITES=(/etc/nginx/sites-available/openxcms.org /etc/nginx/sites-enabled/openxcms.org)
 
 UNITS=(openxcms-dev-db openxcms-devserver openxcms-processor openxcms-delivery openxcms-api openxcms-config)
+if [[ -f /var/lib/openxcms/olap-loader.env ]]; then UNITS+=(openxcms-olap); fi
 [[ -f /var/lib/openxcms/dev-db.env ]] || { echo "run OPENXCMS_ENV=DEV scripts/dev-db.sh create first" >&2; exit 1; }
-for cmd in devserver processor delivery api configsvc; do go build -o "bin/$cmd" "./cmd/$cmd"; done
+for cmd in devserver processor delivery api configsvc olap; do go build -o "bin/$cmd" "./cmd/$cmd"; done
 for u in "${UNITS[@]}"; do install -m 0644 "deploy/dev/$u.service" "/etc/systemd/system/$u.service"; done
 for SITE in "${SITES[@]}"; do install -m 0644 deploy/dev/nginx-openxcms.org.conf "$SITE"; done
 nginx -t

@@ -1172,6 +1172,7 @@ views:
           - { id: filings, label: New filings, group: Caseload, icon: inbox }
           - { id: pendingAge, label: Age of pending cases, group: Caseload, icon: clock }
           - { id: clearance, label: Clearance rate, group: Court performance, icon: check }
+          - { id: caseFlow, label: Case flow by practice, group: Court performance, icon: folder }
           - { id: timeToDisposition, label: Time to disposition, group: Court performance, icon: clock }
           - { id: hearingCertainty, label: Hearing date certainty, group: Court performance, icon: calendar }
           - { id: upcomingHearings, label: Upcoming hearings, group: Calendar, icon: calendar }
@@ -1280,6 +1281,40 @@ views:
                 - { label: Month, value: "{month|month}" }
                 - { label: Filed, value: "{filed|number}", width: 110, align: end }
                 - { label: Disposed, value: "{disposed|number}", width: 110, align: end }
+                - { label: Clearance rate, value: "{rate|percent}", width: 130, align: end }
+
+          - id: caseFlow
+            description: Compare filings and dispositions across practices over the last 12 months. The listing shows activity by calendar month.
+            stats:
+              - { label: Filed, value: "{stats.filed|number}" }
+              - { label: Disposed, value: "{stats.disposed|number}" }
+              - { label: Caseload change, value: "{stats.net|number}" }
+              - { label: "Clearance rate, 12 months", value: "{stats.rate|percent}" }
+            charts:
+              - title: Filings and dispositions by practice
+                type: columns
+                items: series.byPractice
+                label: "{label}"
+                series:
+                  - { label: Filed, value: filed }
+                  - { label: Disposed, value: disposed }
+              - title: Filed and disposed by month
+                type: columns
+                items: series.byMonth
+                label: "{label|month}"
+                series:
+                  - { label: Filed, value: filed }
+                  - { label: Disposed, value: disposed }
+            listing:
+              type: table
+              title: By month and practice
+              rows: rows
+              columns:
+                - { label: Month, value: "{month|month}", width: 128 }
+                - { label: Practice area, value: "{practice}" }
+                - { label: Filed, value: "{filed|number}", width: 92, align: end }
+                - { label: Disposed, value: "{disposed|number}", width: 100, align: end }
+                - { label: Net change, value: "{net|number}", width: 110, align: end }
                 - { label: Clearance rate, value: "{rate|percent}", width: 130, align: end }
 
           - id: timeToDisposition

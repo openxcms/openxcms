@@ -27,6 +27,7 @@ import (
 	"openxcms/internal/forms"
 	"openxcms/internal/intake"
 	"openxcms/internal/objstore"
+	"openxcms/internal/olap"
 	"openxcms/internal/queue"
 	"openxcms/internal/reports"
 	"openxcms/internal/store"
@@ -46,6 +47,7 @@ type Config struct {
 	Queue         *store.Queue
 	Replica       *store.Replica
 	Reporting     *store.Replica // long reads, without a consistency-token wait (ADR 0037)
+	OLAP          *olap.Reader   // optional ClickHouse aggregate reader (ADR 0045)
 	ReportMapping *reports.Mapping
 	Staging       objstore.Staging
 	Auth          Authenticator

@@ -50,6 +50,13 @@ jobs:
           echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
           sudo apt-get install -y postgresql-19 fonts-dejavu-core
           sudo env PATH="$PATH" OPENXCMS_ENV=DEV scripts/dev-db.sh create
+      - name: Extract the pinned ClickHouse LTS test binary
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 -o clickhouse.deb https://packages.clickhouse.com/deb/pool/main/c/clickhouse/clickhouse-common-static_26.8.72.6_amd64.deb
+          echo '7a143aa2c8d9ef88a93ecb9df9b620777371a8cb030c27b51cb045b748f79549  clickhouse.deb' | sha256sum --check
+          dpkg-deb --extract clickhouse.deb ch
+          echo "OPENXCMS_TEST_CLICKHOUSE_BIN=$RUNNER_TEMP/ch/usr/bin/clickhouse" >> "$GITHUB_ENV"
       - name: Install accessibility scanner
         run: npm install --prefix "$RUNNER_TEMP/axe" --no-save --ignore-scripts axe-core@4.10.3
       - name: Test the write path, browser and accessibility without skips

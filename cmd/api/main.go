@@ -34,6 +34,7 @@ import (
 	"openxcms/internal/forms"
 	"openxcms/internal/objstore"
 	"openxcms/internal/oidc"
+	"openxcms/internal/olap"
 	"openxcms/internal/reports"
 	"openxcms/internal/store"
 	"openxcms/internal/websession"
@@ -136,6 +137,15 @@ func run(addr, base string, log *slog.Logger) error {
 		return err
 	}
 	defer cfg.Reporting.Pool.Close()
+	if endpoint := os.Getenv("OPENXCMS_CLICKHOUSE_URL"); endpoint != "" {
+		cfg.OLAP, err = olap.NewReader(olap.Config{
+			URL: endpoint, Dev: dev, User: os.Getenv("OPENXCMS_CLICKHOUSE_USER"),
+			Password: os.Getenv("OPENXCMS_CLICKHOUSE_PASSWORD"),
+		})
+		if err != nil {
+			return err
+		}
+	}
 	if *authMode == "oidc" {
 		redirect, err := url.Parse(*oidcRedirect)
 		if err != nil || redirect.Scheme != "https" || redirect.Path != base+"/api/v1/auth/callback" {

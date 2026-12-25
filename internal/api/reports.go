@@ -2,11 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"openxcms/internal/olap"
 	"openxcms/internal/reports"
 	"openxcms/ui/roles"
 )
@@ -38,7 +41,8 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	// Explicit read-your-write requests must stay on the workspace
 	// replica. Ordinary dashboard loads use the reporting connection.
 	db := s.cfg.Reporting
-	if r.Header.Get("X-Consistency-Token") != "" {
+	consistent := r.Header.Get("X-Consistency-Token") != "" || r.URL.Query().Get("lsn") != ""
+	if consistent {
 		if !s.consistent(w, r) {
 			return
 		}
@@ -76,8 +80,34 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	asOf := now()
 	facts := reports.Facts{}
+	opt := reports.Options{Now: asOf, Zone: loc, Limit: limit, Mapping: s.cfg.ReportMapping}
+	var included map[string]int
+	var engine string
 	if v.staff() {
 		switch id {
+		case "clearance", "caseFlow":
+			engine = "postgresql"
+			if s.cfg.OLAP != nil && !consistent {
+				included, err = visibleRevisions(ctx, tx, v)
+				if err == nil {
+					read, cancel := context.WithTimeout(ctx, 2*time.Second)
+					flow, queryErr := s.cfg.OLAP.Flow(read, included, asOf, loc)
+					cancel()
+					switch {
+					case queryErr == nil:
+						engine, opt.Flow = "clickhouse", flow
+						olapReads.Add(1)
+					case errors.Is(queryErr, olap.ErrIncomplete):
+						olapStale.Add(1)
+					default:
+						olapErrors.Add(1)
+					}
+				}
+			}
+			if opt.Flow == nil && err == nil {
+				included = nil
+				facts.Cases, err = flowCases(ctx, tx, v)
+			}
 		case "nodsCases", "cspCaseload", "oversight", "filingReviews":
 			facts, err = classificationFacts(ctx, tx, v, id, asOf, limit)
 		default:
@@ -100,11 +130,48 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		if !s.fallbackJSON(w, fr, &more) {
 			return
 		}
+		if included != nil {
+			more.Cases = slices.DeleteFunc(more.Cases, func(c reports.Case) bool { return included[c.ID] != 0 })
+		}
 		facts.Merge(more)
 	}
-	res, _ := reports.Run(id, facts, reports.Options{Now: asOf, Zone: loc, Limit: limit, Mapping: s.cfg.ReportMapping})
+	res, _ := reports.Run(id, facts, opt)
+	res.Engine = engine
 	res.ReplayLSN = replay
 	writeJSON(w, http.StatusOK, res)
+}
+
+func visibleRevisions(ctx context.Context, tx pgx.Tx, v viewer) (map[string]int, error) {
+	rows, err := tx.Query(ctx, `SELECT c.case_id::text,c.revision FROM court_case c WHERE `+visibleCases, v.args()...)
+	if err != nil {
+		return nil, err
+	}
+	visible := map[string]int{}
+	err = forRows(rows, func(row pgx.Rows) error {
+		var id string
+		var rev int
+		if err := row.Scan(&id, &rev); err != nil {
+			return err
+		}
+		visible[id] = rev
+		return nil
+	})
+	return visible, err
+}
+
+// The fallback reads only the facts needed for the same aggregation.
+func flowCases(ctx context.Context, tx pgx.Tx, v viewer) ([]reports.Case, error) {
+	rows, err := tx.Query(ctx, `SELECT c.case_id::text,t.practice_area,COALESCE(f.received_at,c.opened_at),`+
+		olap.DisposedSQL+` FROM court_case c JOIN case_type_version t USING(case_type_version_id)
+		LEFT JOIN filing f ON f.filing_id=c.filing_id WHERE `+visibleCases, v.args()...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (reports.Case, error) {
+		var c reports.Case
+		err := row.Scan(&c.ID, &c.Practice, &c.Filed, &c.Disposed)
+		return c, err
+	})
 }
 
 // reportFacts reads the write path's cases the viewer may see, by the same
@@ -114,11 +181,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 // caption is masked as in any listing.
 func reportFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, error) {
 	f := reports.Facts{Cases: []reports.Case{}, Hearings: []reports.Hearing{}, Orders: []reports.Order{}}
-	rows, err := tx.Query(ctx, `SELECT `+caseColumns+`,
-		CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(t.definition->'states') st
-			WHERE st->>'code' = c.state AND COALESCE((st->>'terminal')::boolean, false))
-		THEN (SELECT e.occurred_at FROM case_event e WHERE e.case_id = c.case_id AND e.to_state = c.state AND e.from_state IS DISTINCT FROM e.to_state ORDER BY e.revision DESC LIMIT 1) END
-		`+caseFrom+` WHERE `+visibleCases, v.args()...)
+	rows, err := tx.Query(ctx, `SELECT `+caseColumns+", "+olap.DisposedSQL+" "+caseFrom+` WHERE `+visibleCases, v.args()...)
 	if err != nil {
 		return f, err
 	}

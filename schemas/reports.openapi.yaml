@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Workspace reports
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     The workspace's reports (ADR 0042), served by cmd/api from the replica that plays the reporting role
     (ADR 0037), never the primary. Each report is computed from the cases, hearings, and protective orders the
@@ -21,7 +21,7 @@ paths:
           in: path
           required: true
           schema:
-            enum: [caseload, filings, pendingAge, clearance, timeToDisposition, hearingCertainty, upcomingHearings,
+            enum: [caseload, filings, pendingAge, clearance, caseFlow, timeToDisposition, hearingCertainty, upcomingHearings,
               judgeWorkload, guardianship, protectiveOrders, nodsCases, cspCaseload, oversight, filingReviews]
         - name: rows
           in: query
@@ -45,6 +45,9 @@ components:
         id: { type: string }
         asOf: { type: string, format: date-time }
         replayLSN: { type: string, description: Replica replay position sampled at the start of the report snapshot. }
+        engine:
+          enum: [postgresql, clickhouse]
+          description: Engine used for court facts in clearance and caseFlow. Consistency tokens always select workspace PostgreSQL.
         mappingVersion: { type: string, description: Classification pack used for national and oversight reports. }
         stats:
           description: >-
@@ -68,7 +71,8 @@ components:
         rows:
           description: >-
             The listing, in the report's order, at most the rows asked for. kind says what a row is: case, hearing,
-            order, deadline, filing (each with caseId, which opens the case), month, or judge.
+            order, deadline, filing (each with caseId, which opens the case), month, practiceMonth, or judge.
+            caseFlow groups activity by calendar month and practice. Net is filed minus disposed.
             nodsCases and cspCaseload return one case per internal ID. oversight returns open obligations
             ordered by due date. filingReviews returns received filings awaiting review or acceptance.
           type: array
@@ -76,7 +80,11 @@ components:
             type: object
             required: [kind, id]
             properties:
-              kind: { enum: [case, hearing, order, month, judge, deadline, filing] }
+              kind: { enum: [case, hearing, order, month, practiceMonth, judge, deadline, filing] }
+              practice: { type: string }
+              month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+              net: { type: integer }
+              rate: { type: [number, 'null'] }
               id: { type: string }
               caseId: { type: string }
               caseNumber: { type: string }

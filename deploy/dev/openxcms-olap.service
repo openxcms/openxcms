@@ -1,0 +1,27 @@
+# Optional development refresher. Only the reporting URL and the
+# ClickHouse loader settings belong in olap-loader.env.
+[Unit]
+Description=OPEN x CMS ClickHouse case flow refresh
+Requires=openxcms-dev-db.service
+After=openxcms-dev-db.service network-online.target
+ConditionPathExists=/var/lib/openxcms/olap-loader.env
+
+[Service]
+Environment=OPENXCMS_ENV=DEV
+EnvironmentFile=/var/lib/openxcms/olap-loader.env
+WorkingDirectory=/root/openxcms
+ExecStart=/root/openxcms/bin/olap -interval 5m
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

@@ -144,7 +144,7 @@ A pane of type **`report`** follows a `nav` pane with fixed `items` and has one 
 - `charts: [{ title, type, items, label, value | series, format }]` are bar charts. `type: bars` runs a bar across for each point; `type: columns` stands one up for each, as a time series does. `items` is the field path of the points, `label` a template for each point, and `value` the field of its value. With `series: [{ label, value }]` (up to three), each point has several values, drawn in their own colors with a legend. `format` is `number` (the default) or `percent`.
 - `listing` is a `table` section: `{ type: table, title, rows, columns, empty }`. Its columns may `open` the record a row names.
 
-The user switches between **Dashboard** and **Listing** with tabs (a `tablist`, with arrow keys), and the choice is kept for each report. In a chart, each point is a list item named by its label and values, so a screen reader reads the chart as a list. **Download CSV** loads the source with `?rows=all` and saves the listing's columns, as shown. The clerk workspace's Reports view and its fourteen reports are described in [reports](reports.md).
+The user switches between **Dashboard** and **Listing** with tabs (a `tablist`, with arrow keys), and the choice is kept for each report. In a chart, each point is a list item named by its label and values, so a screen reader reads the chart as a list. **Download CSV** loads the source with `?rows=all` and saves the listing's columns, as shown. The clerk workspace's Reports view and its fifteen reports are described in [reports](reports.md).
 
 ### Roles
 
