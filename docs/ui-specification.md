@@ -225,7 +225,7 @@ The runtime expects these endpoints. In preview mode it reads preview data inste
 
 When an outcome is `reconciliationPending`, keep the request ID and direct the user to staff for verification. A lost acknowledgment may conceal a successful commit.
 
-The client associates each submission with the server-issued command ID in the acceptance response. An outcome can arrive before that response. The UI checks outstanding IDs after reconnecting or when an outcome is delayed. Each ID leaves the pending count once. See the [command API, version 1.15](../schemas/commands.openapi.yaml).
+The client associates each submission with the server-issued command ID in the acceptance response. An outcome can arrive before that response. The UI checks outstanding IDs after reconnecting or when an outcome is delayed. Each ID leaves the pending count once. See the [command API, version 1.16](../schemas/commands.openapi.yaml).
 
 If the acceptance reply is lost, the workspace shows the outcome as unknown. **Retry** resends the original request ID, target, and input. An identified user who reloads the same tab and repeats an identical pending submission also reuses its ID. Tab storage holds a digest and the unresolved request ID. When tab storage is unavailable, recovery lasts for the lifetime of the page. After a final outcome, an intentional repeat gets a new ID.
 

@@ -195,7 +195,7 @@ grants() {
           -- The record's history is append-only, even for the processor.
           FOREACH t IN ARRAY ARRAY['audit_entry', 'case_event', 'command_receipt', 'document_version', 'filing_document',
                                     'obligation', 'payment', 'waiver_scope', 'ledger_transaction', 'ledger_entry', 'party_notice', 'service_record',
-                                    'civil_judgment_payment', 'criminal_count_change', 'criminal_plea'] LOOP
+                                    'civil_judgment_payment', 'criminal_count_change', 'criminal_plea', 'criminal_arrest'] LOOP
             IF to_regclass('public.' || t) IS NOT NULL THEN
               EXECUTE format('REVOKE UPDATE, DELETE ON %I FROM openxcms_processor', t);
             END IF;

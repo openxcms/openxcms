@@ -1,0 +1,108 @@
+name: Arrests recorded, a jail term that adds up, and every open item named at closing
+definition: criminal-felony-counts.v2.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  # An arrest number needs its agency.
+  - event: file_charges
+    actor: clerk
+    at: "2027-07-06T09:00:00-07:00"
+    input:
+      participants:
+        - { id: state, role: prosecution, name: State of Riverbend }
+        - { id: morrow, role: defendant, name: Ellis Morrow }
+      counts:
+        - { defendant: morrow, number: 1, statute: "RC 12.04", level: felony, offenseDate: "2027-06-30", arrestNumber: A-100 }
+      filing: { items: [{ lead: true, review: accepted, document: dv-complaint }] }
+    rejected: use_case
+  # Count 2 has no arrest yet, so a clerk gets a task besides the arraignment.
+  - event: file_charges
+    actor: clerk
+    at: "2027-07-06T09:10:00-07:00"
+    input:
+      participants:
+        - { id: state, role: prosecution, name: State of Riverbend }
+        - { id: morrow, role: defendant, name: Ellis Morrow }
+      counts:
+        - { defendant: morrow, number: 1, statute: "RC 12.04", level: felony, offenseDate: "2027-06-30", arrestNumber: A-100, arrestingAgency: Riverbend Police, incidentNumber: I-7 }
+        - { defendant: morrow, number: 2, statute: "RC 14.10", level: misdemeanor, offenseDate: "2027-06-30" }
+      filing: { items: [{ lead: true, review: accepted, document: dv-complaint }] }
+    expect: { state: charged, openTasks: 2, records: { criminal.count: 2 } }
+  # Excluded time needs an order and a reason the court lists. A mistake is
+  # voided, not removed.
+  - event: exclude_time
+    actor: clerk
+    at: "2027-07-08T09:00:00-07:00"
+    input: { defendant: morrow, firstDay: "2027-07-08", reason: vacation, requestedBy: morrow, order: { signed: true, entryDate: "2027-07-08", document: dv-exclude } }
+    rejected: guard
+  - event: exclude_time
+    actor: clerk
+    at: "2027-07-08T09:10:00-07:00"
+    input: { defendant: morrow, firstDay: "2027-07-08", reason: continuance, requestedBy: morrow, order: { signed: true, entryDate: "2027-07-08", document: dv-exclude } }
+    expect: { records: { criminal.excluded_time: 1 } }
+  - event: end_excluded_time
+    actor: clerk
+    at: "2027-07-15T09:00:00-07:00"
+    input: { period: excluded-1, lastDay: "2027-07-07" }
+    rejected: use_case
+  - event: end_excluded_time
+    actor: clerk
+    at: "2027-07-15T09:10:00-07:00"
+    input: { period: excluded-1, lastDay: "2027-07-14" }
+  - event: void_excluded_time
+    actor: clerk
+    at: "2027-07-16T09:00:00-07:00"
+    input: { period: excluded-1, reason: The prosecution asked for it }
+  - event: exclude_time
+    actor: clerk
+    at: "2027-07-16T09:10:00-07:00"
+    input: { defendant: morrow, firstDay: "2027-07-08", lastDay: "2027-07-14", reason: continuance, requestedBy: state, order: { signed: true, entryDate: "2027-07-08", document: dv-exclude } }
+    expect: { records: { criminal.excluded_time: 2 } }
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-07-20T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, disposition: convicted_trial, order: { signed: true, entryDate: "2027-07-20", document: dv-order } }
+  - event: enter_disposition
+    actor: clerk
+    at: "2027-07-20T09:10:00-07:00"
+    input: { defendant: morrow, count: 2, disposition: dismissed, reason: Witness unavailable, order: { signed: true, entryDate: "2027-07-20", document: dv-order } }
+  # Count 1 has no sentence, and count 2 no arrest.
+  - event: close_case
+    actor: clerk
+    at: "2027-07-21T09:00:00-07:00"
+    input: {}
+    rejected: use_case
+  # 30 days to serve and 30 suspended are not 90 days.
+  - event: enter_sentence
+    actor: clerk
+    at: "2027-07-22T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, jailDays: 90, executedDays: 30, suspendedDays: 30, order: { signed: true, document: dv-sentence } }
+    rejected: use_case
+  - event: enter_sentence
+    actor: clerk
+    at: "2027-07-22T09:10:00-07:00"
+    input: { defendant: morrow, count: 1, jailDays: 90, executedDays: 30, suspendedDays: 60, creditDays: 5, order: { signed: true, document: dv-sentence } }
+  - event: close_case
+    actor: clerk
+    at: "2027-07-22T09:20:00-07:00"
+    input: {}
+    rejected: use_case
+  - event: record_arrest
+    actor: clerk
+    at: "2027-07-23T09:00:00-07:00"
+    input: { defendant: morrow, count: 2, noArrestReason: Added by summons }
+  - event: close_case
+    actor: clerk
+    at: "2027-07-23T09:10:00-07:00"
+    input: {}
+    expect: { state: closed, records: { criminal.count: 2 } }
+  # The repository refuses the number after closing. A correction says why.
+  - event: record_arrest
+    actor: clerk
+    at: "2027-08-02T09:00:00-07:00"
+    input: { defendant: morrow, count: 1, arrestNumber: A-101, arrestingAgency: Riverbend Police, incidentNumber: I-7 }
+    rejected: use_case
+  - event: record_arrest
+    actor: clerk
+    at: "2027-08-02T09:10:00-07:00"
+    input: { defendant: morrow, count: 1, arrestNumber: A-101, arrestingAgency: Riverbend Police, incidentNumber: I-7, reason: Digit misread }
+    expect: { state: closed }

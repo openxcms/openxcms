@@ -31,11 +31,16 @@ Small claims is a simplified version: a hearing date is set when the case is fil
 | CV-10 | Move a small claims case to the regular civil docket when the defendant removes it or a counterclaim exceeds the limit. | CaseRelationship | ND-20, ND-96 |
 | CV-11 | Let small claims parties without lawyers file and receive notices without an account in the e-filing system. | Filing channel | Practice |
 | CV-12 | Accept filings in bulk from high-volume filers (debt collectors, landlords), with the same per-case review. | Filing, Task | Practice |
+| CV-14 | List cases with no service or no activity past a set time, send the notice, and dismiss only on a judge's order. | Deadline, Notice, Order | FL, OH, CS-124 |
+| CV-15 | Check a default request for proof of service, a current military status check and the documents debt law requires, and show the judge what is missing. | Rules, Filing | PEW, SLO, CS-125 |
+| CV-16 | Keep evidence with each proof of service where the state requires it, such as a photograph with its time and place, and flag it when missing. | ServiceRecord, DocumentVersion | AB747, CS-126 |
 | CV-20 | Set the first hearing in a landlord–tenant case when it is filed, within the time the state's rules require. | Opening event, Hearing | Practice |
 | CV-21 | Record rent paid into the court while the case is pending, and release it by order. | TrustDeposit | Practice |
 | CV-22 | Enter a judgment for possession, with or without money, and issue the writ to the sheriff after any required waiting period. | Order, Writ | Practice |
 | CV-23 | Seal or restrict landlord–tenant records where state law requires, such as when the tenant prevailed or the case was dismissed. | Restriction | Practice |
 | CV-24 | Refer eligible tenants to legal aid or mediation, and record the referral. | Task, Notice | Practice |
+| CV-25 | Record a judgment for possession separately from the money judgment, including unnamed occupants, and pause the case while rental aid is pending. | Judgment, Stay | SLO, TX, CS-130 |
+| CV-26 | Seal or open a landlord–tenant record on the date the law sets, without waiting for a clerk. | Restriction, Rules | SLO, CS-131 |
 | CV-30 | Record money judgments with several creditors and debtors, the liability of each (joint and several or separate), the principal, costs, fees, and interest. | Judgment | ND-465, ND-467, ND-470 |
 | CV-31 | Calculate post-judgment interest at rates that change by effective date. | Judgment, rules | ND-469, ND-633 |
 | CV-32 | Show a judgment's outstanding balance. | Judgment | ND-466 |
@@ -48,6 +53,11 @@ Small claims is a simplified version: a hearing date is set when the case is fil
 | CV-39 | When the court receives notice of a bankruptcy, stay the case against the debtor and record any discharge. | Stay, Judgment | ND-481, HI-CIV |
 | CV-40 | Send judgments and satisfactions to title and abstract companies in a standard electronic format. | Outbox | ND-484 |
 | CV-41 | Hold settlements for minors in a blocked account or court trust, with interest, until release by order. | TrustDeposit | ND-594 |
+| CV-42 | Warn before a judgment or order is entered against a party protected by a stay. | Stay, Judgment | SLO, CS-127 |
+| CV-43 | Tell consolidated, coordinated and related cases apart, show the lead case on each, and undo a consolidation. | CaseRelationship | SLO, PHL, CS-128 |
+| CV-44 | Add the employer or bank to a garnishment as a party, and follow the writ from application to service, answer and release. | Writ, CaseParticipant | NM, CS-129 |
+| CV-45 | Track a foreclosure sale: date, bids, proceeds, surplus money and claims to it. | Judgment, TrustDeposit | FL, IN, CS-132 |
 | CV-50 | Accept appeals from limited-jurisdiction courts and agencies, receive the record, and apply the standard of review the case type sets. | CaseTypeVersion, CaseRelationship | HI-APP, ND-532 |
 | CV-51 | When a case is appealed, stay it as the rules require. Track the cost or supersedeas bond, and release it when the appeal ends. | Stay, Bond | ND-392, ND-533 |
 | CV-52 | Accept name change petitions, with required publication, background checks, and sealing where the petitioner is a survivor of violence. | CaseTypeVersion, Restriction | Practice |
+| CV-53 | Report default rates, representation and outcomes by type of filer in debt and eviction cases. | Reports | PEW, NA, CS-133 |

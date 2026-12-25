@@ -6,13 +6,15 @@
 // The records follow docs/requirements/criminal.md: a count per defendant
 // (CR-03, CR-08), the charge as filed and every amendment (CR-04, CR-05),
 // pleas per count with their history (CR-10), a disposition per count
-// (CR-14) and a sentence per convicted count (CR-50, CR-57).
+// (CR-14), a sentence per convicted count (CR-50, CR-57, CR-64) and the
+// arrest each count came from (CR-68).
 package criminal
 
 import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"openxcms/internal/calendar"
 	"openxcms/internal/engine"
@@ -55,12 +57,26 @@ type Sentence struct {
 	On               calendar.Date `json:"on"`
 	JailDays         int           `json:"jailDays,omitempty"`
 	JailStayed       bool          `json:"jailStayed,omitempty"`
+	SuspendedDays    int           `json:"suspendedDays,omitempty"` // the part of JailDays not served now
 	ProbationMonths  int           `json:"probationMonths,omitempty"`
 	FineMinor        int64         `json:"fineMinor,omitempty"`
 	RestitutionMinor int64         `json:"restitutionMinor,omitempty"`
 	Currency         string        `json:"currency,omitempty"`
 	CreditDays       int           `json:"creditDays,omitempty"`
 	ConsecutiveTo    string        `json:"consecutiveTo,omitempty"` // another count's ID; empty means concurrent
+}
+
+// Arrest links a count to the arrest it came from, so that the state
+// repository can match its disposition. A count with no arrest, such as one
+// begun by summons, says why. A correction never replaces the earlier entry.
+type Arrest struct {
+	On             calendar.Date `json:"on"`
+	Kind           string        `json:"kind"` // filed, added or correction
+	Number         string        `json:"number,omitempty"`
+	Agency         string        `json:"agency,omitempty"`
+	Incident       string        `json:"incident,omitempty"`
+	NoArrestReason string        `json:"noArrestReason,omitempty"`
+	Reason         string        `json:"reason,omitempty"` // why it was corrected
 }
 
 // Count is one alleged offense against one defendant.
@@ -72,6 +88,7 @@ type Count struct {
 	Original    Charge        `json:"original"`
 	Current     Charge        `json:"current"`
 	History     []Change      `json:"history,omitempty"`
+	Arrests     []Arrest      `json:"arrests,omitempty"` // the last one is current
 	Pleas       []Plea        `json:"pleas,omitempty"`
 	Disposition *Disposition  `json:"disposition,omitempty"`
 	Sentence    *Sentence     `json:"sentence,omitempty"`
@@ -94,7 +111,9 @@ var (
 
 // UseCases are this package's use cases.
 func UseCases() []engine.UseCase {
-	return []engine.UseCase{FileCounts{}, AmendCharge{}, RecordPlea{}, RecordDisposition{}, RecordSentence{}, CheckResolved{}, PayCitation{}}
+	return []engine.UseCase{FileCounts{}, AmendCharge{}, RecordPlea{}, RecordDisposition{}, RecordSentence{}, CheckResolved{}, PayCitation{},
+		FileCountsV2{}, RecordArrest{}, RecordSentenceV2{}, CheckResolvedV2{},
+		ExcludeTime{}, EndExcludedTime{}, VoidExcludedTime{}}
 }
 
 // Counts returns a case's counts by defendant, then number.
@@ -162,6 +181,20 @@ type FileCounts struct{}
 func (FileCounts) Name() string { return "criminal.FileCounts" }
 func (FileCounts) Version() int { return 1 }
 func (FileCounts) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	return fileCounts(in, false)
+}
+
+// FileCountsV2 also records the arrest behind each count when the charging
+// document gives it. A definition opens a task for the counts without one.
+type FileCountsV2 struct{}
+
+func (FileCountsV2) Name() string { return "criminal.FileCounts" }
+func (FileCountsV2) Version() int { return 2 }
+func (FileCountsV2) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	return fileCounts(in, true)
+}
+
+func fileCounts(in engine.UseCaseInput, arrests bool) (engine.UseCaseResult, error) {
 	list, _ := in.Input["counts"].([]any)
 	if len(list) == 0 {
 		return reject("A charging document alleges at least one count.")
@@ -187,9 +220,68 @@ func (FileCounts) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
 			return reject("Count %d of %s needs a statute and a level (felony, misdemeanor or infraction).", next[d], d)
 		}
 		n := Count{ID: countID(d, next[d]), Defendant: d, Number: next[d], OffenseDate: off, Original: ch, Current: ch}
+		if a := arrestOf(m); arrests && a != (Arrest{}) {
+			if why := a.problem(); why != "" {
+				return reject("Count %d of %s: %s", next[d], d, why)
+			}
+			a.On, a.Kind = in.Today, "filed"
+			n.Arrests = []Arrest{a}
+		}
 		out.Records = append(out.Records, engine.Record{Kind: CountKind, ID: n.ID, Value: n})
 	}
 	return out, nil
+}
+
+func arrestOf(m map[string]any) Arrest {
+	get := func(key string) string { return strings.TrimSpace(text(m, key)) }
+	return Arrest{Number: get("arrestNumber"), Agency: get("arrestingAgency"), Incident: get("incidentNumber"), NoArrestReason: get("noArrestReason")}
+}
+
+func (a Arrest) problem() string {
+	if a.NoArrestReason != "" {
+		if a.Number != "" || a.Agency != "" {
+			return "give the arrest, or the reason there was none, not both."
+		}
+		return ""
+	}
+	if a.Number == "" || a.Agency == "" {
+		return "an arrest needs its number and the arresting agency, or the reason there was none."
+	}
+	return ""
+}
+
+// RecordArrest v1 records the arrest behind one count, or why there was
+// none. It works after the disposition too, because the repository may
+// refuse a disposition whose arrest number is wrong. Changing an entry is a
+// correction with a reason, and every entry is kept.
+type RecordArrest struct{}
+
+func (RecordArrest) Name() string { return "criminal.RecordArrest" }
+func (RecordArrest) Version() int { return 1 }
+func (RecordArrest) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	n, rej := target(in)
+	if rej != nil {
+		return *rej, nil
+	}
+	a := arrestOf(in.Input)
+	if why := a.problem(); why != "" {
+		return reject("Count %d: %s", n.Number, why)
+	}
+	kind := "added"
+	if len(n.Arrests) > 0 {
+		last := n.Arrests[len(n.Arrests)-1]
+		last.On, last.Kind, last.Reason = calendar.Date{}, "", ""
+		if a == last {
+			return reject("The arrest is unchanged.")
+		}
+		kind, a.Reason = "correction", strings.TrimSpace(text(in.Input, "reason"))
+		if a.Reason == "" {
+			return reject("Count %d already has an arrest entry. A correction needs a reason.", n.Number)
+		}
+	}
+	a.On, a.Kind = in.Today, kind
+	n.Arrests = append(slices.Clone(n.Arrests), a)
+	return record(n), nil
 }
 
 // AmendCharge v1 changes what one open count alleges. The original stays,
@@ -290,6 +382,22 @@ type RecordSentence struct{}
 func (RecordSentence) Name() string { return "criminal.RecordSentence" }
 func (RecordSentence) Version() int { return 1 }
 func (RecordSentence) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	return recordSentence(in, false)
+}
+
+// RecordSentenceV2 checks the arithmetic of a jail term: the days to serve
+// and the days suspended add up to the term, and credit is no more than the
+// days to serve. A consecutive sentence follows one already imposed, so the
+// order of service never runs in a circle.
+type RecordSentenceV2 struct{}
+
+func (RecordSentenceV2) Name() string { return "criminal.RecordSentence" }
+func (RecordSentenceV2) Version() int { return 2 }
+func (RecordSentenceV2) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	return recordSentence(in, true)
+}
+
+func recordSentence(in engine.UseCaseInput, parts bool) (engine.UseCaseResult, error) {
 	n, rej := target(in)
 	if rej != nil {
 		return *rej, nil
@@ -301,6 +409,19 @@ func (RecordSentence) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) 
 		ProbationMonths: int(num(in.Input, "probationMonths")), CreditDays: int(num(in.Input, "creditDays")), ConsecutiveTo: text(in.Input, "consecutiveTo")}
 	if s.JailDays < 0 || s.ProbationMonths < 0 || s.CreditDays < 0 || s.CreditDays > s.JailDays && !s.JailStayed {
 		return reject("Time served cannot be more than the jail term, and no term is negative.")
+	}
+	if parts {
+		serve := int(num(in.Input, "executedDays"))
+		s.SuspendedDays = int(num(in.Input, "suspendedDays"))
+		if serve < 0 || s.SuspendedDays < 0 || serve+s.SuspendedDays != s.JailDays {
+			return reject("%d days to serve and %d suspended do not add up to a jail term of %d days.", serve, s.SuspendedDays, s.JailDays)
+		}
+		if s.CreditDays > serve {
+			return reject("Credit of %d days is more than the %d days to serve.", s.CreditDays, serve)
+		}
+		s.JailStayed = s.JailDays > 0 && serve == 0
+	} else if s.JailStayed {
+		s.SuspendedDays = s.JailDays
 	}
 	for k, dst := range map[string]*int64{"fine": &s.FineMinor, "restitution": &s.RestitutionMinor} {
 		if v, ok := in.Input[k].(string); ok {
@@ -317,11 +438,14 @@ func (RecordSentence) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) 
 	if s.ConsecutiveTo != "" {
 		var found bool
 		for _, c := range Counts(in.Case) {
-			if c.ID == s.ConsecutiveTo && c.ID != n.ID && c.Defendant == n.Defendant && c.Convicted() {
+			if c.ID == s.ConsecutiveTo && c.ID != n.ID && c.Defendant == n.Defendant && c.Convicted() && (!parts || c.Sentence != nil) {
 				found = true
 			}
 		}
 		if !found {
+			if parts {
+				return reject("%q is not another count of this defendant with a sentence to follow.", s.ConsecutiveTo)
+			}
 			return reject("%q is not another convicted count of this defendant.", s.ConsecutiveTo)
 		}
 	}
@@ -347,6 +471,44 @@ func (CheckResolved) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
 		case n.Convicted() && n.Sentence == nil:
 			return reject("Count %d against %s is a conviction with no sentence.", n.Number, n.Defendant)
 		}
+	}
+	return engine.UseCaseResult{}, nil
+}
+
+// Unresolved lists everything the counts still need before the case can
+// close, by defendant and count.
+func Unresolved(c *engine.Case) []string {
+	counts := Counts(c)
+	if len(counts) == 0 {
+		return []string{"the case has no counts"}
+	}
+	var out []string
+	add := func(n Count, what string) {
+		out = append(out, fmt.Sprintf("count %d against %s %s", n.Number, n.Defendant, what))
+	}
+	for _, n := range counts {
+		switch {
+		case n.Open():
+			add(n, "has no disposition")
+		case n.Convicted() && n.Sentence == nil:
+			add(n, "is a conviction with no sentence")
+		}
+		if len(n.Arrests) == 0 {
+			add(n, "has no arrest number and no reason why there is none")
+		}
+	}
+	return out
+}
+
+// CheckResolvedV2 refuses to close a case and names every open item at once,
+// including a count the state repository could not match to an arrest.
+type CheckResolvedV2 struct{}
+
+func (CheckResolvedV2) Name() string { return "criminal.CheckResolved" }
+func (CheckResolvedV2) Version() int { return 2 }
+func (CheckResolvedV2) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	if open := Unresolved(in.Case); len(open) > 0 {
+		return reject("The case cannot close: %s.", strings.Join(open, "; "))
 	}
 	return engine.UseCaseResult{}, nil
 }

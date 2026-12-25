@@ -49,11 +49,19 @@ Criminal covers felonies and misdemeanors. Traffic covers infractions and traffi
 | CR-24 | Transfer bail between cases and counties. | Bond | ND-87 |
 | CR-25 | Warn about liens on bail before it is refunded or forfeited, and file the federal report for large cash bail where required. | Bond | ND-393, ND-596 |
 | CR-26 | Exonerate the bond when the case ends, and refund it. | Bond, Payment | HI-CRM |
+| CR-27 | Report each bail decision to the state within its time limit where the state requires it, and list those not yet sent. | Bond, Outbox | TX, CS-122 |
 | CR-30 | Issue a bench warrant when the defendant fails to appear, and send it to law enforcement and the state warrant registry. | Warrant | HI-CRM, ND-491 |
 | CR-31 | Recall a warrant when the defendant appears or pays, and notify the agency at once. | Warrant | ND-77, ND-430 |
 | CR-32 | Record when a warrant is served, and schedule the defendant's appearance. | Warrant, Hearing | Practice |
 | CR-33 | Report active warrants and their age. | Warrant | ND-415, ND-429 |
 | CR-34 | Exclude time when a warrant was outstanding from case age and speedy trial calculations. | Warrant, rules | ND-659 |
+| CR-35 | List warrants still active on closed cases, confirm that the agency received each recall, and show an active warrant whenever the person's record is opened. | Warrant, Outbox | DAL, MO, OH, CS-112 |
+| CR-36 | List each day who is in custody on the court's orders, why, for how long, and the next hearing. Flag anyone held past a release order. | CustodyStatus, Hearing | FL, DAL, CS-111 |
+| CR-38 | Keep time excluded from speedy trial as separate periods, each with its dates, reason, requester and order. | Deadline, Order | NODS, NE, CS-109 |
+| CR-39 | Keep a sealed indictment closed to the public until the event the state names, such as arrest, service or arraignment, then open it automatically. | Restriction, Rules | SLO, CS-114 |
+| CR-40 | Track a search warrant as its own confidential matter, with a timed release that a judge can extend, and link it to a later case. | Matter, Restriction, CaseRelationship | SLO, CS-115 |
+| CR-41 | Load the state's charge code table with effective dates, and keep each charge on the version in force on the offense date. | Charge, configuration pack | MO, SLO, CS-116 |
+| CR-42 | Record each victim's requests for notice and redaction, and apply a redaction to related civil and family files too. | CaseParticipant, Restriction, CaseRelationship | OH, CS-121 |
 | CR-50 | Record the sentence per count: incarceration, probation, fines, fees, restitution, community service, and other conditions, concurrent or consecutive. | Sentence | ND-99, ND-498, NODS |
 | CR-51 | Check sentences against mandatory minimums and sentencing guidelines, and record enhancements applied and their level. | Rules | ND-451, ND-455, ND-522 |
 | CR-52 | Record alternative sentences such as community service, treatment, or electronic monitoring. | Sentence | ND-518 |
@@ -68,6 +76,12 @@ Criminal covers felonies and misdemeanors. Traffic covers infractions and traffi
 | CR-61 | Order restitution to several victims, prorate payments among them, and manage joint and several restitution across defendants, cases, and counties. | FinancialObligation, Allocation | ND-603, ND-608–ND-611 |
 | CR-62 | Turn unpaid fines and restitution into a civil judgment linked to the criminal case, so that a payment on either reduces both. | Judgment | ND-476–ND-479, ND-576 |
 | CR-63 | Show what one victim is owed and which defendants owe it, and pay restitution to an agency in one payment with an itemized list. | Ledger | ND-605, ND-607 |
+| CR-64 | Check that the parts of a sentence add up, and record which sentence each consecutive sentence follows. | Sentence | IN, CS-110 |
+| CR-65 | Attach each enhancement, prior conviction or special allegation to its count, with its own plea and finding. | Charge | SLO, CS-113 |
+| CR-66 | Add interest to restitution where the state requires it, apply payments in the order the law sets, and report the share collected by the year it was ordered. | FinancialObligation, ledger | CSA, CS-117 |
+| CR-67 | Match every disposed count to a confirmation from the state repository or the motor vehicle agency. List those never sent, rejected or unmatched until someone resolves them. | Outbox, Task | LA, OH, SLO, CS-107 |
+| CR-68 | Record the arrest number, arresting agency and incident number for each charge, or why there was no arrest. Keep each correction with its reason, and prompt until the arrest is recorded and fingerprints are taken. | Charge, Task | NODS, ND, CS-108 |
+| CR-69 | Before a case closes or a courtroom result is final, list everything it leaves open: custody or bail not addressed, an active warrant, a count with no disposition, or a hearing that no longer applies. | Rules, EventDefinition | SLO, CS-106 |
 | CR-70 | Open a probation case at sentencing, assign an officer, and keep the officer assignment history and caseloads. | Supervision | HI-PRB, HI-CRM |
 | CR-71 | Record supervision conditions linked to the charges they relate to, and track compliance with each. | Supervision | HI-PRB |
 | CR-72 | Record drug tests, treatment, and their results. | Supervision | HI-PRB, ND-694 |
@@ -79,6 +93,8 @@ Criminal covers felonies and misdemeanors. Traffic covers infractions and traffi
 | CR-81 | Send appeals and the record on appeal to the appellate court, and apply its mandate. | Outbox, CaseRelationship | HI-CRM |
 | CR-82 | Accept post-conviction petitions linked to the original case. | CaseRelationship | Practice |
 | CR-83 | Run treatment court dockets (drug, mental health, veterans): eligibility, phases, sanctions, incentives, and graduation. | CaseTypeVersion, Supervision | Practice |
+| CR-84 | Find records eligible for automatic clearing, list those that cannot be decided because data is missing, and confirm that the repository cleared each one. | Restriction, Rules, Outbox | UT, PA, CS-118 |
+| CR-85 | Show how long each person has waited for a competency evaluation and for a treatment bed. | Stay, Deadline | TSA, CS-119 |
 
 ## Traffic requirements
 
@@ -96,3 +112,4 @@ Criminal covers felonies and misdemeanors. Traffic covers infractions and traffi
 | TR-10 | Handle implied consent cases linked to the criminal case from the same incident. | CaseRelationship | ND-732 |
 | TR-11 | Refer drivers to traffic school or diversion, and dismiss on completion. | Deadline, EventDefinition | Practice |
 | TR-12 | Move a citation to another defendant without re-entering it. | EventDefinition | ND-72 |
+| TR-13 | Let a person ask online for a lower fine because of low income, and apply the judge's decision to the balance. | Filing, Order, FinancialObligation | MYC, CS-120 |

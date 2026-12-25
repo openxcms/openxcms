@@ -11,7 +11,8 @@ import (
 	"openxcms/internal/engine"
 )
 
-// Store keeps counts, their changes, pleas and sentences (migration 0022).
+// Store keeps counts, their changes, pleas and sentences (migration
+// 0022) and the arrest behind each count (migration 0025).
 type Store struct{}
 
 func (Store) Kind() string { return CountKind }
@@ -80,11 +81,28 @@ func (Store) Load(ctx context.Context, tx pgx.Tx, caseID uuid.UUID) (map[string]
 		}); err != nil {
 			return nil, err
 		}
+		arows, err := tx.Query(ctx, `SELECT recorded_on::text, kind, COALESCE(arrest_number, ''), COALESCE(agency, ''), COALESCE(incident_number, ''),
+				COALESCE(no_arrest_reason, ''), COALESCE(reason, '')
+			FROM criminal_arrest WHERE case_id = $1 AND count_key = $2 ORDER BY seq`, caseID, n.ID)
+		if err != nil {
+			return nil, err
+		}
+		if n.Arrests, err = pgx.CollectRows(arows, func(r pgx.CollectableRow) (Arrest, error) {
+			var a Arrest
+			var on string
+			if err := r.Scan(&on, &a.Kind, &a.Number, &a.Agency, &a.Incident, &a.NoArrestReason, &a.Reason); err != nil {
+				return a, err
+			}
+			a.On, err = date(on)
+			return a, err
+		}); err != nil {
+			return nil, err
+		}
 		var s Sentence
 		var on string
-		err = tx.QueryRow(ctx, `SELECT imposed_on::text, jail_days, jail_stayed, probation_months, fine_minor, restitution_minor, COALESCE(currency, ''), credit_days, COALESCE(consecutive_to, '')
+		err = tx.QueryRow(ctx, `SELECT imposed_on::text, jail_days, jail_stayed, probation_months, fine_minor, restitution_minor, COALESCE(currency, ''), credit_days, COALESCE(consecutive_to, ''), suspended_days
 			FROM criminal_sentence WHERE case_id = $1 AND count_key = $2`, caseID, n.ID).
-			Scan(&on, &s.JailDays, &s.JailStayed, &s.ProbationMonths, &s.FineMinor, &s.RestitutionMinor, &s.Currency, &s.CreditDays, &s.ConsecutiveTo)
+			Scan(&on, &s.JailDays, &s.JailStayed, &s.ProbationMonths, &s.FineMinor, &s.RestitutionMinor, &s.Currency, &s.CreditDays, &s.ConsecutiveTo, &s.SuspendedDays)
 		switch err {
 		case nil:
 			if s.On, err = date(on); err != nil {
@@ -134,10 +152,17 @@ func (Store) Save(ctx context.Context, tx pgx.Tx, caseID uuid.UUID, eventID int6
 			return err
 		}
 	}
+	for i, a := range n.Arrests {
+		if _, err := tx.Exec(ctx, `INSERT INTO criminal_arrest (case_id, count_key, seq, recorded_on, kind, arrest_number, agency, incident_number, no_arrest_reason, reason, case_event_id)
+			VALUES ($1, $2, $3, $4::date, $5, NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), $11) ON CONFLICT DO NOTHING`,
+			caseID, n.ID, i+1, a.On.String(), a.Kind, a.Number, a.Agency, a.Incident, a.NoArrestReason, a.Reason, eventID); err != nil {
+			return err
+		}
+	}
 	if s := n.Sentence; s != nil {
-		if _, err := tx.Exec(ctx, `INSERT INTO criminal_sentence (case_id, count_key, imposed_on, jail_days, jail_stayed, probation_months, fine_minor, restitution_minor, currency, credit_days, consecutive_to, case_event_id)
-			VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''), $12) ON CONFLICT DO NOTHING`,
-			caseID, n.ID, s.On.String(), s.JailDays, s.JailStayed, s.ProbationMonths, s.FineMinor, s.RestitutionMinor, s.Currency, s.CreditDays, s.ConsecutiveTo, eventID); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO criminal_sentence (case_id, count_key, imposed_on, jail_days, jail_stayed, probation_months, fine_minor, restitution_minor, currency, credit_days, consecutive_to, case_event_id, suspended_days)
+			VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''), $12, $13) ON CONFLICT DO NOTHING`,
+			caseID, n.ID, s.On.String(), s.JailDays, s.JailStayed, s.ProbationMonths, s.FineMinor, s.RestitutionMinor, s.Currency, s.CreditDays, s.ConsecutiveTo, eventID, s.SuspendedDays); err != nil {
 			return err
 		}
 	}

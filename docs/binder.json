@@ -515,9 +515,421 @@
       ],
       "layout": {
         "x": 0,
-        "y": 0,
+        "y": 14,
         "columns": 2
       }
+    },
+    {
+      "label": "Practice areas",
+      "footer": "The same documents, gathered by area of law",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "columns": 6
+      },
+      "tiles": [
+        {
+          "title": "Criminal and Traffic Law",
+          "type": "Group",
+          "description": "Felonies, misdemeanors and traffic citations: charges by count, pleas, sentences, bail, warrants and restitution.",
+          "footer": "Charges, pleas, sentences and citations",
+          "tags": [
+            "criminal",
+            "traffic",
+            "felony",
+            "misdemeanor",
+            "citation"
+          ],
+          "thumbnail": "shield",
+          "tiles": [
+            {
+              "ref": "docs/requirements/criminal.md",
+              "description": "What the court needs for criminal cases (CR) and traffic (TR), with the typical life of a felony and of a citation."
+            },
+            {
+              "ref": "docs/requirements/coverage.md",
+              "description": "Which criminal and traffic requirements are built, partly built or not started, with the tests behind each."
+            },
+            {
+              "ref": "docs/use-cases/11-criminal-complaint-and-plea.md",
+              "description": "A walk-through: a prosecutor files a complaint, and the plea form follows on the same docket."
+            },
+            {
+              "title": "Felony case type with counts (version 2)",
+              "type": "Text",
+              "filename": "definitions/examples/criminal-felony-counts.v2.yaml",
+              "description": "The rules of a fictional felony case: arrests, amended charges, pleas, excluded time, sentences and closing.",
+              "tags": [
+                "case type",
+                "counts",
+                "CR-FELONY-COUNTS"
+              ]
+            },
+            {
+              "title": "Felony example, step by step",
+              "type": "Text",
+              "filename": "definitions/examples/criminal-felony-counts.v2.scenario.yaml",
+              "description": "A fictional case run through version 2, with the steps the court refuses and why.",
+              "tags": [
+                "scenario",
+                "counts"
+              ]
+            },
+            {
+              "title": "Felony case type for filing demos",
+              "type": "Text",
+              "filename": "definitions/examples/criminal-felony.v1.yaml",
+              "description": "One defendant and one count, from complaint to a plea ready for review. It decides nothing.",
+              "tags": [
+                "case type",
+                "CR-FELONY"
+              ]
+            },
+            {
+              "title": "Traffic citation case type",
+              "type": "Text",
+              "filename": "definitions/examples/traffic-citation.v1.yaml",
+              "description": "A fictional infraction that is paid without appearing, or taken to a hearing, with late notices.",
+              "tags": [
+                "case type",
+                "TR-CITATION",
+                "infraction"
+              ]
+            },
+            {
+              "ref": "docs/adr/0043-payment-and-waiver-authority.md",
+              "description": "How payments and signed waivers are checked, which fines and fees also rely on."
+            },
+            {
+              "ref": "docs/research/legal-forms/catalog.md",
+              "description": "The Criminal section lists 13 forms: pleas, restitution, protective orders, sentencing, dismissal and appeal."
+            },
+            {
+              "ref": "docs/research/court-systems-survey.md",
+              "description": "What other courts' criminal and traffic systems do. Proposals CS-106 to CS-122 have a recorded answer."
+            },
+            {
+              "ref": "docs/roadmap.md",
+              "description": "The criminal steps: release and warrants, sentencing, reporting to the state, and restitution."
+            },
+            {
+              "ref": "definitions/reporting/nods.v1.json",
+              "description": "How criminal and traffic case types are counted in national court statistics."
+            }
+          ]
+        },
+        {
+          "title": "Civil Law",
+          "type": "Group",
+          "description": "Lawsuits, small claims, landlord–tenant and debt cases: service, default, judgment and collection.",
+          "footer": "Lawsuits, judgments and collection",
+          "tags": [
+            "civil",
+            "small claims",
+            "landlord-tenant",
+            "debt",
+            "judgment"
+          ],
+          "thumbnail": "pencil",
+          "tiles": [
+            {
+              "ref": "docs/requirements/civil.md",
+              "description": "What the court needs for civil cases (CV), with the typical life of a general civil case."
+            },
+            {
+              "ref": "docs/requirements/coverage.md",
+              "description": "Which civil requirements are built, partly built or not started, with the tests behind each."
+            },
+            {
+              "ref": "docs/use-cases/05-civil-lawsuit-to-default.md",
+              "description": "A walk-through: file a lawsuit, serve the defendant, and ask for a default."
+            },
+            {
+              "ref": "docs/use-cases/04-waive-fees-in-an-open-case.md",
+              "description": "A walk-through any civil party may need: asking the court to waive its fees."
+            },
+            {
+              "title": "Civil case type with several parties",
+              "type": "Text",
+              "filename": "definitions/examples/civil-multi-defendant.v1.yaml",
+              "description": "Service, answer and default for each defendant, then judgment, payment, discharge and writs.",
+              "tags": [
+                "case type",
+                "CV-MULTI",
+                "judgment"
+              ]
+            },
+            {
+              "title": "Civil judgment example, step by step",
+              "type": "Text",
+              "filename": "definitions/examples/civil-multi-judgment.scenario.yaml",
+              "description": "A fictional judgment against several debtors, run through the case type above.",
+              "tags": [
+                "scenario",
+                "judgment"
+              ]
+            },
+            {
+              "title": "General civil case type",
+              "type": "Text",
+              "filename": "definitions/examples/civil-general.v1.yaml",
+              "description": "One plaintiff and one defendant, from complaint to a request for default.",
+              "tags": [
+                "case type",
+                "CV-GENERAL"
+              ]
+            },
+            {
+              "ref": "docs/financial.md",
+              "description": "How the court's ledger records fees, payments and money held for others."
+            },
+            {
+              "ref": "docs/research/legal-forms/catalog.md",
+              "description": "The Civil section lists 22 forms: complaint, answer, service, default, eviction, small claims and enforcement."
+            },
+            {
+              "ref": "docs/research/court-systems-survey.md",
+              "description": "What other courts' civil systems do. Proposals CS-123 to CS-133 have a recorded answer."
+            },
+            {
+              "ref": "docs/roadmap.md",
+              "description": "The civil steps: service and default, stays, judgments after entry, small claims and landlord–tenant."
+            },
+            {
+              "ref": "definitions/reporting/nods.v1.json",
+              "description": "How civil case types are counted in national court statistics."
+            }
+          ]
+        },
+        {
+          "title": "Family and Juvenile Law",
+          "type": "Group",
+          "description": "Divorce, custody, support, protection orders, dependency and delinquency.",
+          "footer": "Families, children and protection orders",
+          "tags": [
+            "family",
+            "juvenile",
+            "divorce",
+            "custody",
+            "support",
+            "protection order"
+          ],
+          "thumbnail": "people",
+          "tiles": [
+            {
+              "ref": "docs/requirements/family.md",
+              "description": "What the court needs for family (FM) and juvenile (JV) cases, with four typical case lives."
+            },
+            {
+              "ref": "docs/use-cases/07-domestic-violence-restraining-order.md",
+              "description": "A walk-through: a same-day temporary order, service, a hearing, and a protected address."
+            },
+            {
+              "ref": "docs/sealing-and-public-access.md",
+              "description": "How addresses, children's records and protection orders stay off the public portal."
+            },
+            {
+              "ref": "docs/person-index.md",
+              "description": "How the court finds the same person across family, criminal and juvenile cases without merging records."
+            },
+            {
+              "ref": "docs/research/legal-forms/catalog.md",
+              "description": "The Family section lists 22 forms: dissolution, parentage, custody, adoption, support and restraining orders."
+            },
+            {
+              "ref": "docs/research/court-systems-survey.md",
+              "description": "What other courts' family and juvenile systems do. Proposals CS-134 to CS-143 have a recorded answer."
+            },
+            {
+              "ref": "docs/roadmap.md",
+              "description": "The family steps: protection orders, divorce and support, then dependency and delinquency."
+            },
+            {
+              "ref": "definitions/reporting/nods.v1.json",
+              "description": "How a dissolution is counted in national court statistics."
+            }
+          ]
+        },
+        {
+          "title": "Probate Law",
+          "type": "Group",
+          "description": "Wills and estates: opening, letters, creditor claims, inventory and discharge. The next practice after the pilot.",
+          "footer": "Wills and estates",
+          "tags": [
+            "probate",
+            "estate",
+            "will"
+          ],
+          "thumbnail": "archive",
+          "tiles": [
+            {
+              "ref": "docs/requirements/probate.md",
+              "description": "What the court needs for estates (PB), from opening to closing."
+            },
+            {
+              "ref": "docs/use-cases/09-probate-an-estate.md",
+              "description": "A walk-through: admit a will, appoint the executor, settle claims and discharge the executor."
+            },
+            {
+              "ref": "docs/research/legal-forms/catalog.md",
+              "description": "The Probate section lists 16 forms: opening, letters, notice, inventory, claims, spousal property and discharge."
+            },
+            {
+              "ref": "docs/research/nods-probate.json",
+              "description": "National reporting items for probate matters, checked against the court record."
+            },
+            {
+              "ref": "docs/research/court-systems-survey.md",
+              "description": "What other courts' probate systems do, in the P2 list for the shared engine and probate."
+            },
+            {
+              "ref": "docs/adr/0008-pilot-scope.md",
+              "description": "Why probate comes straight after the pilot."
+            },
+            {
+              "ref": "definitions/reporting/nods.v1.json",
+              "description": "How an estate is counted in national court statistics."
+            }
+          ]
+        },
+        {
+          "title": "Guardianship and Conservatorship Law",
+          "type": "Group",
+          "description": "The pilot: appointing a guardian or conservator, then supervising them through reports and accounts.",
+          "footer": "The pilot practice",
+          "tags": [
+            "guardianship",
+            "conservatorship",
+            "pilot"
+          ],
+          "thumbnail": "key",
+          "tiles": [
+            {
+              "ref": "docs/requirements/guardianship.md",
+              "description": "What the pilot court needs (GC), from petition to the end of the appointment."
+            },
+            {
+              "ref": "docs/pilot-scope.md",
+              "description": "What the first release does, and what it leaves out."
+            },
+            {
+              "ref": "docs/requirements/coverage.md",
+              "description": "Which guardianship requirements are built, partly built or not started."
+            },
+            {
+              "ref": "docs/use-cases/08-appoint-a-conservator.md",
+              "description": "A walk-through of the pilot's main process, from petition to letters."
+            },
+            {
+              "ref": "docs/use-cases/06-review-a-conservators-account.md",
+              "description": "A walk-through: file the yearly account, review it, and accept it."
+            },
+            {
+              "title": "Conservatorship of the estate case type (version 4)",
+              "type": "Text",
+              "filename": "definitions/examples/conservatorship-estate.v4.yaml",
+              "description": "The rules of a fictional conservatorship, including reports and ending the appointment.",
+              "tags": [
+                "case type",
+                "GC-CONS-ESTATE"
+              ]
+            },
+            {
+              "title": "Guardianship of the person case type",
+              "type": "Text",
+              "filename": "definitions/examples/guardianship-person.v1.yaml",
+              "description": "The rules of a fictional guardianship of the person.",
+              "tags": [
+                "case type",
+                "GC-GUARD-PERSON"
+              ]
+            },
+            {
+              "title": "Guardianship and conservatorship case type",
+              "type": "Text",
+              "filename": "definitions/examples/guardianship-conservatorship.v1.yaml",
+              "description": "One fictional case that covers both the person and the estate.",
+              "tags": [
+                "case type",
+                "GC-PERSON-ESTATE"
+              ]
+            },
+            {
+              "ref": "docs/research/guardianship-monitoring.md",
+              "description": "What national guidance says a court should watch after an appointment."
+            },
+            {
+              "ref": "docs/research/nods.md",
+              "description": "How the pilot's records compare with the national data standard."
+            },
+            {
+              "ref": "docs/adr/0035-petition-opening-and-judicial-assignment.md",
+              "description": "How the petition decides which case is opened and which judge is named."
+            },
+            {
+              "ref": "docs/research/legal-forms/catalog.md",
+              "description": "This section lists 37 forms: petitions, letters, investigations, capacity, accounts and transfer."
+            },
+            {
+              "ref": "docs/research/court-systems-survey.md",
+              "description": "What other courts' guardianship systems do, in the P1 list for the pilot."
+            }
+          ]
+        },
+        {
+          "title": "All Practice Areas",
+          "type": "Group",
+          "description": "What every kind of case shares: filing, docket, hearings, documents, money, sealing and reports.",
+          "footer": "What every case shares",
+          "tags": [
+            "shared",
+            "every practice"
+          ],
+          "thumbnail": "layers",
+          "tiles": [
+            {
+              "ref": "docs/requirements/shared.md",
+              "description": "What every practice needs (SH): intake, participants, hearings, documents, money and sealing."
+            },
+            {
+              "ref": "docs/court-domain-model.md",
+              "description": "The words and relationships used in every kind of case, with the records particular to each practice."
+            },
+            {
+              "ref": "docs/case-type-definitions.md",
+              "description": "How a court describes its own procedure as rules, without changing the program."
+            },
+            {
+              "ref": "docs/forms.md",
+              "description": "How forms are filled in, filed, issued and signed in any practice."
+            },
+            {
+              "ref": "docs/calendars-and-deadlines.md",
+              "description": "How court days, holidays and deadlines are worked out."
+            },
+            {
+              "ref": "docs/use-cases/02-docket-an-entry.md",
+              "description": "A walk-through any clerk uses: enter an item on the docket."
+            },
+            {
+              "ref": "docs/use-cases/10-seal-a-case-and-break-glass.md",
+              "description": "A walk-through: seal a case, and open it in an emergency with a reason."
+            },
+            {
+              "ref": "docs/adr/0039-practice-expansion-alongside-the-pilot.md",
+              "description": "Why other practices may move ahead while the pilot keeps first priority."
+            },
+            {
+              "ref": "docs/reports.md",
+              "description": "Caseload, court performance and calendar figures across practices."
+            },
+            {
+              "ref": "docs/research/california-ccms-v4/README.md",
+              "description": "One system for every case category: what California learned."
+            }
+          ]
+        }
+      ]
     },
     {
       "label": "Requirements",
@@ -570,7 +982,13 @@
           "type": "Markdown",
           "filename": "docs/requirements/coverage.md",
           "description": "Which guardianship, civil, criminal and traffic requirements are built, partly built or missing, with the evidence for each.",
-          "tags": ["guardianship", "civil", "criminal", "traffic", "coverage"]
+          "tags": [
+            "guardianship",
+            "civil",
+            "criminal",
+            "traffic",
+            "coverage"
+          ]
         },
         {
           "title": "Civil requirements",
@@ -604,7 +1022,7 @@
       ],
       "layout": {
         "x": 9,
-        "y": 0,
+        "y": 14,
         "columns": 2
       }
     },
@@ -613,7 +1031,7 @@
       "footer": "Processes step by step, simple to complex",
       "layout": {
         "x": 18,
-        "y": 27,
+        "y": 41,
         "columns": 2
       },
       "tiles": [
@@ -873,14 +1291,22 @@
           "type": "Markdown",
           "filename": "docs/data-area.md",
           "description": "How to save, customize and share a dashboard or listing.",
-          "tags": ["reports", "data", "permissions"]
+          "tags": [
+            "reports",
+            "data",
+            "permissions"
+          ]
         },
         {
           "title": "ClickHouse analytics",
           "type": "Markdown",
           "filename": "docs/clickhouse.md",
           "description": "Configure, refresh and verify case and hearing analytics from the reporting replica.",
-          "tags": ["OLAP", "ClickHouse", "reports"]
+          "tags": [
+            "OLAP",
+            "ClickHouse",
+            "reports"
+          ]
         },
         {
           "title": "The configuration area",
@@ -917,7 +1343,7 @@
       ],
       "layout": {
         "x": 18,
-        "y": 0,
+        "y": 14,
         "columns": 2
       }
     },
@@ -983,7 +1409,7 @@
       ],
       "layout": {
         "x": 0,
-        "y": 27,
+        "y": 41,
         "columns": 2
       }
     },
@@ -1042,7 +1468,7 @@
       ],
       "layout": {
         "x": 9,
-        "y": 35,
+        "y": 49,
         "columns": 2
       }
     },
@@ -1266,119 +1692,193 @@
           "type": "Markdown",
           "filename": "docs/adr/0055-queries-over-the-database.md",
           "description": "Reports and integrations start from a full query with its joins, and any column of the database can be added.",
-          "tags": ["ADR", "reports", "integrations", "SQL"]
+          "tags": [
+            "ADR",
+            "reports",
+            "integrations",
+            "SQL"
+          ]
         },
         {
           "title": "0054. Successor case type versions",
           "type": "Markdown",
           "filename": "docs/adr/0054-successor-versions.md",
           "description": "An open-ended version stays in effect until the next one starts, and published versions never change.",
-          "tags": ["ADR", "case types", "versions"]
+          "tags": [
+            "ADR",
+            "case types",
+            "versions"
+          ]
         },
         {
           "title": "0053. Integration pages",
           "type": "Markdown",
           "filename": "docs/adr/0053-integration-pages.md",
           "description": "Five tabs for each direction: dashboard, definition, partner, schedule with repeats, and analytics.",
-          "tags": ["ADR", "integrations", "scheduler", "analytics"]
+          "tags": [
+            "ADR",
+            "integrations",
+            "scheduler",
+            "analytics"
+          ]
         },
         {
           "title": "0052. Open Config and Data to the System Admin only",
           "type": "Markdown",
           "filename": "docs/adr/0052-system-admin.md",
           "description": "One role opens the configuration area and the data binder, and development signs it in without asking.",
-          "tags": ["ADR", "configuration", "reports", "roles", "security"]
+          "tags": [
+            "ADR",
+            "configuration",
+            "reports",
+            "roles",
+            "security"
+          ]
         },
         {
           "title": "0050. Schedule staff links in the Data binder",
           "type": "Markdown",
           "filename": "docs/adr/0050-data-link-schedules.md",
           "description": "Deliver staff links on a court-local schedule and check access when opened.",
-          "tags": ["ADR", "integrations", "reports", "scheduler"]
+          "tags": [
+            "ADR",
+            "integrations",
+            "reports",
+            "scheduler"
+          ]
         },
         {
           "title": "0049. Define integration extracts with listing SQL",
           "type": "Markdown",
           "filename": "docs/adr/0049-integration-extracts.md",
           "description": "Build SQL extracts for configured services from authorized listings.",
-          "tags": ["ADR", "integrations", "SQL"]
+          "tags": [
+            "ADR",
+            "integrations",
+            "SQL"
+          ]
         },
         {
           "title": "0048. Run listing SQL over disclosed report rows",
           "type": "Markdown",
           "filename": "docs/adr/0048-listing-sql.md",
           "description": "Edit report listings and CSV exports within the viewer’s access.",
-          "tags": ["ADR", "reports", "SQL"]
+          "tags": [
+            "ADR",
+            "reports",
+            "SQL"
+          ]
         },
         {
           "title": "0047. Include hearing settings in the ClickHouse case projection",
           "type": "Markdown",
           "filename": "docs/adr/0047-clickhouse-hearings.md",
           "description": "Count hearing settings and outcomes under each visible case revision.",
-          "tags": ["ADR", "ClickHouse", "calendar"]
+          "tags": [
+            "ADR",
+            "ClickHouse",
+            "calendar"
+          ]
         },
         {
           "title": "0046. Save report layouts and sharing rules in the configuration database",
           "type": "Markdown",
           "filename": "docs/adr/0046-data-binder.md",
           "description": "Share a layout while each viewer retains their own case permissions.",
-          "tags": ["ADR", "data", "reports"]
+          "tags": [
+            "ADR",
+            "data",
+            "reports"
+          ]
         },
         {
           "title": "0045. Use a ClickHouse projection for case flow and clearance",
           "type": "Markdown",
           "filename": "docs/adr/0045-clickhouse-reporting.md",
           "description": "Restrict aggregate queries to the viewer's current case revisions.",
-          "tags": ["ADR", "ClickHouse", "reports"]
+          "tags": [
+            "ADR",
+            "ClickHouse",
+            "reports"
+          ]
         },
         {
           "title": "0044. Map court records to NODS and CSP with versioned reporting rules",
           "type": "Markdown",
           "filename": "docs/adr/0044-nods-reporting.md",
           "description": "How a court keeps local workflow, national case classifications and statistical counts separate.",
-          "tags": ["ADR", "NODS", "CSP", "reports"]
+          "tags": [
+            "ADR",
+            "NODS",
+            "CSP",
+            "reports"
+          ]
         },
         {
           "title": "0043. Check payment input before queuing and record the scope of a signed waiver",
           "type": "Markdown",
           "filename": "docs/adr/0043-payment-and-waiver-authority.md",
           "description": "How the court limits payment data and ties fee adjustments to the signed decision, eligible fees and remaining award.",
-          "tags": ["ADR", "payments", "orders"]
+          "tags": [
+            "ADR",
+            "payments",
+            "orders"
+          ]
         },
         {
           "title": "0042. Compute each report once, and show it as a dashboard or a listing",
           "type": "Markdown",
           "filename": "docs/adr/0042-reports-as-dashboard-or-listing.md",
           "description": "One answer per report from the reporting replica, under the disclosure rule, drawn as a dashboard or a listing from the UI spec, with downloads built in the browser.",
-          "tags": ["ADR", "reports", "workspace"]
+          "tags": [
+            "ADR",
+            "reports",
+            "workspace"
+          ]
         },
         {
           "title": "0041. Keep the deployment's configuration in a configuration database, viewed and changed at /config/",
           "type": "Markdown",
           "filename": "docs/adr/0041-configuration-area-and-database.md",
           "description": "A config database on its own server, a reviewed catalog of what may be configured, and a binder-like page where settings change with a reason.",
-          "tags": ["ADR", "configuration", "operations"]
+          "tags": [
+            "ADR",
+            "configuration",
+            "operations"
+          ]
         },
         {
           "title": "0040. Serve the portal from a public replica that holds only the projection",
           "type": "Markdown",
           "filename": "docs/adr/0040-public-replica-by-logical-replication.md",
           "description": "The public replica becomes a logical subscriber to a publication of the four public_* tables, so the court record is not on the server the public uses.",
-          "tags": ["ADR", "replicas", "portal"]
+          "tags": [
+            "ADR",
+            "replicas",
+            "portal"
+          ]
         },
         {
           "title": "0039. Practice areas deepen alongside the pilot",
           "type": "Markdown",
           "filename": "docs/adr/0039-practice-expansion-alongside-the-pilot.md",
           "description": "Later practices may deepen in the shared engine and their own packages while the pilot keeps first priority.",
-          "tags": ["ADR", "scope", "practice areas"]
+          "tags": [
+            "ADR",
+            "scope",
+            "practice areas"
+          ]
         },
         {
           "title": "0038. Verify filing evidence and order follow-up work by case",
           "type": "Markdown",
           "filename": "docs/adr/0038-filing-acceptance-and-case-ordering.md",
           "description": "How the processor verifies reviewed documents and how the API routes follow-up tasks.",
-          "tags": ["ADR", "filing", "queue"]
+          "tags": [
+            "ADR",
+            "filing",
+            "queue"
+          ]
         },
         {
           "title": "0022. The API routes each command type to its partition and derives new records' IDs from the request ID",
@@ -1535,11 +2035,31 @@
             "CEF",
             "authentication"
           ]
+        },
+        {
+          "title": "0033. Demo form finder",
+          "type": "Markdown",
+          "filename": "docs/adr/0033-demo-form-finder.md",
+          "description": "How the demo helps a person find the right court form.",
+          "tags": [
+            "forms",
+            "demo"
+          ]
+        },
+        {
+          "title": "0034. Demo renditions of official court forms",
+          "type": "Markdown",
+          "filename": "docs/adr/0034-demo-renditions-of-official-court-forms.md",
+          "description": "The collected official forms are rebuilt as working demo forms for a fictional court.",
+          "tags": [
+            "forms",
+            "demo"
+          ]
         }
       ],
       "layout": {
         "x": 0,
-        "y": 57,
+        "y": 71,
         "columns": 6
       }
     },
@@ -1596,26 +2116,116 @@
           "type": "Markdown",
           "filename": "docs/research/nods.md",
           "description": "What to track in the pilot, how national case and caseload reporting differ, and which checks carry over to other practices.",
-          "tags": ["NCSC", "NODS", "CSP", "guardianship", "NIEMOpen", "reporting"]
+          "tags": [
+            "NCSC",
+            "NODS",
+            "CSP",
+            "guardianship",
+            "NIEMOpen",
+            "reporting"
+          ]
         },
         {
           "title": "Example court reporting mapping",
           "type": "JSON",
           "filename": "definitions/reporting/nods.v1.json",
           "description": "How the example court classifies case types, statuses, deadlines and filings for reports.",
-          "tags": ["NODS", "CSP", "mapping"]
+          "tags": [
+            "NODS",
+            "CSP",
+            "mapping"
+          ]
         },
         {
           "title": "NODS probate mapping worksheet",
           "type": "JSON",
           "filename": "docs/research/nods-probate.json",
           "description": "NCSC probate priorities grouped by suggested court record, with checks and differences between workbooks.",
-          "tags": ["NCSC", "NODS", "probate", "guardianship", "mapping"]
+          "tags": [
+            "NCSC",
+            "NODS",
+            "probate",
+            "guardianship",
+            "mapping"
+          ]
+        },
+        {
+          "title": "State court legal forms",
+          "type": "Markdown",
+          "filename": "docs/research/legal-forms/README.md",
+          "description": "118 blank official forms across the five practice areas and shared procedures, with their sources and how they were chosen.",
+          "tags": [
+            "forms",
+            "California",
+            "Washington"
+          ]
+        },
+        {
+          "title": "Form catalog",
+          "type": "Markdown",
+          "filename": "docs/research/legal-forms/catalog.md",
+          "description": "Each collected form by practice area, with its official listing, source PDF and a completed fictional example.",
+          "tags": [
+            "forms",
+            "catalog"
+          ]
+        },
+        {
+          "title": "California CCMS V4",
+          "type": "Markdown",
+          "filename": "docs/research/california-ccms-v4/README.md",
+          "description": "What California designed for every case category, how it was tested, and why statewide deployment stopped in 2012.",
+          "tags": [
+            "California",
+            "statewide",
+            "lessons"
+          ]
+        },
+        {
+          "title": "DAWSON",
+          "type": "Markdown",
+          "filename": "docs/research/dawson/README.md",
+          "description": "How the U.S. Tax Court's open-source system takes a petition, dockets it, serves it and lets the public search.",
+          "tags": [
+            "Tax Court",
+            "docket"
+          ]
+        },
+        {
+          "title": "HMCTS Core Case Data",
+          "type": "Markdown",
+          "filename": "docs/research/hmcts-ccd/README.md",
+          "description": "How courts in England and Wales describe a proceeding in configuration, and what the running record keeps.",
+          "tags": [
+            "England",
+            "configuration",
+            "events"
+          ]
+        },
+        {
+          "title": "Federal OCFS",
+          "type": "Markdown",
+          "filename": "docs/research/federal-ocfs/README.md",
+          "description": "The open case filing prototype for federal courts, and the larger filing product it proposed.",
+          "tags": [
+            "federal",
+            "filing"
+          ]
+        },
+        {
+          "title": "OASIS LegalXML ECF",
+          "type": "Markdown",
+          "filename": "docs/research/oasis-ecf/README.md",
+          "description": "What an electronic filing exchange can prove: received, accepted, recorded, paid and served are separate facts.",
+          "tags": [
+            "e-filing",
+            "standard"
+          ]
         }
       ],
       "layout": {
         "x": 18,
-        "y": 35,
+        "y": 49,
         "columns": 2
       }
     },
@@ -1627,11 +2237,22 @@
           "type": "Link",
           "href": "../data/",
           "description": "Open reports and dashboards or prepare SQL extracts for integrations.",
-          "tags": ["reports", "dashboard", "analytics", "OLAP", "integrations", "SQL"],
+          "tags": [
+            "reports",
+            "dashboard",
+            "analytics",
+            "OLAP",
+            "integrations",
+            "SQL"
+          ],
           "thumbnail": "bar-chart"
         }
       ],
-      "layout": { "x": 12, "y": 46, "columns": 1 }
+      "layout": {
+        "x": 12,
+        "y": 60,
+        "columns": 1
+      }
     },
     {
       "label": "Configuration",
@@ -1653,7 +2274,7 @@
       ],
       "layout": {
         "x": 9,
-        "y": 46,
+        "y": 60,
         "columns": 1
       }
     },
@@ -1673,7 +2294,7 @@
       ],
       "layout": {
         "x": 22,
-        "y": 46,
+        "y": 60,
         "columns": 1
       }
     }

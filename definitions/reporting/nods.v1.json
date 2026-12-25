@@ -24,6 +24,7 @@
     {"practice":"civil","code":"CV-MULTI","version":1,"states":"multiple","category":"civil","element":"1.5","type":"Other Civil","csp":"Civil–Other"},
     {"practice":"criminal","code":"CR-FELONY","version":1,"states":"felony","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
     {"practice":"criminal","code":"CR-FELONY-COUNTS","version":1,"states":"counts","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
+    {"practice":"criminal","code":"CR-FELONY-COUNTS","version":2,"states":"counts","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
     {"practice":"criminal","code":"TR-CITATION","version":1,"states":"citation","category":"traffic","element":"1.11","type":"non-criminal traffic violation","csp":"Non-Criminal Traffic"},
     {"practice":"family","code":"FL-DISSOLUTION","version":1,"states":"petition","category":"domestic","element":"1.10","type":"dissolution/divorce","csp":"Dissolution/Divorce"},
     {"practice":"probate","code":"PR-ESTATE","version":1,"states":"petition","category":"probate","element":"1.7","type":"Estates","csp":"Probate/Wills/Intestate"}

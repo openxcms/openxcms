@@ -17,6 +17,13 @@ func TestIntegrationTabs(t *testing.T) {
 	if err := dataarea.Demo(t.Context(), db.Pool, time.UTC, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	// Whether a simulated run fails on every attempt depends on the date, so
+	// make one of the latest runs fail for the charts.
+	if tag, err := db.Pool.Exec(t.Context(), `UPDATE integration_run SET succeeded = false, records = 0, problem = 'unreachable'
+		WHERE integration_id = 'jail' AND direction = 'outgoing' AND succeeded AND due = (SELECT due FROM integration_run
+			WHERE integration_id = 'jail' AND direction = 'outgoing' AND succeeded ORDER BY due DESC OFFSET 5 LIMIT 1)`); err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("make a run fail: %v %v", tag, err)
+	}
 	q := chromedp.ByQuery
 	set := func(name, value string) chromedp.Action {
 		return chromedp.Evaluate(`(() => { const n = document.querySelector("#field-`+name+`"); n.value = "`+value+`"; n.dispatchEvent(new Event("input",{bubbles:true})); n.dispatchEvent(new Event("change",{bubbles:true})); })()`, nil)

@@ -122,6 +122,8 @@ The [NODS review](../research/nods.md) illustrates SH-05 with one combined guard
 | SH-83 | Provide a data dictionary and ad hoc reporting for analysts. | Replica reporting schema | ND-382, ND-675 |
 | SH-84 | Count how cases were resolved (plea, trial, dismissal, diversion, default, settlement). | Disposition codes | ND-681 |
 | SH-85 | Report courtroom use. | HearingSetting | HI-CRM |
+| SH-86 | Record one main case type and any number of other legal issues in the case. | Case | NODS, CS-141 |
+| SH-87 | Record when each lawyer's representation starts, ends or is limited, so that representation at every hearing is known. | Appearance | NODS, CS-142 |
 
 ## Jury
 

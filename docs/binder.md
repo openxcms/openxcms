@@ -58,9 +58,15 @@ Types:
 - `Image`: an `.svg` or `.png` shown in place. An optional `alt` gives its text alternative; without one, the description is used.
 - `Link`: a tile that opens another part of this site instead of a document. It has an `href` and no `filename`. The `href` is a relative address of one folder beside the binder's, such as `../config/`, never an outside address. The **Data** tile opens the [data binder](data-area.md) for staff. The **Configuration** group is one such tile: it opens the [configuration area](configuration-area.md), which shows the deployment's databases and integrations and the court's configuration files, such as its roles and form packets.
 
+- `Group`: a tile that opens tiles of its own. It has a `title`, a `description`, and `tiles`, and groups nest once.
+
+A tile can also be a **reference**: `{"ref": "docs/roadmap.md", "description": "…"}`. It shows the document that another tile lists, with that tile's title, type, drawing and tags, under its own description. It has no title, type or file of its own. Each document has exactly one tile that lists it, so its title and file are kept in one place and it is copied once.
+
+**Practice areas** gathers the documents by area of law: criminal and traffic, civil, family and juvenile, probate, guardianship and conservatorship, and what all of them share. Each area starts with its requirements. Its other tiles are references, with a description that says why the document matters there, or the area's own case type definitions. When you add a document about one practice, list it once and refer to it from its area.
+
 A document with diagrams is an HTML page with the diagrams inline as SVG, such as [the architecture](architecture.html), not Markdown with image links and a text copy of each picture. Write its SVG with presentation attributes (`fill`, `stroke`, `font-size`), not a `<style>` element or `class`, and prefix its `id`s so two diagrams on one page do not collide. Each diagram's `<title>` and `<desc>` are its text alternative.
 
-`binder -check` refuses a catalog with any other type, a `Link` tile whose `href` is not of the form `../<folder>/` or that names a file, an `href` on any other tile, an `Image` tile that names anything but an `.svg` or `.png`, an `HTML` tile that names anything but an `.html` file, or a filename that is absolute, leaves the repository, names a hidden file, or does not exist. The build checks the catalog the same way, and also refuses a folder or a file over 4 MiB. Add a tile when you add a document, and run `-check`.
+`binder -check` refuses a catalog with any other type, a document listed by two tiles, a reference to a document no tile lists, groups nested more than once, a `Link` tile whose `href` is not of the form `../<folder>/` or that names a file, an `href` on any other tile, an `Image` tile that names anything but an `.svg` or `.png`, an `HTML` tile that names anything but an `.html` file, or a filename that is absolute, leaves the repository, names a hidden file, or does not exist. The build checks the catalog the same way, and also refuses a folder or a file over 4 MiB. Add a tile when you add a document, and run `-check`.
 
 ## Running it
 

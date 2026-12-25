@@ -52,12 +52,16 @@ type Catalog struct {
 	} `json:"groups"`
 }
 
-// Tile is one tile of the catalog.
+// Tile is one tile of the catalog. A Group tile holds tiles of its own. A
+// tile with a Ref points to the document another tile lists, and may
+// describe it anew; it has no type, file or title.
 type Tile struct {
 	Title    string `json:"title"`
 	Type     string `json:"type"`
 	Filename string `json:"filename"`
 	Href     string `json:"href"`
+	Ref      string `json:"ref"`
+	Tiles    []Tile `json:"tiles"`
 }
 
 // Site is a checked catalog, ready to build.
@@ -79,8 +83,35 @@ func Load(root, catalog string) (*Site, error) {
 		return nil, fmt.Errorf("binder: %s: %w", catalog, err)
 	}
 	s := &Site{root: root, catalog: raw, files: map[string]bool{}}
+	var refs []string
 	for _, g := range c.Groups {
+		tiles := make([]Tile, 0, len(g.Tiles))
 		for _, t := range g.Tiles {
+			if strings.ToLower(t.Type) != "group" {
+				tiles = append(tiles, t)
+				continue
+			}
+			if t.Title == "" || len(t.Tiles) == 0 || t.Filename != "" || t.Href != "" || t.Ref != "" {
+				return nil, fmt.Errorf("binder: group tile %q in %q needs a title and tiles, and no file, href or ref", t.Title, g.Label)
+			}
+			for _, u := range t.Tiles {
+				if strings.ToLower(u.Type) == "group" {
+					return nil, fmt.Errorf("binder: group tile %q holds another group; groups nest once", t.Title)
+				}
+			}
+			tiles = append(tiles, t.Tiles...)
+		}
+		for _, t := range tiles {
+			if len(t.Tiles) > 0 {
+				return nil, fmt.Errorf("binder: tile %q: only a Group tile holds tiles", t.Title)
+			}
+			if t.Ref != "" {
+				if t.Title != "" || t.Type != "" || t.Filename != "" || t.Href != "" {
+					return nil, fmt.Errorf("binder: the reference to %s has a title, type, filename or href; those come from the document's own tile", t.Ref)
+				}
+				refs = append(refs, t.Ref)
+				continue
+			}
 			kind := strings.ToLower(t.Type)
 			if kind == "link" {
 				if t.Filename != "" || !linkPattern.MatchString(t.Href) {
@@ -112,7 +143,15 @@ func Load(root, catalog string) (*Site, error) {
 			if !info.Mode().IsRegular() || info.Size() > MaxDocument {
 				return nil, fmt.Errorf("binder: tile %q: %s is not a file of at most %d bytes", t.Title, name, MaxDocument)
 			}
-			s.files[name] = s.files[name] || image
+			if _, listed := s.files[name]; listed {
+				return nil, fmt.Errorf("binder: tile %q: %s already has a tile; use a ref to it", t.Title, name)
+			}
+			s.files[name] = image
+		}
+	}
+	for _, ref := range refs {
+		if _, listed := s.files[ref]; !listed {
+			return nil, fmt.Errorf("binder: a reference names %s, which has no tile", ref)
 		}
 	}
 	if len(s.files) == 0 {

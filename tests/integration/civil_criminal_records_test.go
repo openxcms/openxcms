@@ -192,3 +192,89 @@ func TestCivilAndCriminalRecordsOnThePrimary(t *testing.T) {
 		}
 	}
 }
+
+// Version 2 of the counts case type keeps the arrest behind each count, with
+// its corrections, and the parts of a jail term (CR-64, CR-68, CR-69).
+func TestArrestsAndSentencePartsOnThePrimary(t *testing.T) {
+	wp := newWritePath(t)
+	wp.courtSetup(t)
+	d := publishWithoutFilingGuards(t, wp, "criminal-felony-counts.v2")
+	cr := uuid.New()
+	run := func(typ, event string, revision int64, input map[string]any, at, want string) {
+		t.Helper()
+		target := map[string]any{"caseId": cr}
+		body := map[string]any{"event": event, "input": input}
+		if typ == "case.open" {
+			target["court"], target["caseType"] = "EXAMPLE-PROBATE", d.CaseType.Code
+			body["caption"] = "Fictional " + d.CaseType.Code
+		} else {
+			body["expectedRevision"] = revision
+		}
+		s := wp.run(t, rosaU, typ, cr.String(), target, body, pacific(at))
+		if want == "" && s.State != "committed" || want != "" && (s.State != "rejected" || !strings.Contains(s.Reason, want)) {
+			t.Fatalf("%s at %s: %+v, want %q", event, at, s, want)
+		}
+	}
+	one := func(q string) int { return wp.count(t, wp.primary.Pool, q, cr) }
+	order := func() map[string]any {
+		return map[string]any{"signed": true, "entryDate": "2027-07-20", "document": wp.document(t, "order")}
+	}
+	run("case.open", "file_charges", 0, map[string]any{
+		"participants": []any{map[string]any{"id": "state", "role": "prosecution", "name": "State of Riverbend"}, map[string]any{"id": "morrow", "role": "defendant", "name": "Ellis Morrow"}},
+		"counts": []any{
+			map[string]any{"defendant": "morrow", "number": 1, "statute": "RC 12.04", "level": "felony", "offenseDate": "2027-06-30", "arrestNumber": "A-100", "arrestingAgency": "Riverbend Police", "incidentNumber": "I-7"},
+			map[string]any{"defendant": "morrow", "number": 2, "statute": "RC 14.10", "level": "misdemeanor", "offenseDate": "2027-06-30"}}}, "2027-07-06 09:00", "")
+	if n := one(`SELECT count(*) FROM task WHERE case_id = $1 AND queue = 'arrest_numbers'`); n != 1 {
+		t.Errorf("%d arrest number tasks, want 1", n)
+	}
+	exclude := func(first, last, by string) map[string]any {
+		m := map[string]any{"defendant": "morrow", "firstDay": first, "reason": "continuance", "requestedBy": by,
+			"order": map[string]any{"signed": true, "entryDate": "2027-07-07", "document": wp.document(t, "exclude")}}
+		if last != "" {
+			m["lastDay"] = last
+		}
+		return m
+	}
+	run("case.event", "exclude_time", 1, exclude("2027-07-07", "", "nobody"), "2027-07-07 09:00", "who asked")
+	run("case.event", "exclude_time", 1, exclude("2027-07-07", "", "morrow"), "2027-07-07 09:10", "")
+	run("case.event", "end_excluded_time", 2, map[string]any{"period": "excluded-1", "lastDay": "2027-07-12"}, "2027-07-13 09:00", "")
+	run("case.event", "void_excluded_time", 3, map[string]any{"period": "excluded-1", "reason": "The prosecution asked for it"}, "2027-07-14 09:00", "")
+	run("case.event", "exclude_time", 4, exclude("2027-07-07", "2027-07-12", "state"), "2027-07-14 09:10", "")
+	convict := func(count int, revision int64) {
+		run("case.event", "enter_disposition", revision, map[string]any{"defendant": "morrow", "count": count, "disposition": "convicted_trial", "order": order()}, "2027-07-20 09:00", "")
+	}
+	convict(1, 5)
+	convict(2, 6)
+	run("case.event", "close_case", 7, map[string]any{}, "2027-07-21 09:00", "count 2 against morrow has no arrest number")
+	sentence := func(count, serve, suspended int, after string) map[string]any {
+		m := map[string]any{"defendant": "morrow", "count": count, "jailDays": 90, "executedDays": serve, "suspendedDays": suspended, "creditDays": 5, "order": order()}
+		if after != "" {
+			m["consecutiveTo"] = after
+		}
+		return m
+	}
+	run("case.event", "enter_sentence", 7, sentence(1, 30, 30, ""), "2027-07-22 09:00", "do not add up")
+	run("case.event", "enter_sentence", 7, sentence(1, 30, 60, ""), "2027-07-22 09:10", "")
+	run("case.event", "enter_sentence", 8, sentence(2, 90, 0, "count-morrow-1"), "2027-07-22 09:20", "")
+	run("case.event", "record_arrest", 9, map[string]any{"defendant": "morrow", "count": 2, "noArrestReason": "Added by summons"}, "2027-07-23 09:00", "")
+	run("case.event", "close_case", 10, map[string]any{}, "2027-07-23 09:10", "")
+	// The repository refuses the number after the case closed.
+	run("case.event", "record_arrest", 11, map[string]any{"defendant": "morrow", "count": 1, "arrestNumber": "A-101", "arrestingAgency": "Riverbend Police"}, "2027-08-02 09:00", "needs a reason")
+	run("case.event", "record_arrest", 11, map[string]any{"defendant": "morrow", "count": 1, "arrestNumber": "A-101", "arrestingAgency": "Riverbend Police", "incidentNumber": "I-7", "reason": "Digit misread"}, "2027-08-02 09:10", "")
+	for q, want := range map[string]int{
+		`SELECT count(*) FROM criminal_excluded_time WHERE case_id = $1`: 2,
+		`SELECT count(*) FROM criminal_excluded_time WHERE case_id = $1 AND period_key = 'excluded-1' AND requested_by = 'morrow' AND last_day = '2027-07-12' AND voided_on = '2027-07-14' AND void_reason <> ''`: 1,
+		`SELECT count(*) FROM criminal_excluded_time WHERE case_id = $1 AND period_key = 'excluded-2' AND requested_by = 'state' AND voided_on IS NULL`:                                                           1,
+		`SELECT count(*) FROM criminal_arrest WHERE case_id = $1`: 3,
+		`SELECT count(*) FROM criminal_arrest WHERE case_id = $1 AND count_key = 'count-morrow-1' AND seq = 1 AND kind = 'filed' AND arrest_number = 'A-100' AND incident_number = 'I-7'`:       1,
+		`SELECT count(*) FROM criminal_arrest WHERE case_id = $1 AND count_key = 'count-morrow-1' AND seq = 2 AND kind = 'correction' AND arrest_number = 'A-101' AND reason = 'Digit misread'`: 1,
+		`SELECT count(*) FROM criminal_sentence WHERE case_id = $1 AND jail_days = 90 AND suspended_days = 60 AND NOT jail_stayed`:                                                              1,
+		`SELECT count(*) FROM criminal_sentence WHERE case_id = $1 AND consecutive_to = 'count-morrow-1' AND suspended_days = 0`:                                                                1,
+		`SELECT count(*) FROM task WHERE case_id = $1 AND queue = 'arrest_numbers' AND status = 'open'`:                                                                                         0,
+		`SELECT count(*) FROM court_case WHERE case_id = $1 AND state = 'closed'`:                                                                                                               1,
+	} {
+		if n := one(q); n != want {
+			t.Errorf("%s: %d, want %d", q, n, want)
+		}
+	}
+}

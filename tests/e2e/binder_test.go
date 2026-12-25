@@ -308,3 +308,46 @@ func TestBinderGroupsMoveAndResize(t *testing.T) {
 		t.Error("another browser sees this browser's arrangement")
 	}
 }
+
+// Practice areas gathers the documents of each area of law. An area opens
+// on its own, its references show the document they point to under their own
+// description, and a link to a document the area holds stays in the area.
+func TestBinderPracticeAreas(t *testing.T) {
+	hs := binderSite(t)
+	ctx := binderBrowser(t)
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.tile`, chromedp.ByQuery))
+	eventually(t, ctx, "six areas", `document.querySelectorAll('#groups .frame[aria-label="Practice areas"] .tile').length===6`, 5*time.Second)
+	if dir := os.Getenv("OPENXCMS_SHOTS"); dir != "" {
+		var b []byte
+		run(t, ctx, chromedp.FullScreenshot(&b, 90))
+		os.WriteFile(filepath.Join(dir, "home.jpg"), b, 0o644)
+	}
+	// By keyboard: an area is a button, and so is each of its documents.
+	run(t, ctx, chromedp.Focus(`.tile[aria-label="Criminal and Traffic Law"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
+	eventually(t, ctx, "the area alone", `document.querySelectorAll('#groups .frame').length===1 && document.querySelector('#groups .frame').getAttribute('aria-label')==='Criminal and Traffic Law'`, 3*time.Second)
+	eventually(t, ctx, "a reference's title and own description", `(() => { const n = document.querySelector('.tile[aria-label="Criminal and traffic requirements"]'); return !!n && n.textContent.includes('typical life of a felony'); })()`, 3*time.Second)
+	axeScan(t, ctx, "practice area", "main")
+	if dir := os.Getenv("OPENXCMS_SHOTS"); dir != "" {
+		var b []byte
+		run(t, ctx, chromedp.FullScreenshot(&b, 90))
+		os.WriteFile(filepath.Join(dir, "area.jpg"), b, 0o644)
+	}
+	// The footer covers no tile, and a narrow window does not scroll sideways.
+	const clear = `(() => { const f = document.querySelector('#groups .frame'), foot = f.querySelector('footer').getBoundingClientRect(); return [...f.querySelectorAll('.tile')].every(n => n.getBoundingClientRect().bottom <= foot.top + 2); })()`
+	eventually(t, ctx, "footer below the tiles", clear, 3*time.Second)
+	run(t, ctx, chromedp.EmulateViewport(700, 900))
+	eventually(t, ctx, "a narrow window fits", clear+` && document.documentElement.scrollWidth <= innerWidth`, 3*time.Second)
+	run(t, ctx, chromedp.EmulateViewport(1440, 900))
+	run(t, ctx, chromedp.Focus(`.tile[aria-label="Criminal and traffic requirements"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
+	eventually(t, ctx, "the document", `document.querySelector('#json-view').textContent.includes('CR-69') && document.querySelector('[aria-current=true]')?.textContent==='Criminal and traffic requirements'`, 5*time.Second)
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.nav-tile')].find(n => n.textContent.startsWith('Requirement coverage')).click()`, nil))
+	eventually(t, ctx, "coverage", `document.querySelector('#json-view').textContent.includes('CR-38')`, 5*time.Second)
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#json-view a, #json-view button')].find(n => n.textContent==='criminal and traffic').click()`, nil))
+	eventually(t, ctx, "a link stays in the area", `document.querySelector('[aria-current=true]')?.textContent==='Criminal and traffic requirements' && document.querySelectorAll('.nav-group.is-selected').length===0 && document.querySelector('.nav-group[aria-expanded=true] ~ .nav-tiles .nav-group[aria-expanded=true]')?.textContent==='Criminal and Traffic Law'`, 3*time.Second)
+	// A definition of the area's own is shown as text.
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.nav-tile')].find(n => n.textContent==='Traffic citation case type').click()`, nil))
+	eventually(t, ctx, "a case type definition", `document.querySelector('#json-text').value.includes('TR-CITATION') || document.querySelector('#json-view').textContent.includes('TR-CITATION')`, 5*time.Second)
+	// Home shows every group again.
+	run(t, ctx, chromedp.Click(`#nav-home`, chromedp.ByQuery))
+	eventually(t, ctx, "home", `document.querySelectorAll('#groups .frame').length>5`, 3*time.Second)
+}

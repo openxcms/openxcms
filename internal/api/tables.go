@@ -125,7 +125,7 @@ var tableRules = func() map[string]tableRule {
 	for _, name := range []string{"court_case", "case_caption", "case_number", "case_participation", "appearance", "judicial_assignment",
 		"deadline", "task", "disclosure_restriction", "service_record", "gc_appointment",
 		"civil_judgment", "civil_judgment_debtor", "civil_judgment_payment", "civil_service", "civil_writ",
-		"criminal_count", "criminal_count_change", "criminal_plea", "criminal_sentence"} {
+		"criminal_count", "criminal_count_change", "criminal_plea", "criminal_sentence", "criminal_arrest", "criminal_excluded_time"} {
 		m[name] = tableRule{object: "court_case", where: ofOpenCase}
 	}
 	m["court_case"] = tableRule{object: "court_case", where: ofOpenCase, withheld: []string{"fields"}} // the same answers as an event's outcome

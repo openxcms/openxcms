@@ -104,7 +104,7 @@ Submit sends one command:
   "forms": [ { "code": "GC-PETITION", "edition": 2, "values": { "respondent_name": "…", "appointment_type": ["guardian_person"] } } ] } }
 ```
 
-Values are strings, or lists of option values for `checks`. A filing with attachments also carries `"attachments": [{ "upload": "…", "sha256": "…", "title": "Physician's declaration" }]` ([command schema 1.5](../schemas/command.v1.5.schema.json)). The browser checks answers first and lists any problems with links to the fields. The server checks again (`Library.Check`): packet membership, editions, required forms and answers, types, options, lengths, printable text, court-use fields left empty, and shared answers that agree. A rejection's reason goes back to the page. A retry reuses the request ID, so a filing is never made twice. The committed outcome carries the `receipt` and the `filing` caption ([command API 1.15](../schemas/commands.openapi.yaml)).
+Values are strings, or lists of option values for `checks`. A filing with attachments also carries `"attachments": [{ "upload": "…", "sha256": "…", "title": "Physician's declaration" }]` ([command schema 1.5](../schemas/command.v1.5.schema.json)). The browser checks answers first and lists any problems with links to the fields. The server checks again (`Library.Check`): packet membership, editions, required forms and answers, types, options, lengths, printable text, court-use fields left empty, and shared answers that agree. A rejection's reason goes back to the page. A retry reuses the request ID, so a filing is never made twice. The committed outcome carries the `receipt` and the `filing` caption ([command API 1.16](../schemas/commands.openapi.yaml)).
 
 ### Attachments
 

@@ -310,8 +310,9 @@
 
   async function loadDocumentTitles() {
     const directory = currentProject()?.path?.trim() || '';
-    const tiles = (tileData.groups || []).flatMap(group => group.tiles || [])
-      .filter(tile => ['markdown', 'html'].includes(tile.type?.toLowerCase()) && tile.filename);
+    const all = [];
+    (tileData.groups || []).forEach(group => eachTile(group.tiles, tile => all.push(tile)));
+    const tiles = all.filter(tile => ['markdown', 'html'].includes(tile.type?.toLowerCase()) && tile.filename);
     await Promise.all(tiles.map(async tile => {
       try {
         const path = projectFilePath(tile.filename, directory);
@@ -580,8 +581,16 @@
       else if (part && part !== '.') parts.push(part);
     }
     const filename = parts.join('/');
-    for (const group of tileData.groups || []) {
-      const tile = (group.tiles || []).find(candidate => candidate.filename === filename);
+    // Stay in the opened group when it has the document too. Otherwise open
+    // the document's own tile rather than a reference to it.
+    const every = [];
+    const add = group => { every.push(group); (group.tiles || []).forEach(tile => { if (tile.type?.toLowerCase() === 'group') add(tile); }); };
+    (tileData.groups || []).forEach(add);
+    const find = (group, test) => (group?.tiles || []).find(tile => tile.filename === filename && test(tile));
+    const here = find(selectedGroup, () => true);
+    if (here) return { group: selectedGroup, tile: here };
+    for (const group of every) {
+      const tile = find(group, candidate => !candidate.ref);
       if (tile) return { group, tile };
     }
     return null;
@@ -973,6 +982,21 @@
   function eachTile(tiles, visit) {
     (tiles || []).forEach(tile => { visit(tile); if (tile.tiles) eachTile(tile.tiles, visit); });
   }
+  // A reference ({"ref": "<filename>"}) shows the document another tile
+  // lists: its title, type, drawing and tags, under its own description.
+  function resolveReferences() {
+    const listed = new Map();
+    (tileData.groups || []).forEach(group => eachTile(group.tiles, tile => { if (tile.filename) listed.set(tile.filename, tile); }));
+    const resolve = tiles => (tiles || []).map(tile => {
+      if (tile.tiles) tile.tiles = resolve(tile.tiles);
+      const target = tile.ref && listed.get(tile.ref);
+      if (!target) return tile;
+      const shown = { ...target, ...tile };
+      tileShapes.set(shown, tileShapes.get(target));
+      return shown;
+    }).filter(tile => tile.title);
+    (tileData.groups || []).forEach(group => { group.tiles = resolve(group.tiles); });
+  }
   function titleHash(text) {
     let hash = 2166136261;
     for (const c of String(text || '')) hash = Math.imul(hash ^ c.codePointAt(0), 16777619) >>> 0;
@@ -990,7 +1014,7 @@
       const name = named(tile);
       if (Array.isArray(tile.icon) && tile.icon.length) tileShapes.set(tile, tile.icon);
       else if (name) { tileShapes.set(tile, library[name]); used.add(name); }
-      else waiting.push(tile);
+      else if (!tile.ref) waiting.push(tile);
     }));
     for (const tile of waiting) {
       if (!names.length) { tileShapes.set(tile, FALLBACK_SHAPES); continue; }
@@ -1517,7 +1541,11 @@
       const tileGrid = createElement('div', 'tiles');
       tiles.forEach(tile => tileGrid.append(createTile(tile, group)));
       frame.append(heading, tileGrid);
-      setFrameColumns(frame, Math.min(groupColumns(group), tiles.length));
+      // An opened group takes the width of the page, in as many columns as fit.
+      if (group === selectedGroup && group.type?.toLowerCase() === 'group') {
+        frame.classList.add('is-open');
+        tileGrid.style.gridTemplateColumns = 'repeat(auto-fill, var(--tile-size))';
+      } else setFrameColumns(frame, Math.min(groupColumns(group), tiles.length));
       // On the full home page, a grip on the frame's top edge moves the group
       // and a handle at its bottom right resizes it (arrangeGroups); both
       // show on hover, and what they do is saved to data.json.
@@ -1559,6 +1587,7 @@
       loadProjects();
       await loadDocumentTitles();
       assignTileDrawings();
+      resolveReferences();
       renderGroups();
       empty.textContent = 'No matches.';
       search.addEventListener('input', renderGroups);

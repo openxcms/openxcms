@@ -49,6 +49,7 @@ Family covers dissolution of marriage, legal separation, parentage, custody and 
 | FM-09 | Reopen a closed case for a post-decree motion, and count reopenings separately. | EventDefinition | ND-414 |
 | FM-10 | Order genetic testing in a parentage case, and record the result and the parentage judgment. Send it to vital records. | Order, outbox | Practice |
 | FM-11 | Hide a survivor's address from the other party and the public, while still allowing service. | Restriction on contact | [Sealing](../sealing-and-public-access.md) |
+| FM-12 | Record each service or evaluation ordered, for whom, when it is due and what came of it. | Order, Deadline | NODS, MD, CS-143 |
 | FM-20 | Record support orders: obligor, obligee, children, amounts and frequency, start and end dates, and medical support. | SupportOrder | ND-505, ND-673 |
 | FM-21 | Calculate support under the state's guidelines from income and parenting time. Keep the worksheet with the order. | Rules (configuration pack) | Practice |
 | FM-22 | Link a support order to its IV-D child support case, and exchange orders and modifications with the IV-D agency. | SupportOrder, outbox | Practice |
@@ -57,6 +58,7 @@ Family covers dissolution of marriage, legal separation, parentage, custody and 
 | FM-25 | Accept enforcement motions for unpaid support: contempt, license suspension, and arrears judgments. | Matter, Order | ND-565 |
 | FM-26 | Hear IV-D cases before a child support magistrate on an expedited calendar, and let a judge review the magistrate's decision. | Hearing, CaseRelationship | ND-532 |
 | FM-27 | Register and enforce support orders from other states. | CaseRelationship | Practice |
+| FM-28 | Prompt before support ends because a child comes of age, and record any exception such as disability or school. | SupportOrder, Deadline | FL, CS-136 |
 | FM-30 | Handle adoptions as confidential cases: consents and relinquishments, home study, termination of parental rights, the final decree, and a report to vital records. | CaseTypeVersion, Restriction | DC, ND-460 |
 | FM-40 | Accept protection order petitions without a fee, in person and electronically, including after hours, and route each one to a judge the same day. | Filing, Task | Practice |
 | FM-41 | Issue temporary ex parte orders and set the hearing within the time the state requires. | Order, Deadline | Practice |
@@ -66,6 +68,9 @@ Family covers dissolution of marriage, legal separation, parentage, custody and 
 | FM-45 | Record firearm surrender and the proof filed. | Deadline, Task | Practice |
 | FM-46 | Extend, modify, or dismiss an order, and keep the history. | Order modification | Practice |
 | FM-47 | Show existing protection orders between the same people to the judge in any related family, juvenile, or criminal case. | Person index, CaseRelationship | ND-733 |
+| FM-48 | Protect people who ask for protection online: a quick exit, drafts that expire, safe contact choices, a warning before download, and access for an advocate. | Filing, public portal | WA, CS-138 |
+| FM-49 | Set a review after each order to surrender firearms. Record compliance, violations and what the court did, and alert the police. | ProtectionOrder, Deadline, Outbox | WA, SLO, CS-139 |
+| FM-50 | Mark a finding of domestic violence in any type of case, and show it to the judge in related cases. | Finding, CaseRelationship | NODS, CS-140 |
 
 ## Juvenile requirements
 
@@ -86,6 +91,9 @@ Family covers dissolution of marriage, legal separation, parentage, custody and 
 | JV-13 | Issue pick-up and hold orders for juveniles and send them to law enforcement. | Warrant | ND-490–ND-493 |
 | JV-14 | Issue transport orders for a detained youth. | FormDefinition, outbox | ND-507, HI-FAM |
 | JV-15 | Record restitution ordered against a youth and the youth's parents. | FinancialObligation | HI-FAM |
+| JV-16 | Copy one petition to a case for each sibling, and keep each child's findings and orders separate. | Case, CaseRelationship | CDL, CS-134 |
+| JV-17 | Record the inquiry into tribal membership, each notice, each answer and each placement finding as fields, with a standard list of tribes. | CaseParticipant, Notice, Finding | OR, CS-135 |
+| JV-18 | Exchange hearing dates, orders and placement changes with the child welfare agency in both directions. | Placement, Outbox | CCWIS, CS-137 |
 | JV-24 | Assign probation or protective supervision, record conditions and compliance, and report violations to the court. | Supervision | HI-FAM, HI-PRB |
 | JV-30 | Record each placement of a child: type, provider, start and end, and reason. | Placement | ND-458 |
 | JV-31 | Calculate time in out-of-home placement across placements that are not consecutive. | Placement | ND-459 |

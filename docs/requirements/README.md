@@ -40,6 +40,12 @@ Each requirement has an ID, a statement, the concept that carries it, and its so
 | NODS | NCSC, [National Open Court Data Standards](https://www.ncsc.org/our-centers-projects/national-open-court-data-standards) | Common reporting vocabulary across the five practices, including hearings, dispositions and [guardianship monitoring](../research/nods.md). |
 | GTS | NCSC, ABA Commission on Law and Aging, and National Disability Rights Network, guardianship technology standards ([SJI](https://www.sji.gov/guardianship-technology)) | Monitoring of guardianships: reports, accountings, and red flags. |
 | CA | California CCMS V4 requirements and history ([research dossier](../research/california-ccms-v4/README.md)) | One statewide design covering every case category, and what a single design must handle. |
+| CS | Proposals in the [survey](../research/court-systems-survey.md), where each source below is listed with its link | Accepted provisionally on December 25, 2026. A clerk or judge in each practice still has to confirm them. |
+| SLO | San Luis Obispo Superior Court, California, case management requirements | Courtroom, criminal, civil and landlord–tenant detail. |
+| LA, CSA, AB747, CDL, MYC | California: Los Angeles courts, State Auditor, Assembly Bill 747, dependency lawyers, and MyCitations | Unmatched dispositions, restitution, proof of service, sibling petitions, and ability to pay. |
+| FL, IN, MD, MO, NE, NM, OH, OR, PA, TX, UT, WA | Court or state publications of Florida, Indiana, Maryland, Missouri, Nebraska, New Mexico, Ohio, Oregon, Pennsylvania, Texas, Utah and Washington | Practice-specific rules and reports. Another state may differ, so timing belongs in its configuration pack. |
+| DAL, PHL, TSA | Dallas County, Philadelphia courts, and the Texas State Auditor | Custody lists, coordinated cases, and competency waiting times. |
+| PEW, NA, CCWIS | Pew, New America, and the federal child welfare information system rule | Debt and eviction outcomes, and the exchange with child welfare agencies. |
 | Practice | Common practice in U.S. state courts, stated where no single source above covers it | Marked so reviewers can verify it against the pilot court's rules. |
 
 The procurements are public documents. Requirements here paraphrase them and add no data about real cases or people.

@@ -45,9 +45,9 @@ Both practices run on fictional example case types, which stay separate from the
 
 | Status | Civil | Criminal and traffic |
 | --- | --- | --- |
-| Built | 2 of 32 | 2 of 67 |
-| Partial | 8 of 32 | 12 of 67 |
-| Not built | 22 of 32 | 53 of 67 |
+| Built | 2 of 42 | 4 of 84 |
+| Partial | 8 of 42 | 14 of 84 |
+| Not built | 32 of 42 | 66 of 84 |
 
 | ID | Requirement | Status | Evidence and what is missing |
 | --- | --- | --- | --- |
@@ -76,11 +76,19 @@ Both practices run on fictional example case types, which stay separate from the
 | CR-24 | Transfer bail between cases and counties. | Not built |  |
 | CR-25 | Warn about liens on bail before it is refunded or forfeited, and file the federal report for large cash bail where required. | Not built |  |
 | CR-26 | Exonerate the bond when the case ends, and refund it. | Not built |  |
+| CR-27 | Report each bail decision to the state within its time limit where the state requires it, and list those not yet sent. | Not built |  |
 | CR-30 | Issue a bench warrant when the defendant fails to appear, and send it to law enforcement and the state warrant registry. | Not built |  |
 | CR-31 | Recall a warrant when the defendant appears or pays, and notify the agency at once. | Not built |  |
 | CR-32 | Record when a warrant is served, and schedule the defendant's appearance. | Not built |  |
 | CR-33 | Report active warrants and their age. | Not built |  |
 | CR-34 | Exclude time when a warrant was outstanding from case age and speedy trial calculations. | Not built |  |
+| CR-35 | List warrants still active on closed cases, confirm that the agency received each recall, and show an active warrant whenever the person's record is opened. | Not built |  |
+| CR-36 | List each day who is in custody on the court's orders, why, for how long, and the next hearing. Flag anyone held past a release order. | Not built |  |
+| CR-38 | Keep time excluded from speedy trial as separate periods, each with its dates, reason, requester and order. | Built | Separate periods for each defendant with first and last day, reason, requester and order. A mistake is voided and kept. Overlapping days count once. The speedy trial deadline itself is CR-11. [Excluded time](../../internal/domain/criminal/excluded.go) · [definition](../../definitions/examples/criminal-felony-counts.v2.yaml) |
+| CR-39 | Keep a sealed indictment closed to the public until the event the state names, such as arrest, service or arraignment, then open it automatically. | Not built |  |
+| CR-40 | Track a search warrant as its own confidential matter, with a timed release that a judge can extend, and link it to a later case. | Not built |  |
+| CR-41 | Load the state's charge code table with effective dates, and keep each charge on the version in force on the offense date. | Not built |  |
+| CR-42 | Record each victim's requests for notice and redaction, and apply a redaction to related civil and family files too. | Not built |  |
 | CR-50 | Record the sentence per count: incarceration, probation, fines, fees, restitution, community service, and other conditions, concurrent or consecutive. | Partial | Jail (stayed or executed), probation, fine, restitution, credit for time served, consecutive or concurrent, by count. Community service and alternatives are not. [Criminal use cases](../../internal/domain/criminal/criminal.go) · [definition](../../definitions/examples/criminal-felony-counts.v1.yaml) |
 | CR-51 | Check sentences against mandatory minimums and sentencing guidelines, and record enhancements applied and their level. | Not built |  |
 | CR-52 | Record alternative sentences such as community service, treatment, or electronic monitoring. | Not built |  |
@@ -95,6 +103,12 @@ Both practices run on fictional example case types, which stay separate from the
 | CR-61 | Order restitution to several victims, prorate payments among them, and manage joint and several restitution across defendants, cases, and counties. | Not built |  |
 | CR-62 | Turn unpaid fines and restitution into a civil judgment linked to the criminal case, so that a payment on either reduces both. | Not built |  |
 | CR-63 | Show what one victim is owed and which defendants owe it, and pay restitution to an agency in one payment with an itemized list. | Not built |  |
+| CR-64 | Check that the parts of a sentence add up, and record which sentence each consecutive sentence follows. | Built | Days to serve and days suspended must equal the jail term, credit cannot exceed the days to serve, and a consecutive sentence must follow one already imposed. [Criminal use cases](../../internal/domain/criminal/criminal.go) · [definition](../../definitions/examples/criminal-felony-counts.v2.yaml) |
+| CR-65 | Attach each enhancement, prior conviction or special allegation to its count, with its own plea and finding. | Not built |  |
+| CR-66 | Add interest to restitution where the state requires it, apply payments in the order the law sets, and report the share collected by the year it was ordered. | Not built |  |
+| CR-67 | Match every disposed count to a confirmation from the state repository or the motor vehicle agency. List those never sent, rejected or unmatched until someone resolves them. | Not built |  |
+| CR-68 | Record the arrest number, arresting agency and incident number for each charge, or why there was no arrest. Keep each correction with its reason, and prompt until the arrest is recorded and fingerprints are taken. | Partial | Arrest, agency and incident by count, or the reason there was none, with every correction kept. A task prompts for a missing arrest. Fingerprints are not tracked. [Criminal use cases](../../internal/domain/criminal/criminal.go) · [definition](../../definitions/examples/criminal-felony-counts.v2.yaml) |
+| CR-69 | Before a case closes or a courtroom result is final, list everything it leaves open: custody or bail not addressed, an active warrant, a count with no disposition, or a hearing that no longer applies. | Partial | Closing names every count without a disposition, sentence or arrest record. Custody, bail, warrants and hearings are not checked, and nothing is listed before each courtroom result. [Criminal use cases](../../internal/domain/criminal/criminal.go) · [definition](../../definitions/examples/criminal-felony-counts.v2.yaml) |
 | CR-70 | Open a probation case at sentencing, assign an officer, and keep the officer assignment history and caseloads. | Not built |  |
 | CR-71 | Record supervision conditions linked to the charges they relate to, and track compliance with each. | Not built |  |
 | CR-72 | Record drug tests, treatment, and their results. | Not built |  |
@@ -106,6 +120,8 @@ Both practices run on fictional example case types, which stay separate from the
 | CR-81 | Send appeals and the record on appeal to the appellate court, and apply its mandate. | Partial | A demo appeal form exists ([packet](../../definitions/forms/7k42-ca-cr-appeal-packet.packet.yaml)). The record on appeal and the mandate are not. |
 | CR-82 | Accept post-conviction petitions linked to the original case. | Not built |  |
 | CR-83 | Run treatment court dockets (drug, mental health, veterans): eligibility, phases, sanctions, incentives, and graduation. | Not built |  |
+| CR-84 | Find records eligible for automatic clearing, list those that cannot be decided because data is missing, and confirm that the repository cleared each one. | Not built |  |
+| CR-85 | Show how long each person has waited for a competency evaluation and for a treatment bed. | Not built |  |
 | CV-01 | Record claims and counterclaims by party: who asserts each, against whom, on what basis, and the relief sought. Cross-claims and third-party claims add parties to the case. | Partial | Complaint and parties only. Claims, counterclaims and their relief are not modeled. |
 | CV-02 | Issue a summons per defendant, including reissued and alias summonses, and track each one's service. | Partial | Summons issued at opening by the [demo packet](../../definitions/forms/2-civil.packet.yaml); proof of service per defendant. No alias or reissued summons. [Civil use cases](../../internal/domain/civil/civil.go) · [definition](../../definitions/examples/civil-multi-defendant.v1.yaml) |
 | CV-03 | Calculate each defendant's response deadline from that defendant's effective service date. | Built | Each defendant's response deadline runs from that defendant's service date. [Civil use cases](../../internal/domain/civil/civil.go) · [definition](../../definitions/examples/civil-multi-defendant.v1.yaml) |
@@ -118,11 +134,16 @@ Both practices run on fictional example case types, which stay separate from the
 | CV-10 | Move a small claims case to the regular civil docket when the defendant removes it or a counterclaim exceeds the limit. | Not built |  |
 | CV-11 | Let small claims parties without lawyers file and receive notices without an account in the e-filing system. | Not built |  |
 | CV-12 | Accept filings in bulk from high-volume filers (debt collectors, landlords), with the same per-case review. | Not built |  |
+| CV-14 | List cases with no service or no activity past a set time, send the notice, and dismiss only on a judge's order. | Not built |  |
+| CV-15 | Check a default request for proof of service, a current military status check and the documents debt law requires, and show the judge what is missing. | Not built |  |
+| CV-16 | Keep evidence with each proof of service where the state requires it, such as a photograph with its time and place, and flag it when missing. | Not built |  |
 | CV-20 | Set the first hearing in a landlord–tenant case when it is filed, within the time the state's rules require. | Not built |  |
 | CV-21 | Record rent paid into the court while the case is pending, and release it by order. | Not built |  |
 | CV-22 | Enter a judgment for possession, with or without money, and issue the writ to the sheriff after any required waiting period. | Not built |  |
 | CV-23 | Seal or restrict landlord–tenant records where state law requires, such as when the tenant prevailed or the case was dismissed. | Not built |  |
 | CV-24 | Refer eligible tenants to legal aid or mediation, and record the referral. | Not built |  |
+| CV-25 | Record a judgment for possession separately from the money judgment, including unnamed occupants, and pause the case while rental aid is pending. | Not built |  |
+| CV-26 | Seal or open a landlord–tenant record on the date the law sets, without waiting for a clerk. | Not built |  |
 | CV-30 | Record money judgments with several creditors and debtors, the liability of each (joint and several or separate), the principal, costs, fees, and interest. | Partial | One creditor, several debtors, each joint and several or with a share. Several creditors are not recorded. [Civil use cases](../../internal/domain/civil/civil.go) · [definition](../../definitions/examples/civil-multi-defendant.v1.yaml) |
 | CV-31 | Calculate post-judgment interest at rates that change by effective date. | Not built |  |
 | CV-32 | Show a judgment's outstanding balance. | Partial | The balance follows payments and releases. Interest accrual is not calculated, and no screen or read endpoint shows it yet. |
@@ -135,9 +156,14 @@ Both practices run on fictional example case types, which stay separate from the
 | CV-39 | When the court receives notice of a bankruptcy, stay the case against the debtor and record any discharge. | Not built |  |
 | CV-40 | Send judgments and satisfactions to title and abstract companies in a standard electronic format. | Not built |  |
 | CV-41 | Hold settlements for minors in a blocked account or court trust, with interest, until release by order. | Not built |  |
+| CV-42 | Warn before a judgment or order is entered against a party protected by a stay. | Not built |  |
+| CV-43 | Tell consolidated, coordinated and related cases apart, show the lead case on each, and undo a consolidation. | Not built |  |
+| CV-44 | Add the employer or bank to a garnishment as a party, and follow the writ from application to service, answer and release. | Not built |  |
+| CV-45 | Track a foreclosure sale: date, bids, proceeds, surplus money and claims to it. | Not built |  |
 | CV-50 | Accept appeals from limited-jurisdiction courts and agencies, receive the record, and apply the standard of review the case type sets. | Not built |  |
 | CV-51 | When a case is appealed, stay it as the rules require. Track the cost or supersedeas bond, and release it when the appeal ends. | Not built |  |
 | CV-52 | Accept name change petitions, with required publication, background checks, and sealing where the petitioner is a survivor of violence. | Not built |  |
+| CV-53 | Report default rates, representation and outcomes by type of filer in debt and eviction cases. | Not built |  |
 | TR-01 | Accept electronic citations from law enforcement in bulk, check them against state edits with local overrides, and fix and resubmit rejected ones. | Not built |  |
 | TR-02 | Record citation details: location, driver or passenger, agency control number, offense codes, vehicle type and plate, commercial vehicle, hazardous materials, driver's license, and speed. | Not built |  |
 | TR-03 | Accept a citation for an offense not yet in the statute table, and resolve it later. | Not built |  |
@@ -150,3 +176,4 @@ Both practices run on fictional example case types, which stay separate from the
 | TR-10 | Handle implied consent cases linked to the criminal case from the same incident. | Not built |  |
 | TR-11 | Refer drivers to traffic school or diversion, and dismiss on completion. | Not built |  |
 | TR-12 | Move a citation to another defendant without re-entering it. | Not built |  |
+| TR-13 | Let a person ask online for a lower fine because of low income, and apply the judge's decision to the balance. | Not built |  |

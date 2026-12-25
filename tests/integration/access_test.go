@@ -310,7 +310,8 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 	if n := auditCount(t, wp, "access.breakGlass", caseID); n != 1 {
 		t.Errorf("break-glass audit entries: %d", n)
 	}
-	eventually(t, "the break-glass read audited", func() bool { return auditCount(t, wp, "read.sealed.case", caseID) == 3 })
+	// The clerk read it twice, the judge once, and now the examiner.
+	eventually(t, "the break-glass read audited", func() bool { return auditCount(t, wp, "read.sealed.case", caseID) == 4 })
 	if code, _ := body(outside, "/cases/"+caseID); code != 404 {
 		t.Errorf("the outsider's break-glass opened it: %d", code)
 	}

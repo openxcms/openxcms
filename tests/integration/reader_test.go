@@ -112,8 +112,27 @@ func TestExternalReader(t *testing.T) {
 		"input": map[string]string{"userId": rosaU, "participantKey": key}}); judge.outcome(id)["outcome"] != "rejected" {
 		t.Fatal("a staff account entered as counsel")
 	}
+	refused := func(typ, request string, input map[string]string, want string) {
+		t.Helper()
+		_, id := clerk.command(map[string]any{"type": typ, "requestId": request, "target": map[string]string{"list": caseID}, "input": input})
+		if ev := clerk.outcome(id); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), want) {
+			t.Fatalf("%s %v: %v", typ, input, ev)
+		}
+	}
+	refused("appearance.enter", "ap-future", map[string]string{"userId": marcus, "participantKey": key, "effectiveOn": "2027-02-02"}, "no later than today")
+	// The lawyer took the case, for one purpose, before the court entered it.
 	mustCommit(t, wp, clerk, map[string]any{"type": "appearance.enter", "requestId": "ap-1", "target": map[string]string{"list": caseID},
-		"input": map[string]string{"userId": marcus, "participantKey": key}})
+		"input": map[string]string{"userId": marcus, "participantKey": key, "effectiveOn": "2027-01-20", "limitedTo": "the first hearing"}})
+	represented := func(day, want string) {
+		t.Helper()
+		var got string
+		if err := wp.primary.Pool.QueryRow(wp.ctx, `SELECT representation_on($1, $2, $3::date)`, caseID, key, day).Scan(&got); err != nil || got != want {
+			t.Errorf("representation on %s: %q %v, want %q", day, got, err, want)
+		}
+	}
+	represented("2027-01-19", "none")
+	represented("2027-01-20", "limited")
+	represented("2027-02-01", "limited")
 	list := cases()
 	if len(list) != 1 || list[0]["caseId"] != caseID || list[0]["represents"] != key || list[0]["sealed"] != false {
 		t.Fatalf("cases after the appearance: %v", list)
@@ -128,7 +147,7 @@ func TestExternalReader(t *testing.T) {
 		t.Fatalf("the case: %d %+v", s, detail)
 	}
 	last := detail.Docket[len(detail.Docket)-1]
-	if !strings.Contains(last["text"].(string), "Appearance of counsel") {
+	if !strings.Contains(last["text"].(string), "Appearance of counsel") || !strings.Contains(last["text"].(string), "limited to the first hearing") {
 		t.Errorf("the appearance's docket entry: %v", last)
 	}
 	if n := wp.count(t, wp.queue.Pool, `SELECT count(*) FROM command WHERE command_type = 'audit.read' AND authority = $1`, marcus); n != 0 {
@@ -178,8 +197,11 @@ func TestExternalReader(t *testing.T) {
 	eventually(t, "the sealed read's audit", func() bool { return auditCount(t, wp, "read.sealed.case", caseID) >= 1 })
 
 	// Withdrawn, the attorney loses the case at once.
+	refused("appearance.withdraw", "wd-early", map[string]string{"userId": marcus, "endedOn": "2027-01-19"}, "from 2027-01-20 to today")
 	mustCommit(t, wp, clerk, map[string]any{"type": "appearance.withdraw", "requestId": "ap-2", "target": map[string]string{"list": caseID},
-		"input": map[string]string{"userId": marcus}})
+		"input": map[string]string{"userId": marcus, "endedOn": "2027-01-29"}})
+	represented("2027-01-29", "limited")
+	represented("2027-01-30", "none")
 	if len(cases()) != 0 {
 		t.Fatal("a case after withdrawal")
 	}
@@ -192,6 +214,16 @@ func TestExternalReader(t *testing.T) {
 	if len(cases()) != 1 {
 		t.Fatal("the case after a new appearance")
 	}
+	represented("2027-02-01", "full")
+	represented("2027-01-31", "none")
+	represented("2027-01-29", "limited") // the earlier period is kept
+	// Representation needs no published court calendar.
+	wp.proc.Now = func() time.Time { return pacific("2035-02-01 09:00") }
+	mustCommit(t, wp, clerk, map[string]any{"type": "appearance.withdraw", "requestId": "ap-4", "target": map[string]string{"list": caseID},
+		"input": map[string]string{"userId": marcus}})
+	mustCommit(t, wp, clerk, map[string]any{"type": "appearance.enter", "requestId": "ap-5", "target": map[string]string{"list": caseID},
+		"input": map[string]string{"userId": marcus, "participantKey": key}})
+	wp.proc.Now = func() time.Time { return pacific("2027-02-01 09:00") }
 	mustCommit(t, wp, clerk, map[string]any{"type": "case.expunge", "requestId": "rd-exp", "target": map[string]string{"list": caseID},
 		"input": map[string]string{"authority": "Fictional Order of June 1, 2027"}})
 	if len(cases()) != 0 {

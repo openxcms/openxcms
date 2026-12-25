@@ -157,58 +157,60 @@ These use their own `CS` numbers so that they cannot be confused with accepted r
 | CS-73 | Record who attended and who had a lawyer in eviction cases, and the steps after judgment. | Extends SH-26 | New America |
 | CS-74 | Run a counter queue with tickets and waiting times. | New | Merced, California |
 
+The decisions in the next three tables are provisional, dated December 25, 2026. They let work start. A clerk or judge in each practice still has to confirm them.
+
 #### Criminal and traffic, added 25 December 2026
 
-| ID | The court can… | Relation | Learned from |
-| --- | --- | --- | --- |
-| CS-106 | Before a courtroom result is final, list what it leaves open: custody or bail not addressed, an active warrant, a count with no disposition, a future hearing that no longer applies. | New | San Luis Obispo, California |
-| CS-107 | Match every disposed count to a confirmation from the state repository or the motor vehicle agency. List those never sent, rejected or unmatched until someone fixes them. | Extends CR-59, TR-09 | Los Angeles; Ohio; San Luis Obispo |
-| CS-108 | Record the arrest number, arresting agency and incident number for each charge at filing, and prompt until fingerprints are taken. | Extends CR-01, CR-59 | NODS; California; North Dakota |
-| CS-109 | Keep time excluded from speedy trial as separate periods, each with its dates, reason, requester and order. | Extends CR-11, CR-34 | NODS; Nebraska |
-| CS-110 | Check that the parts of a sentence add up, and record the order in which sentences are served. | Extends CR-50, CR-57 | Indiana |
-| CS-111 | List daily who is in custody on the court's orders, why, for how long, and with what next hearing. Flag anyone held past a release order. | Extends SH-17, CS-64 | Florida, 2002; Dallas County |
-| CS-112 | List warrants that are still active on closed cases, confirm that the agency received each recall, and show an active warrant whenever that person's record is opened. | Extends CR-31, SH-42, SH-43 | Dallas County; Missouri; Ohio |
-| CS-113 | Attach each enhancement, prior conviction or special allegation to its count, with its own plea and finding. | Extends CR-51 | San Luis Obispo |
-| CS-114 | Keep an indictment closed to the public until arrest, service or arraignment, then open it automatically. | Extends CR-01, SH-70 | San Luis Obispo |
-| CS-115 | Track a search warrant as its own confidential matter with a timed release that a judge can extend, and link it to a later case. | Extends CR-17, SH-08 | San Luis Obispo |
-| CS-116 | Load the state's charge code table with effective dates, and keep each case on the version in force at the offense date. | Extends CR-03 | Missouri; Massachusetts; California |
-| CS-117 | Add interest to restitution, apply payments to principal and interest in the order the law sets, and report the share collected by the year it was ordered. | Extends CR-61, SH-52 | California State Auditor |
-| CS-118 | Find records eligible for automatic clearing, list those that cannot be decided because data is missing, and confirm that the repository cleared each one. | Extends CR-80, SH-73 | Utah; Pennsylvania; Vermont |
-| CS-119 | Show how long each person has waited for a competency evaluation and for a treatment bed. | Extends CR-12 | Texas State Auditor |
-| CS-120 | Let a person ask online for a lower fine because of low income, and apply the judge's decision to the balance. | Extends TR-08, SH-54 | California MyCitations |
-| CS-121 | Record each victim's requests for notice and redaction, and apply a redaction to related civil and family files too. | Extends CR-13 | Ohio |
-| CS-122 | Report each bail decision to the state within its time limit, and list those not yet sent. | Extends CR-20 | Texas |
+| ID | The court can… | Relation | Learned from | Decision |
+| --- | --- | --- | --- | --- |
+| CS-106 | Before a courtroom result is final, list what it leaves open: custody or bail not addressed, an active warrant, a count with no disposition, a future hearing that no longer applies. | New | San Luis Obispo, California | Accepted as [CR-69](../requirements/criminal.md) |
+| CS-107 | Match every disposed count to a confirmation from the state repository or the motor vehicle agency. List those never sent, rejected or unmatched until someone fixes them. | Extends CR-59, TR-09 | Los Angeles; Ohio; San Luis Obispo | Accepted as [CR-67](../requirements/criminal.md) |
+| CS-108 | Record the arrest number, arresting agency and incident number for each charge at filing, and prompt until fingerprints are taken. | Extends CR-01, CR-59 | NODS; California; North Dakota | Accepted as [CR-68](../requirements/criminal.md) |
+| CS-109 | Keep time excluded from speedy trial as separate periods, each with its dates, reason, requester and order. | Extends CR-11, CR-34 | NODS; Nebraska | Accepted as [CR-38](../requirements/criminal.md) |
+| CS-110 | Check that the parts of a sentence add up, and record the order in which sentences are served. | Extends CR-50, CR-57 | Indiana | Accepted as [CR-64](../requirements/criminal.md) |
+| CS-111 | List daily who is in custody on the court's orders, why, for how long, and with what next hearing. Flag anyone held past a release order. | Extends SH-17, CS-64 | Florida, 2002; Dallas County | Accepted as [CR-36](../requirements/criminal.md) |
+| CS-112 | List warrants that are still active on closed cases, confirm that the agency received each recall, and show an active warrant whenever that person's record is opened. | Extends CR-31, SH-42, SH-43 | Dallas County; Missouri; Ohio | Accepted as [CR-35](../requirements/criminal.md) |
+| CS-113 | Attach each enhancement, prior conviction or special allegation to its count, with its own plea and finding. | Extends CR-51 | San Luis Obispo | Accepted as [CR-65](../requirements/criminal.md) |
+| CS-114 | Keep an indictment closed to the public until arrest, service or arraignment, then open it automatically. | Extends CR-01, SH-70 | San Luis Obispo | Accepted as [CR-39](../requirements/criminal.md) |
+| CS-115 | Track a search warrant as its own confidential matter with a timed release that a judge can extend, and link it to a later case. | Extends CR-17, SH-08 | San Luis Obispo | Accepted as [CR-40](../requirements/criminal.md) |
+| CS-116 | Load the state's charge code table with effective dates, and keep each case on the version in force at the offense date. | Extends CR-03 | Missouri; Massachusetts; California | Accepted as [CR-41](../requirements/criminal.md) |
+| CS-117 | Add interest to restitution, apply payments to principal and interest in the order the law sets, and report the share collected by the year it was ordered. | Extends CR-61, SH-52 | California State Auditor | Accepted as [CR-66](../requirements/criminal.md) |
+| CS-118 | Find records eligible for automatic clearing, list those that cannot be decided because data is missing, and confirm that the repository cleared each one. | Extends CR-80, SH-73 | Utah; Pennsylvania; Vermont | Accepted as [CR-84](../requirements/criminal.md) |
+| CS-119 | Show how long each person has waited for a competency evaluation and for a treatment bed. | Extends CR-12 | Texas State Auditor | Accepted as [CR-85](../requirements/criminal.md) |
+| CS-120 | Let a person ask online for a lower fine because of low income, and apply the judge's decision to the balance. | Extends TR-08, SH-54 | California MyCitations | Accepted as [TR-13](../requirements/criminal.md) |
+| CS-121 | Record each victim's requests for notice and redaction, and apply a redaction to related civil and family files too. | Extends CR-13 | Ohio | Accepted as [CR-42](../requirements/criminal.md) |
+| CS-122 | Report each bail decision to the state within its time limit, and list those not yet sent. | Extends CR-20 | Texas | Accepted as [CR-27](../requirements/criminal.md) |
 
 #### Civil, added 25 December 2026
 
-| ID | The court can… | Relation | Learned from |
-| --- | --- | --- | --- |
-| CS-123 | Assign each new civil case to a track from facts in the filing, and move it when the facts change. | Extends CV-06, SH-62 | NCSC civil triage |
-| CS-124 | List cases with no service or no activity past a set time, send the notice, and dismiss only on a judge's order. | Extends CV-02, SH-33 | Florida, 2002; Ohio |
-| CS-125 | Check a default request for proof of service, a current military status check and the documents debt law requires, and show the judge what is missing. | Extends CV-04 | Pew; D.C.; San Luis Obispo |
-| CS-126 | Keep evidence with each proof of service, such as a photograph with its time and place, and flag it when missing. | Extends CV-02, SH-104 | California AB 747 |
-| CS-127 | Warn before a judgment or order is entered against a party protected by a stay. | Extends CV-39, SH-65 | San Luis Obispo |
-| CS-128 | Tell consolidated, coordinated and related cases apart, show the lead case on each, and undo a consolidation. | Extends SH-64 | San Luis Obispo; Philadelphia |
-| CS-129 | Add the employer or bank to a garnishment as a party, and follow the writ from application to service, answer and release. | Extends CV-33 | New Mexico |
-| CS-130 | Record a judgment for possession separately from the money judgment, including unnamed occupants, and pause the case while aid is pending. | Extends CV-22, CV-24 | San Luis Obispo; Texas |
-| CS-131 | Seal or open a landlord–tenant record on the date the law sets, without waiting for a clerk. | Extends CV-23 | San Luis Obispo |
-| CS-132 | Track a foreclosure sale: date, bids, proceeds, surplus money and claims to it. | Extends CV-38, SH-56 | Florida; Indiana |
-| CS-133 | Report default rates, representation and outcomes by type of filer in debt and eviction cases. | Extends SH-84, CS-73 | Pew; New America |
+| ID | The court can… | Relation | Learned from | Decision |
+| --- | --- | --- | --- | --- |
+| CS-123 | Assign each new civil case to a track from facts in the filing, and move it when the facts change. | Extends CV-06, SH-62 | NCSC civil triage | Deferred until NCSC supplies its triage requirements |
+| CS-124 | List cases with no service or no activity past a set time, send the notice, and dismiss only on a judge's order. | Extends CV-02, SH-33 | Florida, 2002; Ohio | Accepted as [CV-14](../requirements/civil.md) |
+| CS-125 | Check a default request for proof of service, a current military status check and the documents debt law requires, and show the judge what is missing. | Extends CV-04 | Pew; D.C.; San Luis Obispo | Accepted as [CV-15](../requirements/civil.md) |
+| CS-126 | Keep evidence with each proof of service, such as a photograph with its time and place, and flag it when missing. | Extends CV-02, SH-104 | California AB 747 | Accepted as [CV-16](../requirements/civil.md) |
+| CS-127 | Warn before a judgment or order is entered against a party protected by a stay. | Extends CV-39, SH-65 | San Luis Obispo | Accepted as [CV-42](../requirements/civil.md) |
+| CS-128 | Tell consolidated, coordinated and related cases apart, show the lead case on each, and undo a consolidation. | Extends SH-64 | San Luis Obispo; Philadelphia | Accepted as [CV-43](../requirements/civil.md) |
+| CS-129 | Add the employer or bank to a garnishment as a party, and follow the writ from application to service, answer and release. | Extends CV-33 | New Mexico | Accepted as [CV-44](../requirements/civil.md) |
+| CS-130 | Record a judgment for possession separately from the money judgment, including unnamed occupants, and pause the case while aid is pending. | Extends CV-22, CV-24 | San Luis Obispo; Texas | Accepted as [CV-25](../requirements/civil.md) |
+| CS-131 | Seal or open a landlord–tenant record on the date the law sets, without waiting for a clerk. | Extends CV-23 | San Luis Obispo | Accepted as [CV-26](../requirements/civil.md) |
+| CS-132 | Track a foreclosure sale: date, bids, proceeds, surplus money and claims to it. | Extends CV-38, SH-56 | Florida; Indiana | Accepted as [CV-45](../requirements/civil.md) |
+| CS-133 | Report default rates, representation and outcomes by type of filer in debt and eviction cases. | Extends SH-84, CS-73 | Pew; New America | Accepted as [CV-53](../requirements/civil.md) |
 
 #### Family and juvenile, added 25 December 2026
 
-| ID | The court can… | Relation | Learned from |
-| --- | --- | --- | --- |
-| CS-134 | Copy one petition to a case for each sibling, while keeping each child's findings and orders separate. | Extends JV-02, JV-05 | California dependency lawyers |
-| CS-135 | Record the inquiry into tribal membership, each notice, each answer and each placement finding as fields, with a standard list of tribes. | Extends JV-06 | Oregon |
-| CS-136 | Prompt before support ends because a child comes of age, and record any exception such as disability or school. | Extends FM-20 | Florida, 2002 |
-| CS-137 | Exchange hearing dates, orders and placement changes with the child welfare agency in both directions. | Extends JV-01, SH-39 | Federal child welfare rule |
-| CS-138 | Protect people who ask for protection online: a quick exit, drafts that expire, safe contact choices, a warning before download, and access for an advocate. | Extends FM-40, FM-11 | Washington state |
-| CS-139 | Set a review after each order to surrender firearms. Record compliance, violations and what the court did, and alert the police. | Extends FM-45 | Washington state; California |
-| CS-140 | Mark a finding of domestic violence in any type of case, and show it to the judge in related cases. | Extends FM-47 | NODS |
-| CS-141 | Record one main case type and any number of other legal issues in the case. | Extends SH-05 | NODS |
-| CS-142 | Record when each lawyer's representation starts, ends or is limited, so that representation at every hearing is known. | Extends SH-18, CS-31 | NODS |
-| CS-143 | Record each service or evaluation ordered, for whom, when it is due and what came of it. | Extends FM-04, JV-24 | NODS; Maryland |
+| ID | The court can… | Relation | Learned from | Decision |
+| --- | --- | --- | --- | --- |
+| CS-134 | Copy one petition to a case for each sibling, while keeping each child's findings and orders separate. | Extends JV-02, JV-05 | California dependency lawyers | Accepted as [JV-16](../requirements/family.md) |
+| CS-135 | Record the inquiry into tribal membership, each notice, each answer and each placement finding as fields, with a standard list of tribes. | Extends JV-06 | Oregon | Accepted as [JV-17](../requirements/family.md) |
+| CS-136 | Prompt before support ends because a child comes of age, and record any exception such as disability or school. | Extends FM-20 | Florida, 2002 | Accepted as [FM-28](../requirements/family.md) |
+| CS-137 | Exchange hearing dates, orders and placement changes with the child welfare agency in both directions. | Extends JV-01, SH-39 | Federal child welfare rule | Accepted as [JV-18](../requirements/family.md) |
+| CS-138 | Protect people who ask for protection online: a quick exit, drafts that expire, safe contact choices, a warning before download, and access for an advocate. | Extends FM-40, FM-11 | Washington state | Accepted as [FM-48](../requirements/family.md) |
+| CS-139 | Set a review after each order to surrender firearms. Record compliance, violations and what the court did, and alert the police. | Extends FM-45 | Washington state; California | Accepted as [FM-49](../requirements/family.md) |
+| CS-140 | Mark a finding of domestic violence in any type of case, and show it to the judge in related cases. | Extends FM-47 | NODS | Accepted as [FM-50](../requirements/family.md) |
+| CS-141 | Record one main case type and any number of other legal issues in the case. | Extends SH-05 | NODS | Accepted as [SH-86](../requirements/shared.md) |
+| CS-142 | Record when each lawyer's representation starts, ends or is limited, so that representation at every hearing is known. | Extends SH-18, CS-31 | NODS | Accepted as [SH-87](../requirements/shared.md) |
+| CS-143 | Record each service or evaluation ordered, for whom, when it is due and what came of it. | Extends FM-04, JV-24 | NODS; Maryland | Accepted as [FM-12](../requirements/family.md) |
 
 ### P4: watch, or avoid for now
 

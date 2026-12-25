@@ -936,3 +936,6 @@ body.has-list-module { height: 100dvh; display: flex; flex-direction: column; ov
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.4rem), 1fr));
 }
 .groups .frame[data-columns] .tile { width: 100%; }
+
+/* An opened group fills the page, so its tiles flow with the window. */
+.frame.is-open { width: 100%; box-sizing: border-box; }

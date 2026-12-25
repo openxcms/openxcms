@@ -141,6 +141,7 @@ func TestPageIsStaticAndReadOnly(t *testing.T) {
 func TestBadCatalogsAreRefused(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "doc.md"), []byte("# Doc\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "other.md"), []byte("# Other\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "page.html"), []byte("<h1>Page</h1>\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, ".secret.md"), []byte("x"), 0o644)
 	os.Mkdir(filepath.Join(dir, "folder"), 0o755)
@@ -163,10 +164,19 @@ func TestBadCatalogsAreRefused(t *testing.T) {
 		"deep link":           {`{"title":"x","type":"Link","href":"../../etc/"}`, "another part of this site"},
 		"link with a file":    {`{"title":"x","type":"Link","href":"../config/","filename":"doc.md"}`, "no filename"},
 		"href on a document":  {`{"title":"x","type":"Markdown","filename":"doc.md","href":"../config/"}`, "only a Link tile"},
+		"listed twice":        {`{"title":"x","type":"Markdown","filename":"other.md"}`, "already has a tile"},
+		"valid reference":     {`{"ref":"other.md","description":"why it matters here"}`, ""},
+		"valid group":         {`{"title":"x","type":"Group","tiles":[{"ref":"other.md"},{"title":"y","type":"Markdown","filename":"doc.md"}]}`, ""},
+		"unlisted reference":  {`{"ref":"doc.md"}`, "has no tile"},
+		"titled reference":    {`{"ref":"other.md","title":"x"}`, "come from the document's own tile"},
+		"empty group":         {`{"title":"x","type":"Group","tiles":[]}`, "needs a title and tiles"},
+		"group in a group":    {`{"title":"x","type":"Group","tiles":[{"title":"y","type":"Group","tiles":[{"ref":"other.md"}]}]}`, "nest once"},
+		"bad tile in a group": {`{"title":"x","type":"Group","tiles":[{"title":"y","type":"Markdown","filename":"../doc.md"}]}`, "relative"},
+		"tiles on a document": {`{"title":"x","type":"Markdown","filename":"doc.md","tiles":[{"ref":"other.md"}]}`, "only a Group tile"},
 		"valid html tile":     {`{"title":"x","type":"HTML","filename":"page.html"}`, ""},
 	} {
 		catalog := filepath.Join(dir, name+".json")
-		os.WriteFile(catalog, []byte(`{"groups":[{"label":"G","tiles":[`+tc.tile+`,{"title":"d","type":"Markdown","filename":"doc.md"}]}]}`), 0o644)
+		os.WriteFile(catalog, []byte(`{"groups":[{"label":"G","tiles":[`+tc.tile+`,{"title":"d","type":"Markdown","filename":"other.md"}]}]}`), 0o644)
 		_, err := Load(dir, catalog)
 		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 			t.Errorf("%s: %v, want %q", name, err, tc.want)
@@ -202,5 +212,45 @@ func TestBinderLinks(t *testing.T) {
 	page, _ := web.ReadFile("web/index.html")
 	if !bytes.Contains(page, []byte("function isLink(tile)")) {
 		t.Error("the page does not draw Link tiles")
+	}
+}
+
+// Each practice area gathers its documents by reference, so none is listed
+// twice, and each says why the document matters to that practice.
+func TestPracticeAreas(t *testing.T) {
+	raw, _ := os.ReadFile("../../docs/binder.json")
+	var c struct {
+		Groups []struct {
+			Label string
+			Tiles []struct {
+				Title, Type string
+				Tiles       []struct{ Ref, Filename, Description string }
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"Criminal and Traffic Law": "criminal", "Civil Law": "civil", "Family and Juvenile Law": "family",
+		"Probate Law": "probate", "Guardianship and Conservatorship Law": "guardianship", "All Practice Areas": "shared"}
+	for _, g := range c.Groups {
+		if g.Label != "Practice areas" {
+			continue
+		}
+		for _, area := range g.Tiles {
+			file, ok := want[area.Title]
+			if !ok || area.Type != "Group" || area.Tiles[0].Ref != "docs/requirements/"+file+".md" {
+				t.Errorf("practice area %q does not start with its requirements", area.Title)
+			}
+			delete(want, area.Title)
+			for _, tile := range area.Tiles {
+				if tile.Description == "" {
+					t.Errorf("%s: %s%s has no description", area.Title, tile.Ref, tile.Filename)
+				}
+			}
+		}
+	}
+	if len(want) > 0 {
+		t.Errorf("missing practice areas %v", want)
 	}
 }

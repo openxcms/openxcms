@@ -20,7 +20,15 @@ Start with [engineering backlog](engineering-backlog.md) items **4–6** for the
 
 These come from the [survey of court systems](research/court-systems-survey.md), which studied the three practices on December 25, 2026. They may proceed alongside the pilot, which keeps first priority ([ADR 0039](adr/0039-practice-expansion-alongside-the-pilot.md)). Live use still follows the order in [ADR 0008](adr/0008-pilot-scope.md): Probate, then Civil and Family, then Criminal.
 
-`CS` numbers are the survey's [proposals](research/court-systems-survey.md#candidate-requirements). None is an accepted requirement until step 1 accepts it. Take the steps in order within each group.
+`CS` numbers are the survey's [proposals](research/court-systems-survey.md#candidate-requirements). The survey records the answer to each. Take the steps in order within each group.
+
+Progress on December 25, 2026:
+
+- **Step 1:** 37 of the 38 proposals are provisionally accepted, each with a requirement number. CS-123 is deferred. A clerk or judge in each practice still has to confirm the answers. The full comparison with San Luis Obispo's requirements and the NODS guides remains.
+- **Step 3:** arrest and incident numbers are recorded by count, and corrections keep the earlier value (CR-68). Excluded time is kept as separate periods for each defendant, and a mistaken one is voided with a reason (CR-38). An appearance records when representation started and ended and what a limited one covers, so the court can tell who had a lawyer on the day of a hearing (SH-87, in part: lawyers without an account, and people representing themselves, are not recorded). Other legal issues (SH-86) remain.
+- **Step 13:** a jail term must add up (CR-64), and closing a case names every open count (CR-69, in part). Enhancements remain, and so do the checks on custody, bail, warrants and hearings.
+
+`CR-FELONY-COUNTS` version 2 holds this work. Cases opened under version 1 stay on version 1.
 
 | Step | Practice | First deliverable | How to check it |
 | --- | --- | --- | --- |
@@ -120,7 +128,7 @@ The [Spanish catalog](../ui/i18n/es.json) covers part of the product. The [deplo
 
 After the pilot, expand one practice at a time in the order below. Use the shared engine for court procedure and practice-specific records for distinct legal facts. Each practice needs versioned examples, simulator scenarios and tests against its [requirements](requirements/README.md). [ADR 0039](adr/0039-practice-expansion-alongside-the-pilot.md) lets Civil and Criminal deepen alongside the pilot, in the shared engine and in their own packages, while the pilot keeps first priority.
 
-The [Civil and Criminal demos](forms.md#civil-and-criminal-examples) use fictional data and stop at review. Three further fictional case types go on, beyond review: `CV-MULTI` carries several defendants through service, answer, default, judgment, payment, discharge and writs, `CR-FELONY-COUNTS` carries counts through amendment, plea, disposition and sentence, and `TR-CITATION` takes an infraction through payment, a late notice or a hearing. [Requirement coverage](requirements/coverage.md) is honest about the rest: **civil has 2 of 32 requirements built and 8 partly built, and criminal and traffic have 2 of 67 built and 12 partly built.** Neither practice is complete.
+The [Civil and Criminal demos](forms.md#civil-and-criminal-examples) use fictional data and stop at review. Three further fictional case types go on, beyond review: `CV-MULTI` carries several defendants through service, answer, default, judgment, payment, discharge and writs, `CR-FELONY-COUNTS` carries counts through amendment, plea, disposition and sentence, and `TR-CITATION` takes an infraction through payment, a late notice or a hearing. [Requirement coverage](requirements/coverage.md) is honest about the rest: **civil has 2 of 42 requirements built and 8 partly built, and criminal and traffic have 4 of 84 built and 14 partly built.** Neither practice is complete.
 
 | Practice | Built so far | What the court should be able to verify next |
 | --- | --- | --- |
