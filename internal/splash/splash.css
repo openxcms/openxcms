@@ -74,11 +74,6 @@ svg { display: block; }
 .orbit { fill: none; stroke: rgba(158, 197, 255, .14); stroke-width: .35; stroke-dasharray: 1.2 3; transform-origin: 44px 44px; }
 .o1 { animation: spin 90s linear infinite; }
 .o2 { stroke: rgba(126, 224, 195, .14); animation: spin 120s linear infinite reverse; }
-.chip { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; font: 500 13px/1.2 var(--mono); color: var(--text); background: rgba(20, 24, 34, .82); border: 1px solid var(--line-2); box-shadow: 0 14px 40px -12px rgba(0, 0, 0, .7); backdrop-filter: blur(8px); white-space: nowrap; opacity: 0; animation: rise .8s ease forwards; }
-.chip-a { left: -4%; bottom: 16%; animation-delay: 2.2s; }
-.chip-b { right: -2%; top: 12%; animation-delay: 2.6s; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.dot.ok { background: var(--teal); box-shadow: 0 0 10px var(--teal); }
 
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes fade { to { opacity: 1; } }
@@ -204,8 +199,6 @@ svg { display: block; }
   .cards-2, .cards-4 { grid-template-columns: 1fr; }
   .card { padding: 24px; }
   .ctas .btn { flex: 1 1 100%; }
-  .chip { font-size: 12px; padding: 6px 10px; }
-  .chip-a { left: -2%; } .chip-b { right: -2%; }
   .stat { padding: 20px; }
   .trail ol { padding: 20px 18px 6px 18px; }
   .trail ol::before { left: 22px; top: 30px; }

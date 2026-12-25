@@ -31,6 +31,11 @@ func TestGenerateHomePage(t *testing.T) {
 		t.Fatal("no style sheet")
 	}
 	page := string(files["index.html"])
+	for _, overlay := range []string{`class="chip `, "Audit entry recorded", "Committed · LSN"} {
+		if strings.Contains(page, overlay) {
+			t.Errorf("unexpected status overlay on the flower logo: %q", overlay)
+		}
+	}
 	for _, want := range []string{
 		`<html lang="en">`,
 		`<a class="btn btn-primary" href="/try/" data-cta="try">Try it`,
