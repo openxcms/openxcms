@@ -22,7 +22,7 @@ func TestReportsDashboardAndListing(t *testing.T) {
 	ctx := browser(t, base, rosaID)
 	openView(t, ctx, "reports")
 
-	eventually(t, ctx, "fifteen reports in six groups", `document.querySelectorAll('#pane-reports-catalog .nav-item').length === 15 && document.querySelectorAll('#pane-reports-catalog .nav-group').length === 6`, 5*time.Second)
+	eventually(t, ctx, "eighteen reports in six groups", `document.querySelectorAll('#pane-reports-catalog .nav-item').length === 18 && document.querySelectorAll('#pane-reports-catalog .nav-group').length === 6`, 5*time.Second)
 	eventually(t, ctx, "the first report's dashboard", `document.querySelector('`+reportPane+` .detail-title')?.textContent === 'Active caseload' && document.querySelectorAll('`+reportPane+` .report-stat').length === 4 && document.querySelectorAll('`+reportPane+` .report-chart').length === 3`, 5*time.Second)
 	var stat string
 	run(t, ctx, chromedp.Evaluate(`document.querySelector('`+reportPane+` .report-stat').getAttribute('aria-label')`, &stat))
@@ -73,6 +73,9 @@ func TestNationalAndOversightReports(t *testing.T) {
 	openView(t, ctx, "reports")
 	for _, tc := range []struct{ id, title, listing string }{
 		{"caseFlow", "Case flow by practice", "By month and practice"},
+		{"filingCohorts", "Filing cohorts", "By filing month and practice"},
+		{"hearingOutcomes", "Hearing outcomes", "By hearing month and practice"},
+		{"hearingDemand", "Six-week hearing demand", "By week and practice"},
 		{"nodsCases", "NODS case register", "NODS case register"},
 		{"cspCaseload", "CSP classifications", "CSP classifications"},
 		{"oversight", "Reporting deadlines", "Open duties, earliest due first"},

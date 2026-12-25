@@ -111,10 +111,11 @@ func TestClickHouseReporting(t *testing.T) {
 	wp := newWritePath(t)
 	loader, reader := testClickHouse(t)
 	wp.proc.Now = func() time.Time { return pacific("2027-03-02 09:00") }
+	asOf := pacific("2027-03-16 12:00")
 	wp.apiNow = func() time.Time { return pacific("2027-03-16 12:00") }
 	base := startAPI(t, wp)
 	clerk := wp.client(t, base, rosaU)
-	srv := api.New(api.Config{Now: wp.apiNow, Queue: wp.queue, Replica: wp.replica, Reporting: wp.replica, OLAP: reader, Auth: api.DevSessions{Replica: wp.replica}})
+	srv := api.New(api.Config{Now: func() time.Time { return asOf }, Queue: wp.queue, Replica: wp.replica, Reporting: wp.replica, OLAP: reader, Auth: api.DevSessions{Replica: wp.replica}})
 	read := func(user, id, token, engine string) reports.Result {
 		t.Helper()
 		req := httptest.NewRequest("GET", "/api/v1/reports/"+id, nil)
@@ -130,10 +131,11 @@ func TestClickHouseReporting(t *testing.T) {
 		}
 		return out
 	}
+	hearings := 0
 	refresh := func(count int) {
 		t.Helper()
 		s, err := loader.Refresh(wp.ctx, wp.replica)
-		if err != nil || s.Rows != count || s.ReplayLSN == "" {
+		if err != nil || s.Rows != count || s.Hearings != hearings || s.ReplayLSN == "" {
 			t.Fatalf("refresh %+v: %v", s, err)
 		}
 	}
@@ -151,12 +153,52 @@ func TestClickHouseReporting(t *testing.T) {
 	if err != nil || len(flow) != 1 {
 		t.Fatalf("ClickHouse query: %v (%d practices)", err, len(flow))
 	}
-	for _, report := range []string{"caseFlow", "clearance"} {
+	compare := func(report string) reports.Result {
+		t.Helper()
 		ch := read(rosaU, report, "", "clickhouse")
 		pg := read(rosaU, report, "0/1", "postgresql")
-		if ch.Stats["filed"] != float64(1) || !reflect.DeepEqual(ch.Stats, pg.Stats) || !reflect.DeepEqual(ch.Rows, pg.Rows) || !reflect.DeepEqual(ch.Series, pg.Series) {
+		if !reflect.DeepEqual(ch.Stats, pg.Stats) || !reflect.DeepEqual(ch.Rows, pg.Rows) || !reflect.DeepEqual(ch.Series, pg.Series) {
 			t.Fatalf("different %s reports", report)
 		}
+		return ch
+	}
+	for _, report := range []string{"caseFlow", "clearance", "filingCohorts"} {
+		if compare(report).Stats["filed"] != float64(1) {
+			t.Fatal("missing filing")
+		}
+	}
+	for _, report := range []string{"hearingDemand", "hearingOutcomes"} {
+		if compare(report).Total != 0 {
+			t.Fatal("no hearings expected")
+		}
+	}
+	hearing := func(kind string) {
+		mustCommit(t, wp, clerk, map[string]any{"type": kind, "requestId": "olap-" + kind, "target": map[string]string{"list": id}})
+	}
+	hearing("hearing.set")
+	if read(rosaU, "hearingDemand", "", "postgresql").Stats["scheduled"] != float64(1) {
+		t.Fatal("stale warehouse hid hearing")
+	}
+	hearings = 1
+	refresh(1)
+	if compare("hearingDemand").Stats["scheduled"] != float64(1) {
+		t.Fatal("missing hearing")
+	}
+	mustCommit(t, wp, clerk, map[string]any{"type": "hearing.continue", "requestId": "olap-continue", "target": map[string]string{"list": id},
+		"input": map[string]any{"date": "2027-04-12", "reason": "Fictional schedule change"}})
+	hearings = 2
+	refresh(1)
+	if compare("hearingDemand").Stats["scheduled"] != float64(1) {
+		t.Fatal("continued setting counted alongside its replacement")
+	}
+	hearing("hearing.vacate")
+	if read(rosaU, "hearingDemand", "", "postgresql").Total != 0 {
+		t.Fatal("stale setting")
+	}
+	refresh(1)
+	asOf = pacific("2027-05-01 12:00")
+	if stats := compare("hearingOutcomes").Stats; stats["vacated"] != float64(1) || stats["continued"] != float64(1) {
+		t.Fatal("missing outcome")
 	}
 	event := func(name string, revision int, input map[string]any) {
 		t.Helper()
@@ -164,19 +206,27 @@ func TestClickHouseReporting(t *testing.T) {
 			"target": map[string]string{"caseId": id},
 			"input":  map[string]any{"event": name, "expectedRevision": revision, "input": input}})
 	}
-	event("enter_appointment_order", 1, map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-03-01"},
+	event("enter_appointment_order", 4, map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-03-01"},
 		"appointees": []any{"appointee"}, "powers": []any{"manage_bank_accounts"}})
-	event("discharge", 2, map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-03-02", "document": wp.document(t, "flow-discharge")}})
+	event("discharge", 5, map[string]any{"order": map[string]any{"signed": true, "entryDate": "2027-03-02", "document": wp.document(t, "flow-discharge")}})
 	if read(rosaU, "clearance", "", "postgresql").Stats["disposed"] != float64(1) {
 		t.Fatal("stale release hid disposition")
 	}
 	refresh(1)
+	if compare("filingCohorts").Stats["pending"] != float64(0) {
+		t.Fatal("closed case counted as pending")
+	}
 	if read(rosaU, "clearance", "", "clickhouse").Stats["rate"] != float64(1) {
 		t.Fatal("disposition missing from clearance")
 	}
 	mustCommit(t, wp, clerk, map[string]any{"type": "case.seal", "requestId": "olap-seal", "target": map[string]string{"list": id}, "input": map[string]string{"authority": "Fictional order"}})
 	if read(rosaU, "caseFlow", "", "postgresql").Total != 1 {
 		t.Fatal("lost authorized case on revision mismatch")
+	}
+	for _, report := range []string{"filingCohorts", "hearingOutcomes", "hearingDemand"} {
+		if read(danielU, report, "", "clickhouse").Total != 0 {
+			t.Fatal("sealed case disclosed", report)
+		}
 	}
 	if read(danielU, "caseFlow", "", "clickhouse").Total != 0 {
 		t.Fatal("old snapshot revealed sealed case")
@@ -193,5 +243,9 @@ func TestClickHouseReporting(t *testing.T) {
 	if read(rosaU, "caseFlow", "", "clickhouse").Total != 0 {
 		t.Fatal("expunged case in old snapshot")
 	}
+	if read(rosaU, "hearingOutcomes", "", "clickhouse").Total != 0 {
+		t.Fatal("expunged hearing disclosed")
+	}
+	hearings = 0
 	refresh(0)
 }

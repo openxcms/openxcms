@@ -51,7 +51,7 @@ func main() {
 				os.Exit(1)
 			}
 		} else {
-			log.Printf("OLAP refresh committed rows=%d replayLSN=%s duration=%s", snapshot.Rows, snapshot.ReplayLSN, time.Since(start))
+			log.Printf("OLAP refresh committed rows=%d hearings=%d replayLSN=%s duration=%s", snapshot.Rows, snapshot.Hearings, snapshot.ReplayLSN, time.Since(start))
 		}
 		if *interval == 0 {
 			return

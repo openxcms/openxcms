@@ -1175,9 +1175,12 @@ views:
           - { id: pendingAge, label: Age of pending cases, group: Caseload, icon: clock }
           - { id: clearance, label: Clearance rate, group: Court performance, icon: check }
           - { id: caseFlow, label: Case flow by practice, group: Court performance, icon: folder }
+          - { id: filingCohorts, label: Filing cohorts, group: Court performance, icon: folder }
           - { id: timeToDisposition, label: Time to disposition, group: Court performance, icon: clock }
           - { id: hearingCertainty, label: Hearing date certainty, group: Court performance, icon: calendar }
+          - { id: hearingOutcomes, label: Hearing outcomes, group: Court performance, icon: calendar }
           - { id: upcomingHearings, label: Upcoming hearings, group: Calendar, icon: calendar }
+          - { id: hearingDemand, label: Six-week hearing demand, group: Calendar, icon: calendar }
           - { id: judgeWorkload, label: Judicial workload, group: Calendar, icon: people }
           - { id: guardianship, label: Guardianships and conservatorships, group: Practice areas, icon: person }
           - { id: protectiveOrders, label: Protective orders in force, group: Practice areas, icon: flag }
@@ -1319,6 +1322,34 @@ views:
                 - { label: Net change, value: "{net|number}", width: 110, align: end }
                 - { label: Clearance rate, value: "{rate|percent}", width: 130, align: end }
 
+          - id: filingCohorts
+            description: See how many cases filed this month or in the previous eleven months remain pending. Recent filings have had less time to reach disposition.
+            stats:
+              - { label: Filed, value: "{stats.filed|number}" }
+              - { label: Pending, value: "{stats.pending|number}" }
+              - { label: Disposed, value: "{stats.disposed|number}" }
+              - { label: Share disposed, value: "{stats.rate|percent}" }
+            charts:
+              - title: Current status by filing month
+                type: columns
+                items: series.byMonth
+                label: "{label|month}"
+                series:
+                  - { label: Pending, value: pending }
+                  - { label: Disposed, value: disposed }
+              - { title: Share disposed by practice, type: bars, items: series.rateByPractice, label: "{label}", value: value, format: percent }
+            listing:
+              type: table
+              title: By filing month and practice
+              rows: rows
+              columns:
+                - { label: Filing month, value: "{month|month}", width: 132 }
+                - { label: Practice area, value: "{practice}" }
+                - { label: Filed, value: "{filed|number}", width: 92, align: end }
+                - { label: Pending, value: "{pending|number}", width: 100, align: end }
+                - { label: Disposed, value: "{disposed|number}", width: 100, align: end }
+                - { label: Share disposed, value: "{rate|percent}", width: 142, align: end }
+
           - id: timeToDisposition
             description: Days from filing to disposition for the cases disposed in the last twelve months (CourTools measure 3).
             stats:
@@ -1362,6 +1393,35 @@ views:
                 - { label: Courtroom, value: "{courtroom}", width: 100 }
                 - { label: Outcome, value: "{statusLabel}", width: 110 }
 
+          - id: hearingOutcomes
+            description: Compare outcomes by the month of each scheduled hearing across twelve calendar months. Held includes decided hearings. Settings without outcomes are excluded.
+            stats:
+              - { label: Hearings with an outcome, value: "{stats.hearings|number}" }
+              - { label: Held as set, value: "{stats.certainty|percent}" }
+              - { label: Continued, value: "{stats.continued|number}" }
+              - { label: Vacated, value: "{stats.vacated|number}" }
+            charts:
+              - title: Outcomes by hearing month
+                type: columns
+                items: series.byMonth
+                label: "{label|month}"
+                series:
+                  - { label: Held, value: held }
+                  - { label: Continued, value: continued }
+                  - { label: Vacated, value: vacated }
+              - { title: Held as set by practice, type: bars, items: series.byPractice, label: "{label}", value: value, format: percent }
+            listing:
+              type: table
+              title: By hearing month and practice
+              rows: rows
+              columns:
+                - { label: Month, value: "{month|month}", width: 118 }
+                - { label: Practice area, value: "{practice}" }
+                - { label: Held, value: "{held|number}", width: 86, align: end }
+                - { label: Continued, value: "{continued|number}", width: 100, align: end }
+                - { label: Vacated, value: "{vacated|number}", width: 100, align: end }
+                - { label: Held as set, value: "{certainty|percent}", width: 128, align: end }
+
           - id: upcomingHearings
             description: The hearings set for today and the next thirteen days, by day, courtroom, and hearing type.
             stats:
@@ -1383,6 +1443,32 @@ views:
                 - { label: Case, value: "{caseNumber}", width: 150, open: [{ view: cases, pane: list, id: "{caseId}" }] }
                 - { label: Hearing, value: "{hearingType}" }
                 - { label: Status, value: "{statusLabel}", width: 110 }
+
+          - id: hearingDemand
+            description: Count scheduled hearings in seven-day periods starting today. Each case counts once per week, even with several settings.
+            stats:
+              - { label: Scheduled hearings, value: "{stats.scheduled|number}" }
+              - { label: First seven days, value: "{stats.firstWeek|number}" }
+              - { label: Busiest week, value: "{stats.peak|number}" }
+              - { label: Practice areas, value: "{stats.practices|number}" }
+            charts:
+              - title: Hearings and cases by week
+                type: columns
+                items: series.byWeek
+                label: "{label|date}"
+                series:
+                  - { label: Hearings, value: scheduled }
+                  - { label: Cases, value: cases }
+              - { title: Scheduled hearings by practice, type: bars, items: series.byPractice, label: "{label}", value: value }
+            listing:
+              type: table
+              title: By week and practice
+              rows: rows
+              columns:
+                - { label: Week starting, value: "{startDate|date}", width: 152 }
+                - { label: Practice area, value: "{practice}" }
+                - { label: Hearings, value: "{scheduled|number}", width: 110, align: end }
+                - { label: Cases, value: "{cases|number}", width: 110, align: end }
 
           - id: judgeWorkload
             description: Each judge's active cases, filings and dispositions over twelve months, and hearings set for the next thirty days.

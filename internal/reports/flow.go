@@ -6,7 +6,8 @@ import (
 )
 
 // Flow has one row per practice. The first twelve cells are calendar
-// months oldest first. The last cell is the rolling clearance window.
+// months oldest first. The last cell is the rolling clearance window
+// or the full set of filing cohorts, including the current partial month.
 type Flow map[string][13]Counts
 
 type Counts struct{ Filed, Disposed int }
@@ -28,10 +29,33 @@ func FlowWindows(now time.Time, zone *time.Location) [13]Window {
 	return windows
 }
 
+// CohortWindows groups both counts by filing date. A disposition can
+// happen in a later month and still belongs to its original cohort.
+func CohortWindows(now time.Time, zone *time.Location) [13]Window {
+	w := FlowWindows(now, zone)
+	w[12].Start = w[0].Start
+	return w
+}
+
+func orderedPractices[T any](groups map[string]T) []string {
+	practices := slices.Clone(practiceOrder)
+	for p := range groups {
+		if !slices.Contains(practices, p) {
+			practices = append(practices, p)
+		}
+	}
+	slices.Sort(practices[len(practiceOrder):])
+	return practices
+}
+
 // caseFlow combines the replica or ClickHouse counts with any additional
 // cases supplied by the development server. Never average percentages.
 func caseFlow(r *run) {
 	windows := FlowWindows(r.o.Now, r.o.Zone)
+	cohort := r.res.ID == "filingCohorts"
+	if cohort {
+		windows = CohortWindows(r.o.Now, r.o.Zone)
+	}
 	flow := Flow{}
 	for p, cells := range r.o.Flow {
 		flow[p] = cells
@@ -42,19 +66,17 @@ func caseFlow(r *run) {
 			if in(c.Filed, w.Start, w.End) {
 				cells[i].Filed++
 			}
-			if disposedIn(c, w.Start, w.End) {
+			disposed := disposedIn(c, w.Start, w.End)
+			if cohort {
+				disposed = in(c.Filed, w.Start, w.End) && c.Disposed != nil && !c.Disposed.After(r.o.Now)
+			}
+			if disposed {
 				cells[i].Disposed++
 			}
 		}
 		flow[c.Practice] = cells
 	}
-	practices := slices.Clone(practiceOrder)
-	for p := range flow {
-		if !slices.Contains(practices, p) {
-			practices = append(practices, p)
-		}
-	}
-	slices.Sort(practices[len(practiceOrder):])
+	practices := orderedPractices(flow)
 	var totals [13]Counts
 	rates := []map[string]any{}
 	volumes := []map[string]any{}
@@ -71,7 +93,11 @@ func caseFlow(r *run) {
 		}
 	}
 	year := totals[12]
-	r.res.Stats = map[string]any{"rate": ratio(year.Disposed, year.Filed), "filed": year.Filed, "disposed": year.Disposed, "net": year.Filed - year.Disposed}
+	difference := "net"
+	if cohort {
+		difference = "pending"
+	}
+	r.res.Stats = map[string]any{"rate": ratio(year.Disposed, year.Filed), "filed": year.Filed, "disposed": year.Disposed, difference: year.Filed - year.Disposed}
 	if r.res.ID == "caseFlow" {
 		r.res.Series["byPractice"] = volumes
 	} else {
@@ -80,7 +106,11 @@ func caseFlow(r *run) {
 	for i := range 12 {
 		c := totals[i]
 		month := windows[i].Start.Format("2006-01")
-		r.res.Series["byMonth"] = append(r.res.Series["byMonth"], map[string]any{"label": month, "filed": c.Filed, "disposed": c.Disposed})
+		point := map[string]any{"label": month, "filed": c.Filed, "disposed": c.Disposed}
+		if cohort {
+			point["pending"] = c.Filed - c.Disposed
+		}
+		r.res.Series["byMonth"] = append(r.res.Series["byMonth"], point)
 	}
 	for i := 11; i >= 0; i-- {
 		month := windows[i].Start.Format("2006-01")
@@ -94,8 +124,10 @@ func caseFlow(r *run) {
 			if c.Filed+c.Disposed == 0 {
 				continue
 			}
-			r.res.Rows = append(r.res.Rows, map[string]any{"kind": "practiceMonth", "id": month + "/" + p, "month": month, "practice": practiceLabel(p),
-				"filed": c.Filed, "disposed": c.Disposed, "net": c.Filed - c.Disposed, "rate": ratio(c.Disposed, c.Filed)})
+			row := map[string]any{"kind": "practiceMonth", "id": month + "/" + p, "month": month, "practice": practiceLabel(p),
+				"filed": c.Filed, "disposed": c.Disposed, "rate": ratio(c.Disposed, c.Filed)}
+			row[difference] = c.Filed - c.Disposed
+			r.res.Rows = append(r.res.Rows, row)
 		}
 	}
 }

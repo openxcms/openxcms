@@ -79,3 +79,19 @@ func TestValidateCounts(t *testing.T) {
 		t.Fatal("microsecond boundary")
 	}
 }
+
+func TestCalendarResponse(t *testing.T) {
+	const valid = `{"practice":"civil","cases":"1","settings":"2","scheduled":["2","0"],"distinct_cases":["1","0"]}`
+	got, err := decodeCalendar([]byte(valid), 1, 2, true)
+	if err != nil || got["civil"][0].Cases != 1 || got["civil"][0].Scheduled != 2 {
+		t.Fatal("valid settings", err)
+	}
+	for _, bad := range []string{"", valid + valid, valid + "error", strings.Replace(valid, "civil", "", 1),
+		strings.Replace(valid, `["2","0"]`, `["2"]`, 1), strings.Replace(valid, `["2"`, `["3"`, 1),
+		strings.Replace(valid, `["1"`, `["0"`, 1), strings.Replace(valid, `["1"`, `["2"`, 1),
+		`{"practice":"civil","cases":"1","settings":"1","held":[1,0],"vacated":[1,0],"continued":[0,0]}`} {
+		if _, err := decodeCalendar([]byte(bad), 1, 2, !strings.Contains(bad, "held")); err == nil {
+			t.Error("invalid calendar accepted")
+		}
+	}
+}

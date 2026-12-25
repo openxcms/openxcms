@@ -84,18 +84,26 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	var included map[string]int
 	var engine string
 	if v.staff() {
-		switch id {
-		case "clearance", "caseFlow":
+		switch {
+		case reports.Warehouse(id):
 			engine = "postgresql"
 			if s.cfg.OLAP != nil && !consistent {
 				included, err = visibleRevisions(ctx, tx, v)
 				if err == nil {
 					read, cancel := context.WithTimeout(ctx, 2*time.Second)
-					flow, queryErr := s.cfg.OLAP.Flow(read, included, asOf, loc)
+					var queryErr error
+					switch {
+					case reports.CalendarReport(id):
+						opt.Calendar, queryErr = s.cfg.OLAP.Calendar(read, id, included, asOf, loc)
+					case id == "filingCohorts":
+						opt.Flow, queryErr = s.cfg.OLAP.Cohorts(read, included, asOf, loc)
+					default:
+						opt.Flow, queryErr = s.cfg.OLAP.Flow(read, included, asOf, loc)
+					}
 					cancel()
 					switch {
 					case queryErr == nil:
-						engine, opt.Flow = "clickhouse", flow
+						engine = "clickhouse"
 						olapReads.Add(1)
 					case errors.Is(queryErr, olap.ErrIncomplete):
 						olapStale.Add(1)
@@ -104,11 +112,15 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if opt.Flow == nil && err == nil {
+			if engine == "postgresql" && err == nil {
 				included = nil
-				facts.Cases, err = flowCases(ctx, tx, v)
+				if reports.CalendarReport(id) {
+					facts, err = calendarFacts(ctx, tx, v)
+				} else {
+					facts.Cases, err = flowCases(ctx, tx, v)
+				}
 			}
-		case "nodsCases", "cspCaseload", "oversight", "filingReviews":
+		case id == "nodsCases" || id == "cspCaseload" || id == "oversight" || id == "filingReviews":
 			facts, err = classificationFacts(ctx, tx, v, id, asOf, limit)
 		default:
 			facts, err = reportFacts(ctx, tx, v)
@@ -172,6 +184,35 @@ func flowCases(ctx context.Context, tx pgx.Tx, v viewer) ([]reports.Case, error)
 		err := row.Scan(&c.ID, &c.Practice, &c.Filed, &c.Disposed)
 		return c, err
 	})
+}
+
+// calendarFacts reads only visible settings, including superseded dates,
+// so a continuance and its replacement remain separate observations.
+func calendarFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, error) {
+	var f reports.Facts
+	rows, err := tx.Query(ctx, `SELECT c.case_id::text, t.practice_area, h.hearing_id::text, cs.starts_at, COALESCE(o.outcome,'scheduled')
+        FROM court_case c JOIN case_type_version t USING(case_type_version_id)
+        JOIN hearing h USING(case_id) JOIN calendar_session cs USING(session_id)
+        LEFT JOIN hearing_outcome o USING(hearing_id)
+        WHERE `+visibleCases, v.args()...)
+	if err != nil {
+		return f, err
+	}
+	seen := map[string]bool{}
+	err = forRows(rows, func(row pgx.Rows) error {
+		var h reports.Hearing
+		var practice string
+		if err := row.Scan(&h.CaseID, &practice, &h.ID, &h.Start, &h.Status); err != nil {
+			return err
+		}
+		if !seen[h.CaseID] {
+			f.Cases = append(f.Cases, reports.Case{ID: h.CaseID, Practice: practice})
+			seen[h.CaseID] = true
+		}
+		f.Hearings = append(f.Hearings, h)
+		return nil
+	})
+	return f, err
 }
 
 // reportFacts reads the write path's cases the viewer may see, by the same

@@ -9,7 +9,7 @@ Tabs above the report switch between the two (Arrow Left and Arrow Right, Home a
 
 The API uses one read-only, repeatable-read snapshot on the reporting replica. The response includes `replayLSN`, the observed replay position at the start of the query. Ordinary dashboards can lag the workspace. A request carrying `X-Consistency-Token` waits on the workspace replica and reads its snapshot there. The browser omits that token for routine reports.
 
-**Case flow by practice** and **Clearance rate** can run on [ClickHouse](clickhouse.md) under [ADR 0045](adr/0045-clickhouse-reporting.md). PostgreSQL determines the cases and revisions visible to the viewer. The API uses the PostgreSQL snapshot for the entire calculation when the warehouse is unavailable or incomplete. The response names the engine used for court data. The development server's generated cases are always added separately.
+**Case flow by practice**, **Clearance rate**, **Filing cohorts**, **Hearing outcomes** and **Six-week hearing demand** can run on [ClickHouse](clickhouse.md) under [ADR 0045](adr/0045-clickhouse-reporting.md) and [ADR 0047](adr/0047-clickhouse-hearings.md). PostgreSQL determines the cases and revisions visible to the viewer. The API uses the PostgreSQL snapshot for the entire calculation when the warehouse is unavailable or incomplete. The response names the engine used for court data. The development server's generated cases are always added separately.
 
 A disposition uses the most recent transition into the current terminal state. Later docket entries that leave the state unchanged preserve that date. The guardianship report counts every scheduled hearing in the next 90 days for active cases. The listing shows the next hearing for each case.
 
@@ -24,9 +24,12 @@ Use the [data binder](data-area.md) to search all reports, clone dashboards or l
 | Caseload | **Age of pending cases** (CourTools 4) | Median days pending, cases pending over a year, the oldest. Cases by age, and median age by practice area. | Active cases, oldest first |
 | Court performance | **Clearance rate** (CourTools 2) | Disposed as a share of filed over 12 months, the counts, and the caseload change. Filed and disposed by month, and the rate by practice area. | Each month: filed, disposed, rate |
 | Court performance | **Case flow by practice** | Rolling filings, dispositions, net change and clearance. Monthly and practice totals. | One row per month and practice with activity |
+| Court performance | **Filing cohorts** | Filed, pending and disposed to date, and share disposed. By filing month and practice. | Each filing month and practice with filings |
 | Court performance | **Time to disposition** (CourTools 3) | Cases disposed in 12 months, median and 90th percentile days, and the share disposed within a year. By practice area and by duration. | Cases disposed, latest first, with days |
 | Court performance | **Hearing date certainty** (CourTools 5) | Of hearings set for the last 90 days with an outcome, the share held on the day set, and the counts continued and vacated. By outcome and by hearing type. | The hearings continued or vacated |
+| Court performance | **Hearing outcomes** | Settings with a recorded outcome, share held as set, continued and vacated. By month and practice. | Counts and share held by setting month and practice |
 | Calendar | **Upcoming hearings** | Hearings today and over the next 13 days, today's, the courtrooms and cases. By day, courtroom, and hearing type. | Hearings in time order |
+| Calendar | **Six-week hearing demand** | Scheduled hearings, first seven days, peak weekly volume and number of practices. | Scheduled hearings and distinct cases by week and practice |
 | Calendar | **Judicial workload** | Judges, active cases, average and most for one judge. Active cases and the next 30 days' hearings by judge. | Each judge: active, filed and disposed in 12 months, clearance, hearings in 30 days |
 | Practice areas | **Guardianships and conservatorships** | Active cases of the pilot's practice area, hearings in the next 90 days, cases with no hearing set. By status and county. | Active cases, next hearing first |
 | Practice areas | **Protective orders in force** | Orders in force, expiring in 30 days, temporary. By order type and status. | Orders, soonest to expire first |
@@ -42,6 +45,10 @@ Use the [data binder](data-area.md) to search all reports, clone dashboards or l
 - Months and days are the court's, in its time zone. "The last 12 months" is the twelve months before now. The by-month charts show the current month and the eleven before it.
 - A rate with nothing to divide by, such as the clearance rate of a month with no filings, is shown as a dash on the dashboard and left blank in the listing, never as 0%.
 - *Held as set* counts hearings held or decided on the day set. Hearings with no outcome recorded yet are left out.
+
+**Filing cohorts** and **Hearing outcomes** include the current partial calendar month and the preceding eleven. A case filed in June and disposed in December counts as disposed in the June cohort. Its disposition contributes to December's case flow. Recent cohorts have had less time to reach disposition. A continued hearing counts in the month it was originally set. Its replacement has its own setting date and outcome.
+
+**Six-week hearing demand** uses six consecutive seven-day periods starting at local midnight today. Only settings without an outcome count. Two hearings on one case in a week contribute two hearings and one case. The same case can count again in a later week. Charts include empty periods, while listings include only periods and practices with activity.
 
 ## National reporting and fiduciary oversight
 

@@ -1,6 +1,6 @@
 # 0045. Use a ClickHouse projection for case flow and clearance
 
-- Status: Accepted
+- Status: Accepted. [ADR 0047](0047-clickhouse-hearings.md) supersedes the field limit in decision 2.
 - Date: 2026-12-22
 - Extends [ADR 0037](0037-specialized-read-replicas.md) and [ADR 0042](0042-reports-as-dashboard-or-listing.md). For these aggregates, the API may also read a derived analytical replica under [ADR 0002](0002-command-processor-owns-the-primary.md).
 

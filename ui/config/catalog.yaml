@@ -35,10 +35,10 @@ notice: >-
 kinds:
   clickhouse:
     sections:
-      - label: Case flow projection
+      - label: Case and hearing projection
         settings:
           - key: enabled
-            label: Use ClickHouse for case flow and clearance
+            label: Use ClickHouse for case and hearing analytics
             type: boolean
             default: false
             takes_effect: Set the API connection after the first refresh
@@ -596,7 +596,7 @@ areas:
         kind: clickhouse
         title: ClickHouse analytics
         icon: database
-        summary: Optional case flow projection for monthly filings, dispositions and clearance by practice.
+        summary: Monthly case flow, filing cohorts, clearance, hearing outcomes and six weeks of scheduled hearings by practice.
         tags: [clickhouse, olap, reporting]
         facts:
           - [Source, PostgreSQL reporting replica]

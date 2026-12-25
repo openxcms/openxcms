@@ -872,7 +872,7 @@
           "title": "ClickHouse analytics",
           "type": "Markdown",
           "filename": "docs/clickhouse.md",
-          "description": "Configure, refresh and verify the case flow projection from the reporting replica.",
+          "description": "Configure, refresh and verify case and hearing analytics from the reporting replica.",
           "tags": ["OLAP", "ClickHouse", "reports"]
         },
         {
@@ -1253,6 +1253,13 @@
             "replicas",
             "read path"
           ]
+        },
+        {
+          "title": "0047. Include hearing settings in the ClickHouse case projection",
+          "type": "Markdown",
+          "filename": "docs/adr/0047-clickhouse-hearings.md",
+          "description": "Count hearing settings and outcomes under each visible case revision.",
+          "tags": ["ADR", "ClickHouse", "calendar"]
         },
         {
           "title": "0046. Save report layouts and sharing rules in the configuration database",

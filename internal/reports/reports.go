@@ -120,10 +120,11 @@ type Result struct {
 
 // Options say when and where a report is run.
 type Options struct {
-	Flow    Flow // Preaggregated visible cases for the two flow reports.
-	Mapping *Mapping
-	Now     time.Time
-	Zone    *time.Location // the court's time zone, for days and months
+	Flow     Flow     // Preaggregated visible cases for flow or filing cohorts.
+	Calendar Calendar // Preaggregated visible hearing settings.
+	Mapping  *Mapping
+	Now      time.Time
+	Zone     *time.Location // the court's time zone, for days and months
 	// Limit is the most rows returned; zero means DefaultLimit.
 	Limit int
 }
@@ -151,8 +152,8 @@ func ParseLimit(v string) (int, bool) {
 // IDs are the reports, in the order the workspace lists them.
 var IDs = []string{
 	"caseload", "filings", "pendingAge",
-	"clearance", "caseFlow", "timeToDisposition", "hearingCertainty",
-	"upcomingHearings", "judgeWorkload",
+	"clearance", "caseFlow", "filingCohorts", "timeToDisposition", "hearingCertainty", "hearingOutcomes",
+	"upcomingHearings", "hearingDemand", "judgeWorkload",
 	"guardianship", "protectiveOrders",
 	"nodsCases", "cspCaseload", "oversight", "filingReviews",
 }
@@ -163,6 +164,9 @@ var runners = map[string]func(*run){
 	"pendingAge":        pendingAge,
 	"clearance":         caseFlow,
 	"caseFlow":          caseFlow,
+	"filingCohorts":     caseFlow,
+	"hearingOutcomes":   hearingTrends,
+	"hearingDemand":     hearingTrends,
 	"timeToDisposition": timeToDisposition,
 	"hearingCertainty":  hearingCertainty,
 	"upcomingHearings":  upcomingHearings,
@@ -174,6 +178,13 @@ var runners = map[string]func(*run){
 	"oversight":         oversight,
 	"filingReviews":     filingReviews,
 }
+
+// Warehouse reports support aggregate queries restricted to visible revisions.
+func Warehouse(id string) bool {
+	return id == "caseFlow" || id == "clearance" || id == "filingCohorts" || CalendarReport(id)
+}
+
+func CalendarReport(id string) bool { return id == "hearingOutcomes" || id == "hearingDemand" }
 
 // Known reports whether id names a report.
 func Known(id string) bool { _, ok := runners[id]; return ok }

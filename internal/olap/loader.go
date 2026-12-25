@@ -25,23 +25,33 @@ const DisposedSQL = `CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(t.defi
 			WHERE st->>'code' = c.state AND COALESCE((st->>'terminal')::boolean, false))
 		THEN (SELECT e.occurred_at FROM case_event e WHERE e.case_id = c.case_id AND e.to_state = c.state AND e.from_state IS DISTINCT FROM e.to_state ORDER BY e.revision DESC LIMIT 1) END`
 
-const sourceSQL = `SELECT c.case_id::text,c.revision,t.practice_area,COALESCE(f.received_at,c.opened_at),` + DisposedSQL + `
-	FROM court_case c JOIN case_type_version t USING(case_type_version_id)
-	LEFT JOIN filing f ON f.filing_id=c.filing_id
-	WHERE NOT EXISTS (SELECT 1 FROM disclosure_restriction dr WHERE dr.case_id=c.case_id
-		AND dr.target='case' AND dr.kind='expunge' AND dr.ended_event_id IS NULL)`
+const sourceSQL = `SELECT c.case_id::text,c.revision,t.practice_area,COALESCE(f.received_at,c.opened_at),` + DisposedSQL + `,
+    hs.starts, hs.statuses
+    FROM court_case c JOIN case_type_version t USING(case_type_version_id)
+    LEFT JOIN filing f ON f.filing_id=c.filing_id
+    CROSS JOIN LATERAL (
+        SELECT array_agg(cs.starts_at ORDER BY h.hearing_id) AS starts,
+               array_agg(COALESCE(o.outcome,'scheduled') ORDER BY h.hearing_id) AS statuses
+        FROM hearing h JOIN calendar_session cs USING (session_id)
+        LEFT JOIN hearing_outcome o USING (hearing_id)
+        WHERE h.case_id=c.case_id
+    ) hs
+    WHERE NOT EXISTS (SELECT 1 FROM disclosure_restriction dr WHERE dr.case_id=c.case_id
+        AND dr.target='case' AND dr.kind='expunge' AND dr.ended_event_id IS NULL)`
 
 type fact struct {
-	ID       string `json:"case_id"`
-	Revision int    `json:"revision"`
-	Practice string `json:"practice"`
-	Filed    int64  `json:"filed_us"`
-	Disposed *int64 `json:"disposed_us"`
+	ID            string   `json:"case_id"`
+	Revision      int      `json:"revision"`
+	Practice      string   `json:"practice"`
+	Filed         int64    `json:"filed_us"`
+	Disposed      *int64   `json:"disposed_us"`
+	HearingUS     []int64  `json:"hearing_us"`
+	HearingStatus []string `json:"hearing_status"`
 }
 
 type Snapshot struct {
-	Rows      int
-	ReplayLSN string
+	Rows, Hearings int
+	ReplayLSN      string
 }
 
 // Refresh publishes one complete replica snapshot, including removals.
@@ -61,7 +71,13 @@ func (l *Loader) Refresh(ctx context.Context, replica *store.Replica) (snapshot 
 		return snapshot, fmt.Errorf("create projection: %w", err)
 	}
 	stage := "case_flow_load_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if err = c.exec(ctx, "CREATE TABLE "+stage+" AS case_flow_v1", nil); err != nil {
+	// Build from the current schema, even when upgrading an older live table.
+	// Readers see all new columns together at the atomic exchange.
+	ddl := strings.Replace(schema, "IF NOT EXISTS case_flow_v1", stage, 1)
+	if ddl == schema {
+		return snapshot, errors.New("invalid warehouse staging schema")
+	}
+	if err = c.exec(ctx, ddl, nil); err != nil {
 		return snapshot, fmt.Errorf("create staging: %w", err)
 	}
 	defer func() {
@@ -90,9 +106,18 @@ func (l *Loader) Refresh(ctx context.Context, replica *store.Replica) (snapshot 
 		var f fact
 		var filed time.Time
 		var disposed *time.Time
-		if err = rows.Scan(&f.ID, &f.Revision, &f.Practice, &filed, &disposed); err != nil {
+		var starts []time.Time
+		if err = rows.Scan(&f.ID, &f.Revision, &f.Practice, &filed, &disposed, &starts, &f.HearingStatus); err != nil || len(starts) != len(f.HearingStatus) {
 			return snapshot, errors.New("invalid reporting fact")
 		}
+		f.HearingUS = make([]int64, len(starts))
+		if f.HearingStatus == nil {
+			f.HearingStatus = []string{}
+		}
+		for i, start := range starts {
+			f.HearingUS[i] = start.UnixMicro()
+		}
+		snapshot.Hearings += len(starts)
 		f.Filed = filed.UnixMicro()
 		if disposed != nil {
 			us := disposed.UnixMicro()
@@ -102,7 +127,8 @@ func (l *Loader) Refresh(ctx context.Context, replica *store.Replica) (snapshot 
 			return snapshot, errors.New("cannot encode reporting fact")
 		}
 		snapshot.Rows++
-		if snapshot.Rows%10000 == 0 {
+		// Bound batches for cases with long hearing histories.
+		if snapshot.Rows%10000 == 0 || data.Len() >= 4<<20 {
 			if err = flush(); err != nil {
 				return snapshot, fmt.Errorf("load batch: %w", err)
 			}
@@ -114,12 +140,12 @@ func (l *Loader) Refresh(ctx context.Context, replica *store.Replica) (snapshot 
 	if err = flush(); err != nil {
 		return snapshot, fmt.Errorf("load final batch: %w", err)
 	}
-	got, err := c.post(ctx, "SELECT count(),uniqExact(case_id) FROM "+stage+" FORMAT TabSeparated", nil, "text/plain")
+	got, err := c.post(ctx, "SELECT count(),uniqExact(case_id),sum(length(hearing_us)) FROM "+stage+" FORMAT TabSeparated", nil, "text/plain")
 	if err != nil {
 		return snapshot, fmt.Errorf("verify snapshot: %w", err)
 	}
-	if string(got) != fmt.Sprintf("%d\t%d\n", snapshot.Rows, snapshot.Rows) {
-		return snapshot, errors.New("ClickHouse row count or uniqueness mismatch")
+	if string(got) != fmt.Sprintf("%d\t%d\t%d\n", snapshot.Rows, snapshot.Rows, snapshot.Hearings) {
+		return snapshot, errors.New("ClickHouse case count, uniqueness or hearing count mismatch")
 	}
 	if err = c.exec(ctx, "EXCHANGE TABLES case_flow_v1 AND "+stage, nil); err != nil {
 		return snapshot, fmt.Errorf("publish snapshot: %w", err)

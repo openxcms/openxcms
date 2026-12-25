@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Data binder
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     Workspace staff with Reports may save layouts. Only the owner may change role grants.
     GET /api/v1/reports/{id} in reports.openapi.yaml runs the underlying template under
@@ -23,10 +23,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, reports, zone, roles, userId, copies]
+                required: [items, reports, warehouse, zone, roles, userId, copies]
                 properties:
                   userId: { type: string, format: uuid }
                   zone: { type: string }
+                  warehouse:
+                    description: IDs of templates that support ClickHouse aggregation
+                    type: array
+                    uniqueItems: true
+                    items: { type: string }
                   roles:
                     description: Eligible role codes mapped to labels
                     type: object

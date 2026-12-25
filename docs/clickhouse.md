@@ -1,6 +1,16 @@
-# ClickHouse for case flow and clearance
+# ClickHouse for cases and hearings
 
-The workspace uses ClickHouse for two aggregate [reports](reports.md) when configured. **Clearance rate** compares dispositions with filings. **Case flow by practice** breaks those counts down by calendar month and practice, with a CSV listing. Both work without ClickHouse. NODS case registers, fiduciary work lists, case detail and other reports keep their PostgreSQL paths.
+The [data binder](data-area.md) and workspace share five aggregate [reports](reports.md). Every report also works without ClickHouse.
+
+| Report | Question | API ID |
+| --- | --- | --- |
+| Clearance rate | How many dispositions were there per filing in the last twelve months? | `clearance` |
+| Case flow by practice | Where did filings exceed dispositions? | `caseFlow` |
+| Filing cohorts | How many cases filed in each recent month are still pending? | `filingCohorts` |
+| Hearing outcomes | What share of settings with outcomes went ahead each month? | `hearingOutcomes` |
+| Six-week hearing demand | How many settings and distinct cases appear on each week's calendar? | `hearingDemand` |
+
+NODS case registers, fiduciary work lists, case detail and other reports keep their PostgreSQL paths.
 
 ## Provision the database
 
@@ -29,15 +39,17 @@ The [configuration area](configuration-area.md) records settings for deployment 
 
 ## What is stored and checked
 
-The [schema](../internal/olap/schema.sql) has one row per case. The loader reads internal ID, revision, practice and filing and disposition instants in Unix microseconds. Filing uses opening receipt or case opening time. Disposition uses the last transition into the current terminal state. Reopening clears that date. A full refresh excludes expunged cases. It also removes old records after deletion or correction. Sealed and confidential facts require restricted storage.
+The [schema](../internal/olap/schema.sql) has one row per case. The loader reads internal ID, revision, practice and filing and disposition instants in Unix microseconds. Under [ADR 0047](adr/0047-clickhouse-hearings.md), the row also contains each hearing start in microseconds paired with its setting status. These arrays have equal lengths, including zero for cases without hearings. No hearing IDs, notes, purposes, locations or people are stored. Filing uses opening receipt or case opening time. Disposition uses the last transition into the current terminal state. Reopening clears that date. A full refresh excludes expunged cases. It also removes old records after deletion or correction. Sealed and confidential facts require restricted storage.
 
-The loader streams batches into a unique staging table, checks the count and unique IDs against its source snapshot, then uses [EXCHANGE TABLES](https://clickhouse.com/docs/sql-reference/statements/exchange) to publish in one operation. The old table is dropped. A failed load before exchange leaves the previous version in place. After an interrupted run, inspect orphaned `case_flow_load_*` tables and retire them under the court's retention policy when no load is active. Account for delayed physical deletion in ClickHouse and any infrastructure snapshots.
+The loader streams batches into a unique staging table, checks the case count, unique IDs and hearing count against its source snapshot, then uses [EXCHANGE TABLES](https://clickhouse.com/docs/sql-reference/statements/exchange) to publish in one operation. The old table is dropped. A failed load before exchange leaves the previous version in place. After an interrupted run, inspect orphaned `case_flow_load_*` tables and retire them under the court's retention policy when no load is active. Account for delayed physical deletion in ClickHouse and any infrastructure snapshots.
+
+**Upgrading an existing deployment.** Ensure the loader can read `hearing`, `calendar_session` and `hearing_outcome` on the reporting standby. Configure encrypted storage as the default for newly created MergeTree tables, including staging. Replace the old loader and run one refresh. It builds the expanded schema in staging and exchanges it with `case_flow_v1`, retaining the table name and existing reader grant. Check the logged `rows`, `hearings` and `replayLSN`. Deploy the current API and binder together. Hearing queries fall back to PostgreSQL if the old schema is still present. Stop the new API's ClickHouse reads before rolling back the loader, since an older loader can omit the arrays.
 
 The API sends the current viewer's visible IDs and revisions as a request-scoped [external table](https://clickhouse.com/docs/engines/table-engines/special/external-data) over the [HTTP interface](https://clickhouse.com/docs/interfaces/http). ClickHouse returns counts by practice. The API rejects missing revisions, inconsistent totals or malformed results and falls back to its original PostgreSQL snapshot. The two-second ClickHouse timeout also triggers fallback. Disclosure checks are mandatory even if PostgreSQL is unavailable. A consistency token or `lsn` query parameter selects the workspace replica directly. Development fixtures are combined in memory and never loaded into ClickHouse.
 
 ## Verify and recover
 
-1. As authorized staff, open **Reports → Court performance → Case flow by practice**. Inspect `GET /api/v1/reports/caseFlow` and `/api/v1/reports/clearance`. Check `engine`, `replayLSN` and `asOf`. The LSN describes the PostgreSQL disclosure snapshot. With matching revisions, the engine is `clickhouse`. Repeat with a consistency token for a PostgreSQL comparison at the same data state.
+1. As authorized staff, open **Reports → Court performance → Case flow by practice**. Inspect `GET /api/v1/reports/{id}` for each ID above. Check `engine`, `replayLSN` and `asOf`. The LSN describes the PostgreSQL disclosure snapshot. With matching revisions, the engine is `clickhouse`. Repeat with a consistency token for a PostgreSQL comparison at the same data state.
 2. Monitor the loader's last successful refresh, duration and row count. Check `openxcms_olap_queries_total` on the internal API metrics listener. Persistent `incomplete` outcomes suggest changed revisions or a lagging refresh. Investigate `error` outcomes for timeouts, credentials, schema or connectivity. Benchmark with representative court volumes. Each query still checks every visible key.
 3. For rollback, remove the API's ClickHouse URL and restart it. Stop the loader. After a source restore, fork, or switch to another deployment, keep the reader disabled until a full rebuild and reconciliation. IDs and revisions can recur across restored histories.
 4. To test locally, set the [development database variables](../AGENTS.md#development-databases) and `OPENXCMS_TEST_CLICKHOUSE_BIN` to an absolute ClickHouse binary path. Run `OPENXCMS_ENV=DEV go test -count=1 ./tests/integration -run TestClickHouseReporting`. The test starts a temporary loopback server with isolated data and credentials. CI verifies the pinned package before extracting the binary.

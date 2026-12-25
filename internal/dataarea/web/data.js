@@ -40,7 +40,7 @@ async function request(path, body, signal) {
   return response.json();
 }
 const loadCatalog = signal => request("data/catalog?lang=" + lang, null, signal);
-const warehouse = id => ["caseFlow", "clearance"].includes(id);
+const warehouse = id => catalog.warehouse.includes(id);
 
 function layout(item) {
   const spec = catalog.reports[item.id];

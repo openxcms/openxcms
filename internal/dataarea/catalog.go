@@ -18,10 +18,11 @@ import (
 )
 
 type Catalog struct {
-	Items   []uigen.NavEntry        `json:"items"`
-	Reports map[string]uigen.Report `json:"reports"`
-	Roles   map[string]string       `json:"roles"`
-	Zone    string                  `json:"zone"`
+	Warehouse []string                `json:"warehouse"`
+	Items     []uigen.NavEntry        `json:"items"`
+	Reports   map[string]uigen.Report `json:"reports"`
+	Roles     map[string]string       `json:"roles"`
+	Zone      string                  `json:"zone"`
 }
 
 func loadCatalog(path string, translations map[string]string) (*Catalog, error) {
@@ -51,6 +52,9 @@ func loadCatalog(path string, translations map[string]string) (*Catalog, error) 
 		return nil, errors.New("report catalog does not cover all reports")
 	}
 	for _, item := range c.Items {
+		if reports.Warehouse(item.ID) {
+			c.Warehouse = append(c.Warehouse, item.ID)
+		}
 		if !reports.Known(item.ID) || c.Reports[item.ID].ID == "" {
 			return nil, errors.New("unknown report template")
 		}
