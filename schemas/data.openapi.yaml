@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Data binder
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Workspace staff with Reports may save layouts. Only the owner may change role grants.
     GET /api/v1/reports/{id} in reports.openapi.yaml runs the underlying template under
@@ -23,7 +23,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, reports, warehouse, zone, roles, userId, copies]
+                required: [items, reports, warehouse, zone, roles, userId, copies, integrations]
                 properties:
                   userId: { type: string, format: uuid }
                   zone: { type: string }
@@ -51,6 +51,15 @@ paths:
                     description: Map of report IDs to the workspace spec's localized reports
                     additionalProperties:
                       $ref: 'ui-spec.v1.schema.json#/$defs/pane/oneOf/5/properties/reports/items'
+                  integrations:
+                    type: array
+                    description: Current integration catalog entries, without connection settings.
+                    items:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
                   copies:
                     type: array
                     items: { $ref: '#/components/schemas/Copy' }
@@ -118,7 +127,8 @@ components:
       type: object
       description: >-
         Supply stats.value, charts.items and listing.columns.value bindings from the template.
-        Choose at least one figure or chart and one column. View and edit roles must be
+        Choose at least one column. Reports require at least one figure or chart.
+        Integration extracts require SQL, listing mode and empty figure and chart arrays. View and edit roles must be
         distinct and drawn from the catalog. Empty grant lists make the layout private.
       required: [revision, name, mode, figures, charts, columns, viewRoles, editRoles]
       properties:
@@ -127,6 +137,10 @@ components:
           minimum: 0
           description: Current source revision, zero for a built-in
         name: { type: string, minLength: 1, maxLength: 100 }
+        integration:
+          type: string
+          minLength: 1
+          description: Service ID for an integration extract. Set on initial creation from a template and preserve on edits and clones.
         sql:
           type: string
           maxLength: 8192

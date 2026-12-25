@@ -119,7 +119,7 @@ function runListing(spec, data, sql, signal) {
 
 function queryEditor(form, report, spec, signal) {
   const section = el("fieldset",null,"query");
-  section.append(el("legend",messages.builder),el("p",messages.queryHelp,"muted"));
+  section.append(el("legend",messages.builder),el("p",report.integration ? messages.extractQueryHelp : messages.queryHelp,"muted"));
   const checks = [...form.querySelectorAll("[name=columns]")];
   const names = spec.listing.columns.map(fieldName);
   const selected = () => names.filter((_,i) => checks[i].checked);

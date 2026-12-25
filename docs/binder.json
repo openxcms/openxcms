@@ -1255,6 +1255,13 @@
           ]
         },
         {
+          "title": "0049. Define integration extracts with listing SQL",
+          "type": "Markdown",
+          "filename": "docs/adr/0049-integration-extracts.md",
+          "description": "Build SQL extracts for configured services from authorized listings.",
+          "tags": ["ADR", "integrations", "SQL"]
+        },
+        {
           "title": "0048. Run listing SQL over disclosed report rows",
           "type": "Markdown",
           "filename": "docs/adr/0048-listing-sql.md",
@@ -1561,14 +1568,14 @@
     },
     {
       "label": "Data",
-      "footer": "Staff reports and analytics",
+      "footer": "Staff reports, analytics and integrations",
       "tiles": [
         {
           "title": "Data",
           "type": "Link",
           "href": "../data/",
-          "description": "Open reports, dashboards and ClickHouse analytics. Clone a report and manage role access.",
-          "tags": ["reports", "dashboard", "analytics", "OLAP"],
+          "description": "Open reports and dashboards or use FiveQL to prepare SQL extracts for integrations.",
+          "tags": ["reports", "dashboard", "analytics", "OLAP", "integrations", "SQL", "FiveQL"],
           "thumbnail": "bar-chart"
         },
         {

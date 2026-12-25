@@ -52,6 +52,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0046](0046-data-binder.md) | Save report layouts and sharing rules in the configuration database | Accepted, amended by 0048 |
 | [0047](0047-clickhouse-hearings.md) | Include hearing settings in the ClickHouse case projection | Accepted |
 | [0048](0048-listing-sql.md) | Run listing SQL over disclosed report rows | Accepted |
+| [0049](0049-integration-extracts.md) | Define integration extracts with listing SQL | Accepted |
 
 ## Template
 

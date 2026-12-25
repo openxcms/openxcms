@@ -150,4 +150,41 @@ func TestDataBinder(t *testing.T) {
 	if min(first, second) != 200 || max(first, second) != 409 {
 		t.Fatalf("concurrent edits: %d %d", first, second)
 	}
+
+	// Integration extracts reuse report grants and carry the service on each revision.
+	body["revision"] = 0
+	body["mode"] = "listing"
+	body["figures"] = []string{}
+	body["name"] = "Example extract"
+	body["integration"] = "primary"
+	body["sql"] = query
+	body["requestId"] = uuid.NewString()
+	call(rosaU, "caseload/clone", body, 400)
+	body["integration"] = "efiling"
+	body["backlinks"] = []string{link}
+	result = call(rosaU, "caseload/clone", body, 200)
+	if json.Unmarshal(result, &saved) != nil || saved.ID == "" {
+		t.Fatal("extract ID")
+	}
+	id = saved.ID
+	body["revision"] = 1
+	save(danielU, 404)
+	body["integration"] = "mail"
+	save(rosaU, 400)
+	body["integration"] = "efiling"
+	body["viewRoles"] = []string{"examiner"}
+	save(rosaU, 200)
+	check(danielU, "view")
+	body["revision"] = 2
+	save(danielU, 403)
+	var count int
+	if err := st.Pool.QueryRow(wp.ctx, `SELECT count(*) FROM report_copy WHERE copy_id=$1 AND integration_id='efiling' AND listing_sql=$2`, id, query).Scan(&count); err != nil || count != 2 {
+		t.Fatal("extract history", count, err)
+	}
+
+	if _, err := st.Pool.Exec(wp.ctx, "UPDATE config_item SET retired_at=now() WHERE item_id='efiling'"); err != nil {
+		t.Fatal(err)
+	}
+	check(danielU, "")
+	save(rosaU, 400)
 }

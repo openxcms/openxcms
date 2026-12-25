@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"openxcms/internal/binder"
@@ -68,8 +69,24 @@ func (s *Server) staff(h handler) http.HandlerFunc {
 	}
 }
 
+type integration struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
 func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea.Viewer) {
 	copies, err := s.list(r.Context(), v)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	// Expose only the service identity, never its connection settings.
+	rows, err := s.pool.Query(r.Context(), `SELECT item_id,title FROM config_item WHERE kind='integration' AND retired_at IS NULL ORDER BY title,item_id`)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	services, err := pgx.CollectRows(rows, pgx.RowToStructByPos[integration])
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -80,9 +97,10 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 	}
 	json.NewEncoder(w).Encode(struct {
 		*Catalog
-		UserID string `json:"userId"`
-		Copies []Copy `json:"copies"`
-	}{cat, v.UserID, copies})
+		UserID       string        `json:"userId"`
+		Copies       []Copy        `json:"copies"`
+		Integrations []integration `json:"integrations"`
+	}{cat, v.UserID, copies, services})
 }
 
 func (s *Server) write(clone bool) handler {

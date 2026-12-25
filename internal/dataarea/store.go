@@ -20,18 +20,19 @@ import (
 // Apply permissions AFTER selecting the newest revision. Filtering the
 // history first would resurrect grants the owner has revoked.
 const latest = `SELECT DISTINCT ON(copy_id) copy_id::text AS id, revision, template, owner_id::text,
- name, initial_view, figures, charts, columns_shown, view_roles, edit_roles, listing_sql, backlinks
+ name, initial_view, figures, charts, columns_shown, view_roles, edit_roles, listing_sql, backlinks, COALESCE(integration_id,'') AS integration
  FROM report_copy ORDER BY copy_id,revision DESC`
 
 func scan(row pgx.Row) (Copy, error) {
 	var c Copy
-	err := row.Scan(&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles, &c.SQL, &c.Backlinks)
+	err := row.Scan(&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles, &c.SQL, &c.Backlinks, &c.Integration)
 	return c, err
 }
 
 func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) {
 	rows, err := s.pool.Query(ctx, "SELECT * FROM ("+latest+`) current_copies
-  WHERE owner_id=$1 OR view_roles && $2::text[] OR edit_roles && $2::text[]
+  WHERE (owner_id=$1 OR view_roles && $2::text[] OR edit_roles && $2::text[])
+    AND (integration='' OR EXISTS (SELECT FROM config_item WHERE item_id=integration AND kind='integration' AND retired_at IS NULL))
   ORDER BY lower(name), id`, v.UserID, v.Roles)
 	if err != nil {
 		return nil, err
@@ -130,6 +131,19 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 	if *in.Revision != c.Revision {
 		return "", http.StatusConflict
 	}
+	if !reports.Known(source) && c.Integration != in.Integration {
+		return "", http.StatusBadRequest
+	}
+	if in.Integration != "" {
+		var active bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM config_item WHERE item_id=$1 AND kind='integration' AND retired_at IS NULL)`, in.Integration).Scan(&active)
+		if err != nil {
+			return "", http.StatusServiceUnavailable
+		}
+		if !active {
+			return "", http.StatusBadRequest
+		}
+	}
 	if in.SQL == nil {
 		in.SQL = c.SQL
 	}
@@ -148,9 +162,9 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 		c.Revision = 0
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO report_copy(copy_id,revision,owner_id,template,name,initial_view,
- figures,charts,columns_shown,view_roles,edit_roles,changed_by,request_id,request_digest,listing_sql,backlinks)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15::text,''),$16) ON CONFLICT DO NOTHING`,
-		c.ID, c.Revision+1, c.ownerID, c.Template, in.Name, in.Mode, in.Figures, in.Charts, in.Columns, in.ViewRoles, in.EditRoles, v.UserID, in.RequestID, digest[:], in.SQL, in.Backlinks)
+ figures,charts,columns_shown,view_roles,edit_roles,changed_by,request_id,request_digest,listing_sql,backlinks,integration_id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15::text,''),$16,NULLIF($17,'')) ON CONFLICT DO NOTHING`,
+		c.ID, c.Revision+1, c.ownerID, c.Template, in.Name, in.Mode, in.Figures, in.Charts, in.Columns, in.ViewRoles, in.EditRoles, v.UserID, in.RequestID, digest[:], in.SQL, in.Backlinks, in.Integration)
 	if err != nil {
 		return "", http.StatusServiceUnavailable
 	}

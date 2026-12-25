@@ -57,18 +57,51 @@ function svg(tag, attributes) {
   for (const [key, value] of Object.entries(attributes)) n.setAttribute(key, value);
   return n;
 }
+function integrationTitle(id) {
+  return catalog.integrations.find(item => item.id === id)?.title || id;
+}
+
+function integrationSource(service, signal) {
+  const back = el("a","← " + messages.back);
+  back.href = "#";
+  main.append(back);
+  heading(service.title);
+  main.append(el("p",messages.extractHelp));
+  const label = el("label",messages.source,"text-field");
+  const source = el("select");
+  source.id = "extract-source";
+  for (const item of catalog.items) source.append(option(item.id,item.label));
+  label.append(source);
+  const actions = el("div",null,"actions");
+  actions.append(label,button(messages.build,() => {
+    const item = catalog.items.find(i => i.id === source.value);
+    const report = {...layout(item),integration:service.id,mode:"listing",figures:[],charts:[]};
+    editor(report,catalog.reports[item.id],true,"listing",signal);
+  },"build"));
+  main.append(actions);
+  const saved = catalog.copies.filter(c => c.integration === service.id);
+  if (saved.length) {
+    const tiles = el("div",null,"tiles");
+    tiles.append(...saved.map(tile));
+    main.append(el("h2",messages.savedExtracts),tiles);
+  }
+}
+
 function tile(report) {
   const spec = catalog.reports[report.template];
   const a = el("a", null, "tile");
   a.href = "#" + report.id;
-  a.title = report.name + " · " + spec.description;
+  const description = report.integration ? integrationTitle(report.integration) + " · SQL" : spec.description;
+  a.title = report.name + " · " + description;
   const label = el("span", null, "label");
   const icon = svg("svg", {class:"tile-icon", viewBox:"0 0 24 24", "aria-hidden":true});
-  const chart = warehouse(report.template) ? "M4 20V4M9 20V4M14 20V4M19 20v-6" :
+  const chart = report.integration ? "M3 4h7v6H3z M14 14h7v6h-7z M6 10v7h8 M11 14l3 3-3 3" :
+    warehouse(report.template) ? "M4 20V4M9 20V4M14 20V4M19 20v-6" :
     report.mode === "listing" ? "M3 4h18v16H3z M3 9h18M3 14h18M9 4v16" :
     spec.charts?.[0].type === "columns" ? "M3 19h18M5 14l5-6 4 3 6-8" : "M3 20h18M6 16v-5M12 16V4M18 16V8";
   icon.append(svg("path",{d:chart}));
-  const note = report.revision ? status(report) + " · " + messages[report.mode] : spec.description;
+  let note = report.integration ? messages.build : description;
+  if (report.revision) note = status(report) + " · " + (report.integration ? description : messages[report.mode]);
   label.append(el("strong", report.name), icon, el("small", note));
   a.append(label);
   return a;
@@ -88,7 +121,11 @@ function binder() {
   const empty = el("p");
   empty.setAttribute("role","status");
   const sections = new Map();
-  if (catalog.copies.length) sections.set(messages.saved, catalog.copies);
+  sections.set(messages.saved, catalog.copies.filter(c => !c.integration));
+  sections.set(messages.savedExtracts, catalog.copies.filter(c => c.integration));
+  sections.set(messages.integrations,catalog.integrations.map(service => ({
+    id:"integration/"+service.id, integration:service.id, name:service.title
+  })));
   sections.set(messages.olap, []);
   for (const item of catalog.items) {
     const group = warehouse(item.id) ? messages.olap : item.group;
@@ -102,7 +139,8 @@ function binder() {
       const tiles = el("div", null, "tiles");
       for (const r of items) {
         const source = catalog.items.find(i => i.id === r.template);
-        const text = [name,r.name,source.label,source.group,catalog.reports[r.template].description,
+        const text = [name,r.name,source?.label,source?.group,catalog.reports[r.template]?.description,
+          r.integration ? integrationTitle(r.integration)+" SQL FiveQL" : "",
           warehouse(r.template) ? "ClickHouse OLAP" : ""].join(" ").toLowerCase();
         if (words.every(w => text.includes(w))) tiles.append(tile(r));
       }
@@ -239,7 +277,8 @@ async function download(report, columns, notice, signal) {
 
 function editor(report, spec, clone, mode, signal) {
   main.replaceChildren();
-  heading(clone ? messages.copyTitle : messages.editTitle);
+  const extract = report.integration;
+  heading(extract ? integrationTitle(extract) + " · SQL" : clone ? messages.copyTitle : messages.editTitle);
   const form = el("form");
   const name = el("input");
   name.type = "text";
@@ -248,16 +287,21 @@ function editor(report, spec, clone, mode, signal) {
   name.maxLength = 100;
   name.value = clone ? "" : report.name;
   name.placeholder = report.name;
-  const nameLabel = el("label",messages.name,"text-field");
+  const nameLabel = el("label",extract ? messages.extractName : messages.name,"text-field");
   nameLabel.append(name);
+  const source = extract ? catalog.items.find(i => i.id === report.template).label : report.name;
+  form.append(el("p",messages.source + " · " + source,"muted"),nameLabel,el("p",messages.noPersonal,"muted"));
   const initial = el("select");
-  initial.id = "mode";
-  for (const key of ["dashboard","listing"]) initial.append(option(key,messages[key],key === mode));
-  const viewLabel = el("label",messages.mode,"text-field");
-  viewLabel.append(initial);
-  form.append(el("p",messages.source + " · " + report.name,"muted"),nameLabel,el("p",messages.noPersonal,"muted"),viewLabel);
+  if (!extract) {
+    initial.id = "mode";
+    for (const key of ["dashboard","listing"]) initial.append(option(key,messages[key],key === mode));
+    const viewLabel = el("label",messages.mode,"text-field");
+    viewLabel.append(initial);
+    form.append(viewLabel);
+  }
   const fields = el("div",null,"fields");
   for (const [key,choices] of [["figures",spec.stats],["charts",spec.charts || []],["columns",spec.listing.columns]]) {
+    if (extract && key !== "columns") continue;
     const group = el("fieldset");
     group.append(el("legend",messages[key]));
     for (const choice of choices) {
@@ -294,10 +338,13 @@ function editor(report, spec, clone, mode, signal) {
   const error = el("p",null,"error");
   error.setAttribute("role","alert");
   const actions = el("div",null,"actions");
-  const submit = el("button",clone ? messages.create : messages.save,"control primary");
+  const submit = el("button",extract ? messages.saveExtract : clone ? messages.create : messages.save,"control primary");
   submit.type = "submit";
   submit.id = "save";
-  actions.append(submit,button(messages.cancel,route,"cancel"));
+  actions.append(submit,button(messages.cancel,() => {
+    if (extract && !report.revision) location.hash = "";
+    else route();
+  },"cancel"));
   form.append(error,actions);
   main.append(form);
   name.focus();
@@ -305,7 +352,7 @@ function editor(report, spec, clone, mode, signal) {
   form.onsubmit = async event => {
     event.preventDefault();
     const data = new FormData(form);
-    const body = {sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:initial.value,revision:report.revision,
+    const body = {integration:extract,sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
       figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
       viewRoles:report.viewRoles,editRoles:report.editRoles};
     if (!body.name || (clone && body.name === report.name)) {
@@ -313,8 +360,8 @@ function editor(report, spec, clone, mode, signal) {
       name.focus();
       return;
     }
-    if (!(body.figures.length + body.charts.length) || !body.columns.length) {
-      error.textContent = messages.choose;
+    if ((!extract && !(body.figures.length + body.charts.length)) || !body.columns.length) {
+      error.textContent = extract ? messages.selectColumn : messages.choose;
       return;
     }
     if (permissions.size) {
@@ -348,6 +395,11 @@ async function detail(report, signal) {
   back.href = "#";
   main.append(back);
   heading(report.name);
+  if (report.integration) {
+    const service = el("a",integrationTitle(report.integration));
+    service.href = "#integration/" + report.integration;
+    main.append(service);
+  }
   main.append(el("p",spec.description));
   if (report.revision) {
     const title = catalog.items.find(i => i.id === report.template).label;
@@ -380,7 +432,7 @@ async function detail(report, signal) {
     else if (result) listing(panel,spec,result.columns || columns,result);
     else panel.append(el("p",messages.queryError,"error"));
   }
-  for (const value of ["dashboard","listing"]) {
+  for (const value of report.integration ? ["listing"] : ["dashboard","listing"]) {
     const b = button(messages[value],() => show(value));
     b.dataset.mode = value;
     toolbar.append(b);
@@ -406,11 +458,16 @@ async function route() {
     const current = await loadCatalog(signal);
     if (signal.aborted) return;
     catalog = current;
+    for (const service of catalog.integrations) {
+      service.title = messages["service." + service.id] || service.title;
+    }
     $("user").value = catalog.userId;
     $("sign-out").hidden = false;
     main.replaceChildren();
     const id = location.hash.slice(1);
     if (!id) return binder();
+    const service = catalog.integrations.find(i => "integration/"+i.id === id);
+    if (service) return integrationSource(service,signal);
     const item = catalog.items.find(i => i.id === id);
     const report = item ? layout(item) : catalog.copies.find(c => c.id === id);
     if (!report) throw 404;

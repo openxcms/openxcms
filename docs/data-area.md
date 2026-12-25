@@ -32,6 +32,14 @@ The table name and available fields come from the report. The query sees up to 1
 
 The visual query builder and SQL editor were adapted from [fiveql.com](https://fiveql.com/). The FiveQL project retains all rights it holds in the original editor. This adaptation uses FiveQL’s local [sql.js runtime](../internal/dataarea/web/sql-js.LICENSE) in a temporary browser worker. See [ADR 0048](adr/0048-listing-sql.md).
 
+## Integration extracts
+
+1. In **Integrations**, open a service such as **E-filing**. Choose the report listing to use as the source and select **Build SQL with FiveQL**.
+2. Give the extract a name. Select columns, add filters and sorting, or edit the SELECT directly. **Preview rows** checks the query against your authorized listing. You can add backlinks and share the definition by role just as you can for reports.
+3. Choose **Save integration**. Open the result from **Saved integrations** or the service tile. **SQL** reopens the builder. **Download CSV** runs the query again with your current access. Start a new extract to use another service or source.
+
+The configuration database keeps each revision with its service ID, source, SQL, backlinks, ownership and grants. An extract has no dashboard. The same 10,000 source row limit applies. Saving, previewing and downloading are local staff actions. They never enable the integration or transmit data to a partner. Deployment managers control [connection settings](configuration-area.md#integrations). See [ADR 0049](adr/0049-integration-extracts.md).
+
 ## Development
 
 The development nginx site sends `/data/` and `/workspace/api/v1/data/` to `cmd/configsvc`. The [metadata API](../schemas/data.openapi.yaml) reads staff roles from the workspace replica and saves revisions to `report_copy` in the configuration database. The page requests results from `/workspace/api/v1/reports/{id}` on the workspace API. Both services receive the same workspace cookie on API calls. The separate configuration sign-in cannot grant access to reports.

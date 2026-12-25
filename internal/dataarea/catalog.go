@@ -84,15 +84,16 @@ func catalogs(spec, es string) (map[string]*Catalog, error) {
 // The keys are stable bindings from the spec, independent of language and
 // position. Listing SQL runs only over the viewer's disclosed rows.
 type Layout struct {
-	SQL       *string  `json:"sql,omitempty"`
-	Backlinks []string `json:"backlinks,omitempty"`
-	Name      string   `json:"name"`
-	Mode      string   `json:"mode"`
-	Figures   []string `json:"figures"`
-	Charts    []string `json:"charts"`
-	Columns   []string `json:"columns"`
-	ViewRoles []string `json:"viewRoles"`
-	EditRoles []string `json:"editRoles"`
+	Integration string   `json:"integration,omitempty"`
+	SQL         *string  `json:"sql,omitempty"`
+	Backlinks   []string `json:"backlinks,omitempty"`
+	Name        string   `json:"name"`
+	Mode        string   `json:"mode"`
+	Figures     []string `json:"figures"`
+	Charts      []string `json:"charts"`
+	Columns     []string `json:"columns"`
+	ViewRoles   []string `json:"viewRoles"`
+	EditRoles   []string `json:"editRoles"`
 }
 
 type Copy struct {
@@ -125,8 +126,16 @@ func subset[T any](keys []string, choices []T, key func(T) string) bool {
 func (c *Catalog) valid(id string, l Layout) bool {
 	r, ok := c.Reports[id]
 	if !ok || l.Name == "" || utf8.RuneCountInString(l.Name) > 100 || strings.IndexFunc(l.Name, unicode.IsControl) >= 0 ||
-		(l.Mode != "dashboard" && l.Mode != "listing") || len(l.Figures)+len(l.Charts) == 0 || len(l.Columns) == 0 ||
+		(l.Mode != "dashboard" && l.Mode != "listing") || len(l.Columns) == 0 ||
 		l.ViewRoles == nil || l.EditRoles == nil {
+		return false
+	}
+	dashboard := len(l.Figures)+len(l.Charts) > 0
+	if l.Integration != "" {
+		if dashboard || l.Mode != "listing" || l.SQL == nil || *l.SQL == "" {
+			return false
+		}
+	} else if !dashboard {
 		return false
 	}
 	if !c.validQuery(id, l.SQL, l.Backlinks) {

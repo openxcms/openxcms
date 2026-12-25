@@ -28,6 +28,8 @@ PostgreSQL applies one slot WAL limit to every slot (`max_slot_wal_keep_size`), 
 
 ### Integrations
 
+Staff with Reports can prepare [SQL extracts in the Data binder](data-area.md#integration-extracts) for each listed service. The binder receives the service ID and title. Connection settings stay in Configuration.
+
 E-filing (OASIS ECF), the criminal history repository, the motor vehicle agency, jail management, mail and notices, email, the payment processor, staff sign-in, attorney sign-in, document storage, the form finder, and telemetry. Each has a status (enabled, disabled, planned), a partner environment, an endpoint (https only), an authentication method, a credential, a timeout, a batch schedule, the attempts before a message is dead, the first retry delay, and a partner contact. The credential is a **secret reference**: the name of a secret in the secret store, such as `kv/efile/client`, never the secret itself.
 
 ### Configuration files

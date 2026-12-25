@@ -147,3 +147,25 @@ func TestListingQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationLayout(t *testing.T) {
+	cats, err := catalogs("../../ui/specs/clerk.ui.yaml", "../../ui/i18n/es.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql := "SELECT caseNumber FROM caseload"
+	l := Layout{Name: "Example", Integration: "mail", Mode: "listing", SQL: &sql, Columns: []string{"{caseNumber}"}, Figures: []string{}, Charts: []string{}, ViewRoles: []string{}, EditRoles: []string{}}
+	c := cats["en"]
+	if !c.valid("caseload", l) {
+		t.Fatal("invalid extract")
+	}
+	l.Mode = "dashboard"
+	if c.valid("caseload", l) {
+		t.Fatal("dashboard extract")
+	}
+	l.Mode = "listing"
+	l.SQL = nil
+	if c.valid("caseload", l) {
+		t.Fatal("missing SQL")
+	}
+}

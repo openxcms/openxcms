@@ -31,6 +31,14 @@ func (reportStaff) Viewer(r *http.Request) (configarea.Viewer, bool) {
 
 func TestDataArea(t *testing.T) {
 	db := configDatabase(t)
+	services, err := configarea.Load(filepath.Join(root, "ui/config/catalog.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := configarea.Store{Pool: db.Pool, Catalog: services}
+	if err := st.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	workspace, err := url.Parse(site(t, true))
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +56,7 @@ func TestDataArea(t *testing.T) {
 	eventually(t, ctx, "signed out", `document.querySelector("main").textContent.includes("fictional")`, 4*time.Second)
 	axeScan(t, ctx, "data sign-in", "body")
 	run(t, ctx, chromedp.SetValue("#user", rosaID, q), chromedp.WaitVisible("#search", q))
-	eventually(t, ctx, "all reports", `document.querySelectorAll(".tile").length===18`, 3*time.Second)
+	eventually(t, ctx, "all reports", `document.querySelectorAll(".tile").length===30`, 3*time.Second)
 	axeScan(t, ctx, "data binder", "body")
 	run(t, ctx, chromedp.Evaluate(`void (async () => {
     for (const spec of Object.values(catalog.reports)) {
@@ -60,8 +68,22 @@ func TestDataArea(t *testing.T) {
     window.checkedListings = true;
   })()`, nil))
 	eventually(t, ctx, "every listing query", `window.checkedListings === true`, 25*time.Second)
+	run(t, ctx, chromedp.Focus(`a[href="#integration/efiling"]`, q), chromedp.KeyEvent("\r"), chromedp.WaitVisible("#extract-source", q))
+	axeScan(t, ctx, "integration source", "body")
+	run(t, ctx, chromedp.SetValue("#extract-source", "caseFlow", q), chromedp.Click("#build", q), chromedp.WaitVisible("#sqlstmt", q))
+	eventually(t, ctx, "integration query", `document.querySelector("#sqlstmt").value.includes("FROM caseFlow") && !document.querySelector("#mode")`, 3*time.Second)
+	axeScan(t, ctx, "integration query", "body")
+	run(t, ctx, chromedp.SendKeys("#name", "Monthly extract", q), chromedp.SetValue("#sqlstmt", "SELECT filed FROM caseFlow LIMIT 2", q), chromedp.Click("#add-sort", q), chromedp.Click("#save", q))
+	eventually(t, ctx, "integration results", `document.querySelector("h1")?.textContent==="Monthly extract" && document.querySelectorAll("tbody tr").length===2 && !document.querySelector("[data-mode=dashboard]")`, 5*time.Second)
+	run(t, ctx, chromedp.Click("#download", q))
+	eventually(t, ctx, "integration csv", `document.querySelector('[role=status]').textContent.includes("Downloaded 2")`, 5*time.Second)
+	run(t, ctx, chromedp.Click("#query", q), chromedp.WaitVisible("#sqlstmt", q))
+	eventually(t, ctx, "reopen integration SQL", `document.querySelector("#sqlstmt").value.includes("ORDER BY month ASC")`, 3*time.Second)
+	run(t, ctx, chromedp.SetValue("#sqlstmt", "SELECT filed FROM caseFlow LIMIT 1", q), chromedp.Click("#save", q))
+	eventually(t, ctx, "edited extract", `document.querySelector("#edit") && document.querySelectorAll("tbody tr").length===1`, 5*time.Second)
+	run(t, ctx, chromedp.Click(`main > a:first-child`, q), chromedp.WaitVisible("#search", q))
 	run(t, ctx, chromedp.SendKeys("#search", "clickhouse", q))
-	eventually(t, ctx, "warehouse reports", `document.querySelectorAll(".tile").length===5`, 3*time.Second)
+	eventually(t, ctx, "warehouse reports", `document.querySelectorAll(".warehouse .tile").length===5`, 3*time.Second)
 	run(t, ctx, chromedp.Focus(`a[href="#caseFlow"]`, q), chromedp.KeyEvent("\r"), chromedp.WaitVisible(".metric svg", q))
 	axeScan(t, ctx, "data dashboard", "body")
 	run(t, ctx, chromedp.Focus("[data-mode=listing]", q), chromedp.KeyEvent("\r"), chromedp.WaitVisible("tbody td", q),
@@ -86,11 +108,13 @@ func TestDataArea(t *testing.T) {
 	run(t, ctx, chromedp.SetValue("#name", "Monthly counts", q), chromedp.SetValue("#mode", "dashboard", q), chromedp.Click("#save", q))
 	eventually(t, ctx, "edited copy", `document.querySelector("h1")?.textContent==="Monthly counts" && document.querySelectorAll(".charts section").length===1`, 5*time.Second)
 	run(t, ctx, chromedp.SetValue("#user", danielID, q))
-	eventually(t, ctx, "shared report", `document.querySelectorAll(".tile").length===19`, 5*time.Second)
+	eventually(t, ctx, "shared report", `document.querySelectorAll(".tile").length===31`, 5*time.Second)
 	run(t, ctx, chromedp.Click(".tile", q), chromedp.WaitVisible("#clone", q))
 	eventually(t, ctx, "view only", `document.querySelector("h1")?.textContent==="Monthly counts" && !document.querySelector("#edit")`, 3*time.Second)
 	run(t, ctx, chromedp.Click("#language", q))
 	eventually(t, ctx, "Spanish labels", `document.querySelector("#clone")?.textContent==="Clonar" && document.querySelector(".figures")?.textContent.includes("Resueltos")`, 5*time.Second)
+	run(t, ctx, chromedp.Click("main > a:first-child", q), chromedp.WaitVisible("#search", q))
+	eventually(t, ctx, "Spanish integration", `document.querySelector('a[href="#integration/efiling"] strong')?.textContent==="Presentación electrónica"`, 3*time.Second)
 	run(t, ctx, chromedp.Click("#sign-out", q))
 	eventually(t, ctx, "signed out of the workspace", `!!document.querySelector(".people") && !document.querySelector(".figures")`, 4*time.Second)
 }
