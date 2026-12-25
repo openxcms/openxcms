@@ -1488,6 +1488,20 @@
             "monitoring",
             "annotations"
           ]
+        },
+        {
+          "title": "NODS and the guardianship pilot",
+          "type": "Markdown",
+          "filename": "docs/research/nods.md",
+          "description": "What to track in the pilot, how national case and caseload reporting differ, and which checks carry over to other practices.",
+          "tags": ["NCSC", "NODS", "CSP", "guardianship", "NIEMOpen", "reporting"]
+        },
+        {
+          "title": "NODS probate mapping worksheet",
+          "type": "JSON",
+          "filename": "docs/research/nods-probate.json",
+          "description": "NCSC probate priorities grouped by suggested court record, with checks and differences between workbooks.",
+          "tags": ["NCSC", "NODS", "probate", "guardianship", "mapping"]
         }
       ],
       "layout": {

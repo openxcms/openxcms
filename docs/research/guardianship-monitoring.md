@@ -1,5 +1,7 @@
 # Guardianship monitoring and the NCSC data guide
 
+For the newer workbooks, court workflows and statistical counting rules, see [NODS and the guardianship pilot](nods.md).
+
 **Recommendation for the pilot.** Use the guide to check what the court can reconstruct and report from its official records. Keep the annotation database unchanged. An examiner can bookmark a questionable expense there. If the court takes a complaint, orders an audit or extends a deadline, staff need a record of that action even if the examiner deletes the bookmark.
 
 The National Center for State Courts published [*Guardianship/Conservatorship Monitoring Recommended Data Elements*, second edition, June 2024](https://www.ncsc.org/sites/default/files/media/document/Report_NODS-for-Guardianship-Cases-2024_0.pdf). Pages 3–4 distinguish National Open Court Data Standards (NODS) elements from additional local monitoring suggestions marked with an asterisk. The guide is selective. The pilot court still needs to decide which facts it collects, who may see them and what it can share.

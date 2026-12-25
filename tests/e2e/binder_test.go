@@ -117,6 +117,18 @@ func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
 		chromedp.WaitVisible(`#json-view a[href="#docs/adr/0018-annotation-databases.md"]`, chromedp.ByQuery))
 	axeScan(t, ctx, "guardianship monitoring review", "#json-module")
 
+	// Reach the NODS worksheet from the review and search the JSON tree.
+	const nods = `#json-view a[href="#docs/research/nods.md"]`
+	const worksheet = `#json-view a[href="#docs/research/nods-probate.json"]`
+	run(t, ctx, chromedp.Focus(nods, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+		chromedp.WaitVisible(worksheet, chromedp.ByQuery))
+	axeScan(t, ctx, "NODS review", "#json-module")
+	run(t, ctx, chromedp.Focus(worksheet, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+		chromedp.WaitVisible(`#json-view .json-node`, chromedp.ByQuery),
+		chromedp.SendKeys(`#json-search`, "Bond order", chromedp.ByQuery))
+	eventually(t, ctx, "matching probate group", `document.querySelector('#json-view .json-match')?.textContent.includes('Bond order and filed proof')`, 3*time.Second)
+	axeScan(t, ctx, "NODS probate worksheet", "#json-module")
+
 	// A link to another document opens it in the binder, resolved against
 	// the linking document's folder: the ADR index links to 0005-….md.
 	run(t, ctx, chromedp.Evaluate(`document.getElementById('search').value = ''; document.getElementById('search').dispatchEvent(new Event('input'))`, nil))

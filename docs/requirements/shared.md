@@ -112,6 +112,8 @@ These requirements apply to every practice area. They belong in the shared engin
 
 ## Reporting and research
 
+The [NODS review](../research/nods.md) illustrates SH-05 with one combined guardianship case and maps potential additions to SH-81 and SH-83.
+
 | ID | Requirement | Built on | Source |
 | --- | --- | --- | --- |
 | SH-80 | Report filings, dispositions, pending caseload, clearance, and age by court, judge, and case type. Include five-year and 13-month trends. | Read projection | HI-ADM, ND-414, ND-415 |
