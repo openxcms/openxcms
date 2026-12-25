@@ -58,7 +58,7 @@ func Appointments(c *engine.Case) []Appointment {
 
 // UseCases are this package's use cases.
 func UseCases() []engine.UseCase {
-	return []engine.UseCase{CreateAppointment{}, CreateAppointmentV2{}, SubstituteFiduciary{}, CheckAccountingPeriodWithinTerm{}}
+	return []engine.UseCase{CreateAppointment{}, CreateAppointmentV2{}, SubstituteFiduciary{}, Discharge{}, CheckAccountingPeriodWithinTerm{}}
 }
 
 func participantIn(c *engine.Case, id string, roles ...string) bool {
@@ -184,6 +184,26 @@ func (SubstituteFiduciary) Run(in engine.UseCaseInput) (engine.UseCaseResult, er
 		{Kind: AppointmentKind, ID: ended.ID, Value: ended},
 		{Kind: AppointmentKind, ID: next.ID, Value: next},
 	}}, nil
+}
+
+// Discharge ends the current appointment on the entry date. Preserve
+// the original order and the accrued obligations for final review.
+type Discharge struct{}
+
+func (Discharge) Name() string { return "guardianship.Discharge" }
+func (Discharge) Version() int { return 1 }
+func (Discharge) Run(in engine.UseCaseInput) (engine.UseCaseResult, error) {
+	day, doc, err := orderOf(in.Input)
+	if err != nil || doc == "" || day.After(in.Today) {
+		return engine.UseCaseResult{Reject: "The discharge needs an entered order and a date no later than today."}, nil
+	}
+	for _, a := range Appointments(in.Case) {
+		if a.Until.IsZero() && day.After(a.From) {
+			a.Until = day
+			return engine.UseCaseResult{Records: []engine.Record{{Kind: AppointmentKind, ID: a.ID, Value: a}}}, nil
+		}
+	}
+	return engine.UseCaseResult{Reject: "The discharge must follow the start of the current appointment."}, nil
 }
 
 // CheckAccountingPeriodWithinTerm v1 refuses an accounting whose period

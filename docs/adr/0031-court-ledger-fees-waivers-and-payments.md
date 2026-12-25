@@ -1,6 +1,6 @@
 # ADR 0031: The court ledger: fees, waivers, and payments on the write path
 
-- Status: Accepted
+- Status: Accepted, rule 9 superseded by [ADR 0043](0043-payment-and-waiver-authority.md)
 - Date: 2026-12-04
 
 ## Context

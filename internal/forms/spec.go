@@ -151,12 +151,21 @@ type Packet struct {
 	Order *OrderEntry `yaml:"order,omitempty" json:"order,omitempty"`
 }
 
-// OrderEntry maps a signed order to the case type event that enters it.
-// Without an event, entering the order records a practice-neutral court
-// event and a docket entry for it.
+// WaiverFields names the signed answers and the participant whose
+// existing fees this packet can waive.
+type WaiverFields struct {
+	Decision  string `yaml:"decision" json:"decision"`
+	Applicant string `yaml:"applicant" json:"applicant"`
+	PayerKey  string `yaml:"payerKey" json:"payerKey"`
+	Limit     string `yaml:"limit" json:"limit"`
+}
+
+// OrderEntry maps a signed order to a case type event. Without an event,
+// entry records a practice-neutral court event and docket entry.
 type OrderEntry struct {
-	Event  string       `yaml:"event" json:"event"`
-	Fields []OrderField `yaml:"fields,omitempty" json:"fields,omitempty"`
+	Waiver *WaiverFields `yaml:"waiver,omitempty" json:"waiver,omitempty"`
+	Event  string        `yaml:"event" json:"event"`
+	Fields []OrderField  `yaml:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // OrderField is one input field of the entering event: an answer on the

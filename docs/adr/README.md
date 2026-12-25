@@ -34,7 +34,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0028](0028-sealing-audited-reads-and-the-public-projection.md) | Sealing, audited reads, break-glass access, and the public projection | Accepted |
 | [0029](0029-oidc-sign-in-and-server-side-sessions.md) | OIDC sign-in with server-side sessions | Accepted |
 | [0030](0030-external-reader-service-appearances-and-enrollment.md) | The external reader service, appearances of counsel, and account enrollment | Accepted |
-| [0031](0031-court-ledger-fees-waivers-and-payments.md) | The court ledger: fees, waivers, and payments on the write path | Accepted |
+| [0031](0031-court-ledger-fees-waivers-and-payments.md) | The court ledger: fees, waivers, and payments on the write path | Accepted, amended by 0043 |
 | [0032](0032-notices-service-archival-documents-and-signed-orders.md) | Notices and service through the outbox, archival PDF/A from SVG, and signed orders | Accepted |
 | [0033](0033-demo-form-finder.md) | Match demo form requests through OpenRouter | Accepted |
 | [0034](0034-demo-renditions-of-official-court-forms.md) | Define demo renditions of the researched official court forms | Accepted |
@@ -46,6 +46,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0040](0040-public-replica-by-logical-replication.md) | Serve the portal from a public replica that holds only the projection | Accepted |
 | [0041](0041-configuration-area-and-database.md) | Keep the deployment's configuration in a configuration database, viewed and changed at /config/ | Accepted |
 | [0042](0042-reports-as-dashboard-or-listing.md) | Compute each report once, and show it as a dashboard or a listing | Accepted |
+| [0043](0043-payment-and-waiver-authority.md) | Check payment input before queuing and record the scope of a signed waiver | Accepted |
 
 ## Template
 

@@ -238,12 +238,21 @@ var ErrNotDue = errors.New("queue: the next command is not due yet")
 
 // Next claims the lowest pending command of the leased partition. It
 // returns pgx.ErrNoRows when the partition has nothing pending.
-func Next(ctx context.Context, q *store.Queue, l *Lease, worker string) (Command, error) {
+func Next(ctx context.Context, l *Lease, worker string) (Command, error) {
 	var c Command
-	err := pgx.BeginFunc(ctx, q.Pool, func(tx pgx.Tx) error {
+	if l.conn == nil {
+		return c, errors.New("queue: lease released")
+	}
+	// A stale worker must not install an older claim after a takeover.
+	err := pgx.BeginFunc(ctx, l.conn, func(tx pgx.Tx) error {
 		var due bool
 		row := tx.QueryRow(ctx, `SELECT `+commandColumns+`, s.next_attempt_at <= now() FROM command c JOIN command_status s USING (command_id)
-			WHERE c.partition = $1 AND s.state = 'pending' ORDER BY c.seq LIMIT 1 FOR UPDATE OF s SKIP LOCKED`, l.Partition)
+			WHERE c.command_id = (
+				-- Choose the head before locking. During takeover the old
+				-- claim transaction can outlive its advisory-lock session.
+				SELECT p.command_id FROM command p JOIN command_status ps USING (command_id)
+				WHERE p.partition = $1 AND ps.state = 'pending' ORDER BY p.seq LIMIT 1
+			) AND s.state = 'pending' FOR UPDATE OF s SKIP LOCKED`, l.Partition)
 		var err error
 		c, err = scanCommandDue(row, &due)
 		if err != nil {

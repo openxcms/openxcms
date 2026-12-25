@@ -278,14 +278,17 @@ func (s *Server) handleCase(w http.ResponseWriter, r *http.Request) {
 			open = append(open, d)
 		}
 	}
-	var revision int
-	_ = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT revision FROM court_case WHERE case_id = $1`, id).Scan(&revision)
+	var revision, version int
+	if err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT revision, version FROM court_case JOIN case_type_version USING(case_type_version_id) WHERE case_id = $1`, id).Scan(&revision, &version); err != nil {
+		s.readFailed(w, err)
+		return
+	}
 	fees, err := s.caseMoney(ctx, v, id)
 	if err != nil {
 		s.readFailed(w, err)
 		return
 	}
-	orders, err := s.caseOrders(ctx, v, id)
+	orders, err := s.caseOrders(ctx, v, id, "")
 	if err != nil {
 		s.readFailed(w, err)
 		return
@@ -304,7 +307,7 @@ func (s *Server) handleCase(w http.ResponseWriter, r *http.Request) {
 		due.Currency = "USD"
 	}
 	out := map[string]any{
-		"id": c.ID, "caption": c.FullCaption, "caseNumber": c.Number, "caseType": c.TypeLabel, "definitionVersion": 1,
+		"id": c.ID, "caption": c.FullCaption, "caseNumber": c.Number, "caseType": c.TypeLabel, "definitionVersion": version,
 		"sealed": c.Disclosure == levelSealed,
 		"state":  c.State, "stateLabel": c.StateLabel, "opened": c.Opened.Format(time.DateOnly), "judge": c.Judge,
 		"confidential": c.Confidential, "parties": parties, "docket": docket, "hearings": hearings, "revision": revision,

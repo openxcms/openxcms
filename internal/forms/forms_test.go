@@ -813,3 +813,20 @@ func TestFilingRequirements(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWaiverAuthorityFields(t *testing.T) {
+	for name, change := range map[string]func(p *Packet){
+		"older spec":        func(p *Packet) { p.PacketSpec = 7 },
+		"unknown applicant": func(p *Packet) { p.Order.Waiver.Applicant = "missing" },
+		"no payer":          func(p *Packet) { p.Order.Waiver.PayerKey = "" },
+		"text decision":     func(p *Packet) { p.Order.Waiver.Decision = "applicant_name" },
+		"text limit":        func(p *Packet) { p.Order.Waiver.Limit = "applicant_name" },
+	} {
+		lib := loadLib(t)
+		p, _ := lib.Packet("FW-ORDER-PACKET")
+		change(p)
+		if err := lib.Validate(); err == nil || !strings.Contains(err.Error(), "order.waiver") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

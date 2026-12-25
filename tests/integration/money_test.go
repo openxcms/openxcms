@@ -90,8 +90,20 @@ func TestMoneyNoticesAndOrders(t *testing.T) {
 	if ev := pay("pay-c0", map[string]any{"amount": "50.00", "method": "card", "processor": "examplepay"}); ev["outcome"] != "rejected" {
 		t.Errorf("a card payment without the processor's transaction: %v", ev)
 	}
-	if ev := pay("pay-c1", map[string]any{"amount": "50.00", "method": "card", "cardNumber": "4111111111111111"}); ev["outcome"] != "rejected" {
-		t.Errorf("a card number was accepted: %v", ev)
+	if code, _ := clerk.command(map[string]any{"type": "payment.record", "requestId": "pay-c1", "target": map[string]string{"list": obligation},
+		"input": map[string]any{"amount": "50.00", "method": "card", "cardNumber": "4111111111111111"}}); code != 400 {
+		t.Fatalf("card number returned HTTP %d", code)
+	}
+	if wp.count(t, wp.queue.Pool, "SELECT count(*) FROM command WHERE request_id='pay-c1'") != 0 {
+		t.Fatal("card data persisted in the queue")
+	}
+	var assessment string
+	if err := wp.primary.Pool.QueryRow(wp.ctx, "SELECT transaction_id::text FROM ledger_transaction WHERE obligation_id=$1 AND kind='assessment'", obligation).Scan(&assessment); err != nil {
+		t.Fatal(err)
+	}
+	_, revID := clerk.command(map[string]any{"type": "ledger.reverse", "requestId": "rev-assessment", "target": map[string]string{"list": caseID}, "input": map[string]string{"transactionId": assessment, "reason": "Fictional correction"}})
+	if clerk.outcome(revID)["outcome"] != "rejected" || balance() != 33500 {
+		t.Fatal("reversed a partially paid assessment")
 	}
 	card := map[string]any{"amount": "50.00", "method": "card", "processor": "examplepay", "processorTransactionId": "ch_fict_001", "cardToken": "tok_fict", "cardLast4": "4242"}
 	if ev := pay("pay-c2", card); ev["outcome"] != "committed" || ev["receipt"] != "R-2027-000002" {
@@ -163,7 +175,7 @@ func TestMoneyNoticesAndOrders(t *testing.T) {
 			"input": map[string]any{"packet": packet, "lang": "en", "forms": []forms.FormValues{{Code: f.Code, Edition: f.Edition, Values: values}}}})
 		return c.outcome(id)
 	}
-	fw := map[string]forms.Value{"applicant_name": {Text: "Test filer_name"}, "decision": {Text: "granted"}, "judge": {Text: "Someone Else"}, "ordered_on": {Text: "2027-01-01"}}
+	fw := map[string]forms.Value{"applicant_name": {Text: fee["payer"].(string)}, "decision": {Text: "granted"}, "judge": {Text: "Someone Else"}, "ordered_on": {Text: "2027-01-01"}}
 	if ev := sign(clerk, "s-0", "FW-ORDER-PACKET", fw); ev["outcome"] != "rejected" {
 		t.Errorf("the clerk signed an order: %v", ev)
 	}
@@ -355,4 +367,75 @@ func outboxNotice(t *testing.T, payload json.RawMessage) string {
 		t.Fatal(err)
 	}
 	return p.NoticeID
+}
+
+func TestWaiverRequiresSignedAuthority(t *testing.T) {
+	if testFonts == nil {
+		t.Skip("DejaVu fonts required")
+	}
+	wp := newWritePath(t)
+	wp.courtSetup(t)
+	wp.proc.Now = func() time.Time { return pacific("2027-03-01 09:00") }
+	base := startAPI(t, wp)
+	judge, clerk := wp.client(t, base, celia), wp.client(t, base, rosaU)
+	caseID, _ := accessCase(t, wp, judge, clerk, wp.client(t, base, configManager))
+	wp.waitReplica(t, "")
+	var fee, payer string
+	if err := wp.replica.Pool.QueryRow(wp.ctx, "SELECT obligation_id::text,payer_name FROM obligation WHERE case_id=$1", caseID).Scan(&fee, &payer); err != nil {
+		t.Fatal(err)
+	}
+	packet, _ := wp.lib.Packet("FW-ORDER-PACKET")
+	form := wp.lib.Forms[packet.Forms[0].Form]
+	enter := func(decision, limit string) (string, string) {
+		t.Helper()
+		values := map[string]forms.Value{"judge": {Text: "Test judge"}, "ordered_on": {Text: "2027-03-01"}, "applicant_name": {Text: payer}, "decision": {Text: decision}}
+		if limit != "" {
+			values["waiver_limit"] = forms.Value{Text: limit}
+		}
+		sign := mustCommit(t, wp, judge, map[string]any{"type": "order.sign", "requestId": "sign-" + decision, "target": map[string]string{"caseId": caseID},
+			"input": map[string]any{"packet": packet.Code, "lang": "en", "forms": []forms.FormValues{{Code: form.Code, Edition: form.Edition, Values: values}}}})
+		mustCommit(t, wp, clerk, map[string]any{"type": "order.enter", "requestId": "enter-" + decision, "target": map[string]string{"list": caseID}, "input": map[string]any{"orderId": sign["orderId"]}})
+		var doc, pdf string
+		if err := wp.replica.Pool.QueryRow(wp.ctx, "SELECT document_version_id::text,archival_version_id::text FROM court_order WHERE order_id=$1", sign["orderId"]).Scan(&doc, &pdf); err != nil {
+			t.Fatal(err)
+		}
+		return doc, pdf
+	}
+	waive := func(req, doc, amount, want string) {
+		t.Helper()
+		_, id := clerk.command(map[string]any{"type": "fee.waive", "requestId": req, "target": map[string]string{"list": fee}, "input": map[string]string{"orderDocument": doc, "amount": amount}})
+		if ev := clerk.outcome(id); ev["outcome"] != want {
+			t.Fatalf("%s: %v", req, ev)
+		}
+	}
+	denied, _ := enter("denied", "")
+	waive("denial", denied, "", "rejected")
+	doc, pdf := enter("granted_partly", "50.00")
+	original := fee
+	mustCommit(t, wp, clerk, map[string]any{"type": "fee.assess", "requestId": "later-fee", "target": map[string]string{"list": caseID},
+		"input": map[string]string{"fee": "CERTIFIED-COPY", "payerKey": "petitioner"}})
+	if err := wp.replica.Pool.QueryRow(wp.ctx, "SELECT obligation_id::text FROM obligation WHERE case_id=$1 AND fee_code='CERTIFIED-COPY'", caseID).Scan(&fee); err != nil {
+		t.Fatal(err)
+	}
+	waive("new-fee", doc, "1", "rejected")
+	fee = original
+	waive("too-high", doc, "51", "rejected")
+	waive("first", pdf, "30", "committed")
+	wp.waitReplica(t, "")
+	var account struct {
+		Orders []struct{ AvailableAmount struct{ Amount int64 } }
+	}
+	if s := clerk.do("GET", "/accounts/"+fee, "", nil, &account); s != 200 || len(account.Orders) != 1 || account.Orders[0].AvailableAmount.Amount != 2000 {
+		t.Fatalf("expected only the partial grant with $20 remaining, got HTTP %d %+v", s, account)
+	}
+	waive("over-limit", doc, "21", "rejected")
+	waive("rest", doc, "", "committed")
+	waive("spent", pdf, "1", "rejected")
+	wp.waitReplica(t, "")
+	if s := clerk.do("GET", "/accounts/"+fee, "", nil, &account); s != 200 || len(account.Orders) != 0 {
+		t.Fatalf("spent grant still offered, got HTTP %d %+v", s, account)
+	}
+	if n := wp.count(t, wp.replica.Pool, "SELECT balance_due FROM obligation_balance WHERE obligation_id=$1", fee); n != 38500 {
+		t.Errorf("balance %d", n)
+	}
 }

@@ -1,15 +1,14 @@
 openapi: 3.1.0
 info:
   title: Workspace reports
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     The workspace's reports (ADR 0042), served by cmd/api from the replica that plays the reporting role
     (ADR 0037), never the primary. Each report is computed from the cases, hearings, and protective orders the
     user may see, by the same case_disclosure rule as every other read: a sealed case is counted with its caption
     masked, and a case hidden from the user is not counted. One answer serves both ways of viewing a report: the
     dashboard draws stats and series, the listing draws rows. The labels of reports, figures, charts, and columns
-    are in the UI spec, so the answer carries only values. Reports are for court staff. Every path takes the
-    X-Consistency-Token header (a commit LSN) to read the user's own write. In development the stand-in's
+    are in the UI spec, so the answer carries only values. Reports are for court staff. A request carrying the X-Consistency-Token header uses the workspace replica. In development the stand-in’s
     generated cases are counted with the write path's.
 paths:
   /api/v1/reports/{id}:
@@ -43,6 +42,7 @@ components:
       properties:
         id: { type: string }
         asOf: { type: string, format: date-time }
+        replayLSN: { type: string, description: Replica replay position sampled at the start of the report snapshot. }
         stats:
           description: >-
             The report's figures by name: counts, days, or fractions (a rate of 0.97 is 97%). A figure that would

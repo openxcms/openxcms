@@ -142,7 +142,7 @@ func TestFilingThroughTheAPI(t *testing.T) {
 	filer := wp.client(t, base, celia)
 	clerk := wp.client(t, base, rosaU)
 	nobody := wp.client(t, base, "")
-	evSchema, err := jsonschema.Compile("../../schemas/events.v1.7.schema.json")
+	evSchema, err := jsonschema.Compile("../../schemas/events.v1.8.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

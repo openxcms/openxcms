@@ -55,7 +55,7 @@ running() { as_pg "$PGBIN/pg_ctl" -D "$DATA/$1" status >/dev/null 2>&1; }
 [ -x "$PGBIN/initdb" ] || die "PostgreSQL $PG_MAJOR is not installed (apt-get install postgresql-$PG_MAJOR)"
 
 # Passwords persist in the env file, so re-running create keeps them.
-ROLES=(openxcms_migrate openxcms_processor openxcms_reader openxcms_api openxcms_delivery openxcms_replication openxcms_test openxcms_public openxcms_external openxcms_reader_api openxcms_publication openxcms_config)
+ROLES=(openxcms_migrate openxcms_processor openxcms_reader openxcms_reporting openxcms_api openxcms_delivery openxcms_replication openxcms_test openxcms_public openxcms_external openxcms_reader_api openxcms_publication openxcms_config)
 load_env() { # read saved passwords, and generate any missing, in this shell
   if [ -f "$ENVFILE" ]; then set -a; . "$ENVFILE"; set +a; fi
   local r var
@@ -194,7 +194,7 @@ grants() {
     -c "DO \$\$ DECLARE t text; BEGIN
           -- The record's history is append-only, even for the processor.
           FOREACH t IN ARRAY ARRAY['audit_entry', 'case_event', 'command_receipt', 'document_version', 'filing_document',
-                                    'obligation', 'payment', 'ledger_transaction', 'ledger_entry', 'party_notice', 'service_record',
+                                    'obligation', 'payment', 'waiver_scope', 'ledger_transaction', 'ledger_entry', 'party_notice', 'service_record',
                                     'civil_judgment_payment', 'criminal_count_change', 'criminal_plea'] LOOP
             IF to_regclass('public.' || t) IS NOT NULL THEN
               EXECUTE format('REVOKE UPDATE, DELETE ON %I FROM openxcms_processor', t);
@@ -304,6 +304,7 @@ write_env() {
 PW_OPENXCMS_MIGRATE=$(pw openxcms_migrate)
 PW_OPENXCMS_PROCESSOR=$(pw openxcms_processor)
 PW_OPENXCMS_READER=$(pw openxcms_reader)
+PW_OPENXCMS_REPORTING=$(pw openxcms_reporting)
 PW_OPENXCMS_API=$(pw openxcms_api)
 PW_OPENXCMS_DELIVERY=$(pw openxcms_delivery)
 PW_OPENXCMS_REPLICATION=$(pw openxcms_replication)
@@ -316,6 +317,7 @@ PW_OPENXCMS_CONFIG=$(pw openxcms_config)
 # The processor, and only the processor, connects to the primary (ADR 0002).
 OPENXCMS_PRIMARY_URL=$(url openxcms_processor primary openxcms_primary)
 OPENXCMS_REPLICA_URL=$(url openxcms_reader replica openxcms_primary)
+OPENXCMS_REPORTING_URL=$(url openxcms_reporting replica openxcms_primary)
 OPENXCMS_QUEUE_API_URL=$(url openxcms_api queue openxcms_queue)
 OPENXCMS_QUEUE_PROCESSOR_URL=$(url openxcms_processor queue openxcms_queue)
 OPENXCMS_QUEUE_DELIVERY_URL=$(url openxcms_delivery queue openxcms_queue)
@@ -432,6 +434,8 @@ upgrade() {
 
 run_migrations() {
   load_env
+  role primary openxcms_reporting
+  psql_su primary -d openxcms_primary -c "GRANT openxcms_reader TO openxcms_reporting"
   role primary openxcms_public # added with the public projection (ADR 0028)
   role primary openxcms_external; role queue openxcms_reader_api # added with the external reader service (ADR 0030)
   write_env

@@ -7,6 +7,10 @@ The workspace's **Reports** view lists the court's reports by group. Each report
 
 Tabs above the report switch between the two (Arrow Left and Arrow Right, Home and End move between them), and the workspace remembers the choice for each report. Both views come from one answer of the API, so the numbers and the rows always agree.
 
+The API uses one read-only, repeatable-read snapshot on the reporting replica. The response includes `replayLSN`, the observed replay position at the start of the query. Ordinary dashboards can lag the workspace. A request carrying `X-Consistency-Token` waits on the workspace replica and reads its snapshot there. The browser omits that token for routine reports.
+
+A disposition uses the most recent transition into the current terminal state. Later docket entries that leave the state unchanged preserve that date. The guardianship report counts every scheduled hearing in the next 90 days for active cases. The listing shows the next hearing for each case.
+
 ## The reports
 
 | Group | Report | Dashboard | Listing |

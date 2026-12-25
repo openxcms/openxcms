@@ -49,13 +49,13 @@ The [development site](dev-server.md) combines the database-backed API with an i
 
 ### 1. A development environment
 
-[Local clusters](adr/0021-development-databases-without-containers.md) run [PostgreSQL 19](adr/0036-postgresql-19.md) with a primary, one streaming replica for the staff, reader and reporting roles, the separate queue, an annotation database a [public replica](public-replica.md) that holds only the public projection, and the `config` database behind the [configuration area](configuration-area.md). [Development setup](../scripts/dev-db.sh) includes migrations and a write-once document directory. The [integration suite](../tests/integration/) uses these services locally.
+[Local clusters](adr/0021-development-databases-without-containers.md) run [PostgreSQL 19](adr/0036-postgresql-19.md) with a primary, one streaming replica for the staff, reader and reporting roles, the separate queue, an annotation database, a [public replica](public-replica.md) that holds only the public projection, and the `config` database behind the [configuration area](configuration-area.md). [Development setup](../scripts/dev-db.sh) includes migrations and a write-once document directory. The [integration suite](../tests/integration/) uses these services locally and on pull requests. A [browser test](../tests/integration/browser_test.go) submits a petition with the fallback disabled.
 
 ### 2. The write path
 
 The API authenticates the caller, enqueues court commands and pushes outcomes over the websocket. Only the [processor](../internal/processor/processor.go) connects to the primary. It checks authority and revisions, applies the pinned rules, commits effects with the event and audit, and copies outbox messages to the queue for delivery. The API reads the replica and can wait for a commit LSN.
 
-[Failure tests](../tests/integration/failures_test.go) cover interrupted commits, stale workers and outbox replay. [Standby promotion](operations.md#open-work-before-enabling-production-writes) remains open. Other work includes typed queries with `sqlc`, a trace exporter and lag metrics for each [read replica](adr/0037-specialized-read-replicas.md).
+[Failure tests](../tests/integration/failures_test.go) cover interrupted commits, stale workers and outbox replay. The [recovery drill](../scripts/test-recovery.sh) checks promotion and restore on isolated clusters. [Production fencing and public subscription failover](operations.md#open-work-before-enabling-production-writes) remain open. Other work includes typed queries with `sqlc`, a trace exporter and lag metrics for each [read replica](adr/0037-specialized-read-replicas.md).
 
 ### 3. The case engine and the court record
 

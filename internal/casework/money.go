@@ -173,10 +173,15 @@ func (w *worker) waive(ctx context.Context, env *processor.Env) (any, string, er
 		return reject("Name the order that waives the fee.")
 	}
 	var title string
-	err = env.Tx.QueryRow(ctx, `SELECT title FROM court_order WHERE case_id = $1 AND entered_event_id IS NOT NULL AND (document_version_id = $2 OR archival_version_id = $2)
-		UNION ALL SELECT 'Order on the docket' FROM docket_entry_document WHERE case_id = $1 AND document_version_id = $2 LIMIT 1`, sc.id, order).Scan(&title)
+	var remaining *int64
+	// The case row is locked throughout. Charge both renditions against
+	// the same cap and store the signed source document as authority.
+	err = env.Tx.QueryRow(ctx, `SELECT w.title,w.document_version_id,w.remaining
+		FROM available_waiver w JOIN waiver_scope s USING (order_id)
+		WHERE w.case_id=$1 AND (w.document_version_id=$2 OR w.archival_version_id=$2)
+		AND s.obligation_id=$3`, sc.id, order, t.ObligationID).Scan(&title, &order, &remaining)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return reject("The waiver must reference an order entered on this case.")
+		return reject("The waiver needs an order entered on this case granting relief for this fee.")
 	} else if err != nil {
 		return nil, "", err
 	}
@@ -188,9 +193,18 @@ func (w *worker) waive(ctx context.Context, env *processor.Env) (any, string, er
 		return reject("Nothing is owed on %s.", desc)
 	}
 	m := bal
+	if remaining != nil && *remaining <= 0 {
+		return reject("The waiver limit has been used.")
+	}
+	if remaining != nil {
+		m.Amount = min(m.Amount, *remaining)
+	}
 	if strings.TrimSpace(in.Amount) != "" {
 		if m, err = ledger.ParseAmount(in.Amount, bal.Currency); err != nil {
 			return reject("The amount is not valid: %v.", err)
+		}
+		if remaining != nil && m.Amount > *remaining {
+			return reject("The amount exceeds the remaining waiver limit.")
 		}
 		if m.Amount > bal.Amount {
 			return reject("Only %s is owed on %s.", bal, desc)
@@ -370,6 +384,18 @@ func (w *worker) reverse(ctx context.Context, env *processor.Env) (any, string, 
 	day, why, err := courtDay(sc, env)
 	if why != "" || err != nil {
 		return nil, why, err
+	}
+	if kind == ledger.KindAssessment {
+		var applied bool
+		if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (
+			SELECT FROM ledger_transaction t WHERE obligation_id = $1 AND kind IN ('allocation','waiver')
+			AND NOT EXISTS (SELECT FROM ledger_transaction r WHERE r.reverses = t.transaction_id)
+		)`, obligation).Scan(&applied); err != nil {
+			return nil, "", err
+		}
+		if applied {
+			return reject("Reverse all allocations and waivers on this fee before reversing its assessment.")
+		}
 	}
 	targets := []string{in.TransactionID}
 	if kind == ledger.KindPayment {

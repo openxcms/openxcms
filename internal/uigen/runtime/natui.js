@@ -160,7 +160,7 @@
       return structuredClone(d);
     }
     const headers = { Accept: 'application/json' };
-    if (state.lsn) headers['X-Consistency-Token'] = state.lsn; // read your own write (ADR 0002)
+    if (state.lsn && !path.startsWith('/api/v1/reports/')) headers['X-Consistency-Token'] = state.lsn; // read your own write (ADR 0002)
     const r = await fetch(API + path, { headers, credentials: 'same-origin' });
     if (!r.ok && await signInIfAsked(r)) return new Promise(() => {}); // leaving to sign in
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1647,6 +1647,10 @@
         }
         request.retry = true;
         result = await commands.submit(request.command);
+        if (result.event.outcome === 'reconciliationPending') {
+          dialog(c.label, msg('reconciliationPending'), [{ label: msg('close') }]);
+          return;
+        }
         finishRequest(request);
       }
       const ev = result.event;

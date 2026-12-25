@@ -62,7 +62,7 @@ func TestFilingPartitions(t *testing.T) {
 }
 
 func TestReviewedFilingContract(t *testing.T) {
-	schema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
+	schema, err := jsonschema.Compile("../../schemas/command.v1.5.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,5 +81,53 @@ func TestReviewedFilingContract(t *testing.T) {
 		if schema.Validate(cmd) == nil {
 			t.Error("client review accepted")
 		}
+	}
+}
+
+func TestPaymentBoundary(t *testing.T) {
+	schema, err := jsonschema.Compile("../../schemas/command.v1.5.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		field, value string
+		ok           bool
+	}{
+		{"cardToken", "tok_example", true}, {"cardLast4", "4242", true}, {"cardLast4", "12345", false},
+		{"cardNumber", "4111111111111111", false}, {"cardToken", "4111 1111-1111 1111", false},
+		{"payerName", "4111111111111111", false}, {"cvv", "123", false},
+	} {
+		input := map[string]any{"amount": "50.00", "method": "card", tc.field: tc.value}
+		raw, _ := json.Marshal(input)
+		cmd := map[string]any{"type": "payment.record", "requestId": "test", "input": input}
+		if safePayment(raw) != tc.ok || (schema.Validate(cmd) == nil) != tc.ok {
+			t.Errorf("wrong policy for %s", tc.field)
+		}
+	}
+}
+
+func FuzzPaymentBoundary(f *testing.F) {
+	f.Add("token")
+	f.Add("4111 1111 1111 1111")
+	f.Fuzz(func(t *testing.T, value string) {
+		raw, err := json.Marshal(map[string]string{"amount": "10", "cardNumber": value})
+		if err != nil || safePayment(raw) {
+			t.Fatal("unexpected payment field reached queue boundary")
+		}
+	})
+}
+
+func TestReconciliationContract(t *testing.T) {
+	schema, err := jsonschema.Compile("../../schemas/events.v1.8.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(outcomeEvent(queue.Status{State: "dead", CommandID: uuid.New()}))
+	var event map[string]any
+	if err := json.Unmarshal(b, &event); err != nil {
+		t.Fatal(err)
+	}
+	if err := schema.Validate(event); err != nil || event["outcome"] != "reconciliationPending" {
+		t.Fatalf("outcome: %v %v", event, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"mime"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -34,6 +35,37 @@ func (s *Server) moneyRoutes(b string) {
 	s.mux.HandleFunc("GET "+b+"/accounts/{id}", s.handleAccount)
 	s.mux.HandleFunc("GET "+b+"/cases/{id}/order-draft", s.handleOrderDraft)
 	s.mux.HandleFunc("GET "+b+"/cases/{id}/documents/{doc}", s.handleCaseDocument)
+}
+
+// Reject unexpected fields and apparent card numbers before any forwarding
+// or queue insert. The processor repeats business checks at commit time.
+var paymentDigits = regexp.MustCompile(`[0-9]([[:space:]-]*[0-9]){11}`)
+var lastFour = regexp.MustCompile(`^[0-9]{4}$`)
+
+func safePayment(raw json.RawMessage) bool {
+	var fields map[string]*string
+	if json.Unmarshal(raw, &fields) != nil || fields["amount"] == nil || *fields["amount"] == "" {
+		return false
+	}
+	for key, field := range fields {
+		if field == nil {
+			return false
+		}
+		value := *field
+		switch key {
+		case "amount", "method", "payerName", "checkNumber", "processor", "processorTransactionId", "cardToken":
+		case "cardLast4":
+			if value != "" && !lastFour.MatchString(value) {
+				return false
+			}
+		default:
+			return false
+		}
+		if paymentDigits.MatchString(value) {
+			return false
+		}
+	}
+	return true
 }
 
 // obligationCommands act on an obligation, which the Payments view names
@@ -220,16 +252,10 @@ func (s *Server) handleAccount(w http.ResponseWriter, r *http.Request) {
 			reversible = append(reversible, t)
 		}
 	}
-	all, err := s.caseOrders(ctx, v, uuid.MustParse(a.CaseID))
+	entered, err := s.caseOrders(ctx, v, uuid.MustParse(a.CaseID), a.ID)
 	if err != nil {
 		s.readFailed(w, err)
 		return
-	}
-	entered := []map[string]any{}
-	for _, o := range all {
-		if o["entered"] == true {
-			entered = append(entered, o)
-		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": a.ID, "caseId": a.CaseID, "payer": a.Payer, "caseNumber": a.CaseNumber, "description": a.Description,
 		"fee": a.Fee, "authority": a.Authority, "balanceDue": a.BalanceDue, "assessed": a.Assessed, "transactions": txns,
@@ -294,9 +320,14 @@ func (s *Server) caseMoney(ctx context.Context, v viewer, id uuid.UUID) ([]accou
 	return s.accounts(ctx, v, ` AND o.case_id = $4`, id)
 }
 
-func (s *Server) caseOrders(ctx context.Context, v viewer, id uuid.UUID) ([]map[string]any, error) {
-	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT o.order_id::text, o.title, o.confidential, o.signature, o.signed_at, o.entered_at, o.document_version_id::text, o.archival_version_id::text
-		FROM court_order o WHERE o.case_id = $1 ORDER BY o.signed_at`, id)
+func (s *Server) caseOrders(ctx context.Context, v viewer, id uuid.UUID, obligation string) ([]map[string]any, error) {
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT o.order_id::text, o.title, o.confidential, o.signature, o.signed_at, o.entered_at, o.document_version_id::text, o.archival_version_id::text,
+			LEAST(w.remaining, b.balance_due)
+		FROM court_order o
+		LEFT JOIN waiver_scope s ON s.order_id = o.order_id AND s.obligation_id = NULLIF($2::text, '')::uuid
+		LEFT JOIN available_waiver w ON w.order_id = s.order_id
+		LEFT JOIN obligation_balance b ON b.obligation_id = s.obligation_id
+		WHERE o.case_id = $1 AND ($2 = '' OR (w.order_id IS NOT NULL AND LEAST(w.remaining, b.balance_due) > 0)) ORDER BY o.signed_at`, id, obligation)
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +337,8 @@ func (s *Server) caseOrders(ctx context.Context, v viewer, id uuid.UUID) ([]map[
 		var confidential bool
 		var signed time.Time
 		var entered *time.Time
-		if err := r.Scan(&oid, &title, &confidential, &sig, &signed, &entered, &doc, &archival); err != nil {
+		var available *int64
+		if err := r.Scan(&oid, &title, &confidential, &sig, &signed, &entered, &doc, &archival, &available); err != nil {
 			return struct{}{}, err
 		}
 		if confidential && !v.staff() {
@@ -317,8 +349,12 @@ func (s *Server) caseOrders(ctx context.Context, v viewer, id uuid.UUID) ([]map[
 			status = "Entered " + entered.Format(time.DateOnly)
 		}
 		base := "/api/v1/cases/" + id.String() + "/documents/"
-		out = append(out, map[string]any{"id": oid, "title": title, "signature": sig, "signed": signed.Format(time.RFC3339), "entered": entered != nil,
-			"status": status, "document": doc, "archival": archival, "href": base + doc, "pdfHref": base + archival})
+		order := map[string]any{"id": oid, "title": title, "signature": sig, "signed": signed.Format(time.RFC3339), "entered": entered != nil,
+			"status": status, "document": doc, "archival": archival, "href": base + doc, "pdfHref": base + archival}
+		if available != nil {
+			order["availableAmount"] = ledger.Money{Amount: *available, Currency: "USD"}
+		}
+		out = append(out, order)
 		return struct{}{}, nil
 	})
 	return out, err

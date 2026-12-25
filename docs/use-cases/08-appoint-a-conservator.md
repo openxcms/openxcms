@@ -30,7 +30,7 @@
 
 ## What can go differently
 
-- **The petitioner asks to waive the fee.** The request is part of the packet. Issuing also generates the fee waiver order, and the judge signs it on the order page (**Sign an order on a request to waive court fees**). The clerk then waives the fee instead of taking payment (UC-04).
+- **The petitioner asks to waive the fee.** The request is part of the packet. Issuing also generates the fee waiver order, and the judge signs it on the order page (**Sign an order on a request to waive court fees**). The clerk enters the signed order and applies any granted relief to the covered fees (UC-04).
 - **The guard refuses the order.** For example, no appointee is named. The outcome is `rejected` with the reason, and the case stays *pending*. The judge corrects the order and signs again.
 - **The clerk returns the petition.** For example, the respondent's address is missing. `filing.return` with a reason sends the petitioner a notice. No case is opened and no case number is used.
 - **The respondent objects.** The objection is filed into the case and docketed, and the judge hears it at the hearing.

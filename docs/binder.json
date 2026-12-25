@@ -566,11 +566,11 @@
           ]
         },
         {
-          "title": "Requirement coverage: civil, criminal and traffic",
+          "title": "Requirement coverage for guardianship, civil, criminal and traffic",
           "type": "Markdown",
           "filename": "docs/requirements/coverage.md",
-          "description": "Which civil, criminal and traffic requirements are built, partly built or missing, with the evidence for each.",
-          "tags": ["civil", "criminal", "traffic", "coverage"]
+          "description": "Which guardianship, civil, criminal and traffic requirements are built, partly built or missing, with the evidence for each.",
+          "tags": ["guardianship", "civil", "criminal", "traffic", "coverage"]
         },
         {
           "title": "Civil requirements",
@@ -1246,6 +1246,13 @@
             "replicas",
             "read path"
           ]
+        },
+        {
+          "title": "0043. Check payment input before queuing and record the scope of a signed waiver",
+          "type": "Markdown",
+          "filename": "docs/adr/0043-payment-and-waiver-authority.md",
+          "description": "How the court limits payment data and ties fee adjustments to the signed decision, eligible fees and remaining award.",
+          "tags": ["ADR", "payments", "orders"]
         },
         {
           "title": "0042. Compute each report once, and show it as a dashboard or a listing",

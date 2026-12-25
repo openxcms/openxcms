@@ -64,3 +64,22 @@ func TestSubstituteFiduciary(t *testing.T) {
 		t.Errorf("%+v %+v", ended, next)
 	}
 }
+
+func TestDischarge(t *testing.T) {
+	c := withAppointment()
+	for _, day := range []string{"2027-03-15", "2027-03-17", "2027-03-16"} {
+		r, err := (Discharge{}).Run(engine.UseCaseInput{Case: c, Today: calendar.MustDate("2027-03-16"), Input: map[string]any{"order": map[string]any{"entryDate": day, "document": "dv-discharge"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if day != "2027-03-16" {
+			if r.Reject == "" {
+				t.Errorf("accepted %s", day)
+			}
+			continue
+		}
+		if len(r.Records) != 1 || r.Records[0].Value.(Appointment).Active(calendar.MustDate(day)) || !Appointments(c)[0].Until.IsZero() {
+			t.Fatalf("discharge: %+v", r)
+		}
+	}
+}

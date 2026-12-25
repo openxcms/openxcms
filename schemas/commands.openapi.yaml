@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: Workspace command API
-  version: 1.14.0
+  version: 1.15.0
 paths:
   /api/v1/commands:
     post:
       operationId: submitCommand
       description: >-
         If acceptance is uncertain, retry with the same requestId and identical content under the same submitting authority. The retry recovers the original result. Reusing the ID with different content produces a conflict outcome.
+        Since 1.15 payment.record rejects unexpected fields and apparent card numbers with HTTP 400 before enqueue.
+        Waivers require an entered grant covering the fee. Partial grants share a limit across eligible fees.
+        Assessment reversals require reversal of outstanding allocations and waivers first.
         Since 1.14 only filing.accept can supply filingId and reviewed filing data to the case engine.
         A filing task on an existing case shares its command partition. Retry a 503 after replica catch-up.
         Since 1.13 a clerk designates the active presiding judge with filing.assignJudge (opening filing before issuance)
@@ -59,7 +62,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: './command.v1.4.schema.json' }
+            schema: { $ref: './command.v1.5.schema.json' }
       responses:
         '202':
           description: Accepted for processing
@@ -210,10 +213,10 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: The submitting user's final result, as sent over the websocket
+          description: The submitting user's outcome. For reconciliationPending retain the same request ID until the receipt is reconciled.
           content:
             application/json:
-              schema: { $ref: './events.v1.7.schema.json#/$defs/commandOutcome' }
+              schema: { $ref: './events.v1.8.schema.json#/$defs/commandOutcome' }
         '202':
           description: Accepted and still processing
         '404':

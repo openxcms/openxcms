@@ -394,7 +394,11 @@ commands:
           type: choice
           label: Order granting the waiver
           required: true
-          optionsFrom: { pane: reading, rows: orders, value: "{document}", label: "{title} · {status}", empty: No order is entered on this case. A judge signs the fee waiver order first. }
+          optionsFrom: { pane: reading, rows: orders, value: "{document}", label: "{title} · {status} · {availableAmount|money}", empty: No entered waiver grant covers this balance. }
+        - name: amount
+          type: text
+          label: Amount to waive
+          hint: Leave blank to waive the available amount shown for this order.
   ledger.reverse:
     label: Reverse payment
     icon: return

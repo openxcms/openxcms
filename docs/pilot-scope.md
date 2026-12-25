@@ -1,6 +1,6 @@
 # Pilot scope
 
-The first release serves **Guardian & Conservatorship** at **one pilot court**, end to end, before any other practice area starts. [ADR 0008](adr/0008-pilot-scope.md) records why.
+The first release serves **Guardian & Conservatorship** at **one pilot court**, end to end. [ADR 0039](adr/0039-practice-expansion-alongside-the-pilot.md) permits parallel development of later practices while preserving that release order. [ADR 0008](adr/0008-pilot-scope.md) records why.
 
 ## The pilot path
 

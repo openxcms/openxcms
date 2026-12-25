@@ -17,6 +17,8 @@ func TestHomePageCallsToAction(t *testing.T) {
 		chromedp.Navigate(base+"/"),
 		chromedp.WaitVisible(`h1#hero-title`, chromedp.ByQuery),
 	)
+	// Scanning during the staggered fade captures transient text opacity.
+	run(t, ctx, chromedp.Poll(`[...document.querySelectorAll(".trail li")].every(e => getComputedStyle(e).opacity === "1")`, nil))
 	axeScan(t, ctx, "home page", "body")
 
 	var hrefs map[string]string
@@ -78,5 +80,7 @@ func TestHomePageOnAPhone(t *testing.T) {
 	if tap < 44 {
 		t.Errorf("hero buttons are %.0f px tall, under the 44 px touch target", tap)
 	}
+	// Scanning during the staggered fade captures transient text opacity.
+	run(t, ctx, chromedp.Poll(`[...document.querySelectorAll(".trail li")].every(e => getComputedStyle(e).opacity === "1")`, nil))
 	axeScan(t, ctx, "home page on a phone", "body")
 }

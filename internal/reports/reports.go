@@ -92,13 +92,14 @@ func (f *Facts) Merge(other Facts) {
 // rows. Total is how many rows there are; Rows holds at most the limit
 // asked for.
 type Result struct {
-	ID     string                      `json:"id"`
-	AsOf   time.Time                   `json:"asOf"`
-	Stats  map[string]any              `json:"stats"`
-	Series map[string][]map[string]any `json:"series"`
-	Rows   []map[string]any            `json:"rows"`
-	Total  int                         `json:"total"`
-	Shown  int                         `json:"shown"`
+	ReplayLSN string                      `json:"replayLSN,omitempty"`
+	ID        string                      `json:"id"`
+	AsOf      time.Time                   `json:"asOf"`
+	Stats     map[string]any              `json:"stats"`
+	Series    map[string][]map[string]any `json:"series"`
+	Rows      []map[string]any            `json:"rows"`
+	Total     int                         `json:"total"`
+	Shown     int                         `json:"shown"`
 }
 
 // Options say when and where a report is run.
@@ -785,14 +786,22 @@ func judgeWorkload(r *run) {
 // each with its next hearing.
 func guardianship(r *run) {
 	next := map[string]Hearing{}
+	within90, without := 0, 0
+	end := r.now.AddDate(0, 0, 90)
 	for _, h := range r.visibleHearings(func(h Hearing) bool { return !h.Start.Before(r.o.Now) && h.Status == "scheduled" }) {
+		c := r.cases[h.CaseID]
+		if c.Practice != "guardianship_conservatorship" || !r.active(c) {
+			continue
+		}
+		if h.Start.Before(end) {
+			within90++
+		}
 		if _, ok := next[h.CaseID]; !ok {
 			next[h.CaseID] = h
 		}
 	}
 	var active []Case
 	byStatus, byCounty := newCounter(), newCounter()
-	within90, without := 0, 0
 	for _, c := range r.f.Cases {
 		if c.Practice != "guardianship_conservatorship" || !r.active(c) {
 			continue
@@ -800,10 +809,8 @@ func guardianship(r *run) {
 		active = append(active, c)
 		byStatus.add(c.Status)
 		byCounty.add(c.County)
-		if h, ok := next[c.ID]; !ok {
+		if _, ok := next[c.ID]; !ok {
 			without++
-		} else if h.Start.Before(r.o.Now.AddDate(0, 0, 90)) {
-			within90++
 		}
 	}
 	r.res.Stats = map[string]any{"active": len(active), "hearings90": within90, "noHearing": without}

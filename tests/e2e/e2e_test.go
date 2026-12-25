@@ -354,7 +354,7 @@ func TestMessagesReferencesAndNotesAreInstant(t *testing.T) {
 
 func TestCommandOutcomeDelivery(t *testing.T) {
 	base := site(t, true)
-	for _, mode := range []string{"event-first", "acceptance-first", "disconnect"} {
+	for _, mode := range []string{"event-first", "acceptance-first", "disconnect", "reconcile"} {
 		t.Run(mode, func(t *testing.T) {
 			// Control delivery order at the browser boundary. Both transports
 			// still talk to the devserver, including the recovery GET.
@@ -372,7 +372,10 @@ func TestCommandOutcomeDelivery(t *testing.T) {
 				      releaseAcceptance();
 				      if (mode === 'event-first') return;
 				      e.stopImmediatePropagation();
-				      if (mode === 'disconnect') this.close();
+				      if (mode === 'reconcile') {
+				        const event = { ...JSON.parse(e.data), outcome: 'reconciliationPending' };
+				        this.onmessage({ data: JSON.stringify(event) });
+				      } else if (mode === 'disconnect') this.close();
 				      else window.deliver = () => this.onmessage(e);
 				    });
 				  }
@@ -398,6 +401,10 @@ func TestCommandOutcomeDelivery(t *testing.T) {
 				clickCommand(`#pane-queues-reading .detail-actions [data-command="task.assignToMe"]`),
 			)
 			eventually(t, ctx, "HTTP acceptance with server ID", `window.accepted && window.distinctIDs`, 3*time.Second)
+			if mode == "reconcile" {
+				eventually(t, ctx, "uncertain status keeps retry ID", `document.body.textContent.includes("Court staff must verify") && Object.keys(sessionStorage).some(k=> k.startsWith("natcms.workspace.request."))`, 3*time.Second)
+				return
+			}
 			if mode == "acceptance-first" {
 				eventually(t, ctx, "command pending before its outcome", `!!window.deliver && !document.querySelector('.status-pending').hasAttribute('hidden')`, time.Second)
 				run(t, ctx, chromedp.Evaluate(`window.deliver()`, nil))

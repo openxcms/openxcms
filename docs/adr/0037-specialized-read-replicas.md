@@ -25,7 +25,7 @@ The primary streams to a pool of replicas. Each has one job, its own database ro
 | Workspace, two or more | The API's staff and filer reads, live updates, and access checks | `OPENXCMS_REPLICA_URL` (`openxcms_reader`) | Low lag. Replay comes first: a query that blocks replay is cancelled (`max_standby_streaming_delay` small). Every read that carries a consistency token goes here. |
 | Public | The public API and portal | `OPENXCMS_PUBLIC_URL` (`openxcms_public`) | Sized for public traffic. May sit in its own network zone. Since [ADR 0040](0040-public-replica-by-logical-replication.md), a logical subscriber that holds only the public projection, not a physical copy. |
 | Reader | The external reader service | `OPENXCMS_EXTERNAL_URL` | May run outside the court's network. |
-| Reporting | Reports, exports, statistics, reconciliation | A reporting URL, added with the first report that needs it | Long queries may delay replay rather than be cancelled, so it may lag. It never serves a read that waits for an LSN. A report states the LSN or time it reflects. |
+| Reporting | Reports, exports, statistics, reconciliation | `OPENXCMS_REPORTING_URL` (`openxcms_reporting`) | Long queries may delay replay rather than be cancelled, so it may lag. It never serves a read that waits for an LSN. A report states the LSN or time it reflects. |
 | Synchronous standby | No one | None | Named in `synchronous_standby_names`, kept for promotion only. |
 
 Rules:
@@ -42,4 +42,4 @@ Rules:
 - Failover does not depend on a replica that is also serving queries.
 - Production runs at least five PostgreSQL servers for the court record: the primary, the standby, and three read replicas, with a second workspace replica for availability. Each needs monitoring of its replay lag, and the replica-lag metric is reported per replica.
 - The cloud mappings ([AWS](../cloud-aws.md), [Azure](../cloud-azure.md)) assign each replica to a managed service.
-- Still to build: per-replica lag metrics, and the reporting connection with the first report that needs it.
+- Still to build: per-replica lag metrics.

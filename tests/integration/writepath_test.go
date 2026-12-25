@@ -463,7 +463,7 @@ func TestPartitionTakeoverFencesTheStaleWorker(t *testing.T) {
 	if other, err := wp.proc.Take(wp.ctx, cmd.Partition); err != nil || other != nil {
 		t.Fatalf("a second processor leased a held partition: %v", err)
 	}
-	claimed, err := queue.Next(wp.ctx, wp.queue, old, "old")
+	claimed, err := queue.Next(wp.ctx, old, "old")
 	if err != nil {
 		t.Fatal(err)
 	}

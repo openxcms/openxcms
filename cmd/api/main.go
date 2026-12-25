@@ -4,7 +4,8 @@
 // environment (scripts/dev-db.sh env sets them in development):
 //
 //	OPENXCMS_QUEUE_API_URL  the queue database, as the API role
-//	OPENXCMS_REPLICA_URL    a replica
+//	OPENXCMS_REPLICA_URL    workspace replica
+//	OPENXCMS_REPORTING_URL  reporting replica
 //	OPENXCMS_OBJECTS        the object store directory (development)
 //	OPENXCMS_PUBLIC_URL     the public replica, which holds only the public projection (ADR 0040), as the public role
 //	OPENXCMS_OIDC_CLIENT_SECRET  the OIDC client's secret, with -auth oidc
@@ -113,6 +114,18 @@ func run(addr, base string, log *slog.Logger) error {
 	dir := objstore.Dir{Root: filepath.Clean(objects)}
 	cfg := api.Config{Now: func() time.Time { return time.Now().Add(*clockShift) }, Queue: q, Replica: replica, Staging: dir, Objects: dir, Forms: lib,
 		Auth: api.DevSessions{Replica: replica}, Base: base, Log: log}
+	reportURL := os.Getenv("OPENXCMS_REPORTING_URL")
+	if reportURL == "" {
+		if os.Getenv("OPENXCMS_ENV") != "DEV" {
+			return errors.New("set OPENXCMS_REPORTING_URL for reports")
+		}
+		reportURL = replicaURL
+	}
+	cfg.Reporting, err = store.OpenReplica(ctx, reportURL, store.Options{})
+	if err != nil {
+		return err
+	}
+	defer cfg.Reporting.Pool.Close()
 	if *authMode == "oidc" {
 		redirect, err := url.Parse(*oidcRedirect)
 		if err != nil || redirect.Scheme != "https" || redirect.Path != base+"/api/v1/auth/callback" {

@@ -233,3 +233,29 @@ func TestConfigurationService(t *testing.T) {
 		t.Errorf("after signing out: %d", code)
 	}
 }
+
+func TestConcurrentFirstConfigurationSave(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	st := configStore(t, ctx)
+	it := st.Catalog.Item("primary")
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for i := range 2 {
+		go func() {
+			<-start
+			_, err := st.Apply(ctx, it, configarea.Who{UserID: configManager, Name: "Example Manager"}, configarea.Save{
+				RequestID: fmt.Sprintf("initial-%d", i), Reason: "Size the replica", Changes: []configarea.Change{{Key: "wal_limit.public-replica", Value: float64(4096 * (i + 1))}},
+			})
+			results <- err
+		}()
+	}
+	close(start)
+	a, b := <-results, <-results
+	if a != nil {
+		a, b = b, a
+	}
+	if a != nil || !errors.Is(b, configarea.ErrConflict) {
+		t.Fatalf("expected one save and one conflict, got %v and %v", a, b)
+	}
+}

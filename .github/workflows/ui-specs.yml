@@ -1,5 +1,9 @@
 name: Clerk workspace
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "24 4 * * 6"
 permissions:
   contents: read
 jobs:
@@ -17,7 +21,7 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
           go vet ./...
-      - run: go test ./internal/... ./ui/...
+      - run: go test ./internal/... ./cmd/... ./ui/... ./schemas
       - name: Validate case type definitions and run their scenarios
         run: |
           go run ./cmd/defsim -check $(ls definitions/examples/*.yaml | grep -v '\.scenario\.yaml$')
@@ -28,11 +32,57 @@ jobs:
         run: |
           go run ./cmd/splashgen -check
           go run ./cmd/demogen -check
+  database-and-browser:
+    runs-on: ubuntu-24.04
+    env:
+      OPENXCMS_ENV: DEV
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Provision six PostgreSQL 19 development clusters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          # Reserve ports 5433–5438 for the six clusters that the tests create.
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+          sudo apt-get install -y postgresql-19 fonts-dejavu-core
+          sudo env PATH="$PATH" OPENXCMS_ENV=DEV scripts/dev-db.sh create
       - name: Install accessibility scanner
         run: npm install --prefix "$RUNNER_TEMP/axe" --no-save --ignore-scripts axe-core@4.10.3
-      - name: Test the generated clerk UI in Chrome
+      - name: Test the write path, browser and accessibility without skips
+        shell: bash
         run: |
+          source <(sudo scripts/dev-db.sh env | grep '^export OPENXCMS_TEST_')
+          for setting in DATABASE_URL REPLICA_URL QUEUE_URL ANNOTATION_URL CONFIG_URL PUBLIC_URL PUBLICATION_SOURCE; do
+            key="OPENXCMS_TEST_$setting"
+            test -n "${!key:?missing test database setting}"
+          done
           export OPENXCMS_CHROME="$(command -v google-chrome)"
           test -x "$OPENXCMS_CHROME"
           export OPENXCMS_AXE="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
-          go test ./tests/e2e/
+          test -s "$OPENXCMS_AXE"
+          go test -p 1 -timeout 20m -v -count=1 ./tests/integration ./tests/e2e | tee "$RUNNER_TEMP/tests.log"
+          if grep -q -- '--- SKIP:' "$RUNNER_TEMP/tests.log"; then exit 1; fi
+      - name: Rehearse synchronous promotion and restore
+        if: github.event_name == 'schedule'
+        run: PATH="/usr/lib/postgresql/19/bin:$PATH" scripts/test-recovery.sh
+  extended:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      OPENXCMS_ENV: DEV
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./internal/... ./ui/...
+      - run: go test -run '^$' -bench BenchmarkCaseload -benchmem ./internal/reports
+      - name: Exercise input parsers
+        run: |
+          go test -run '^$' -fuzz '^FuzzCanonicalBody$' -fuzztime 1m -fuzzminimizetime 200x ./internal/queue
+          go test -run '^$' -fuzz '^FuzzVerify$' -fuzztime 1m -fuzzminimizetime 200x ./internal/oidc
+          go test -run '^$' -fuzz '^FuzzPaymentBoundary$' -fuzztime 1m -fuzzminimizetime 200x ./internal/api

@@ -162,6 +162,11 @@ func (s *Store) Apply(ctx context.Context, it *Item, who Who, save Save) (uuid.U
 	case !errors.Is(err, pgx.ErrNoRows):
 		return uuid.Nil, err
 	}
+	// A default setting has no config_value row to lock. Serialize
+	// saves per item, including the first edit and multi-setting saves.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(1, hashtext($1))`, it.ID); err != nil {
+		return uuid.Nil, err
+	}
 	set, now, changed := uuid.New(), s.now(), 0
 	seen := map[string]bool{}
 	for _, c := range save.Changes {

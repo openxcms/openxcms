@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
 // Orders and money in the workspace (ADR 0031, ADR 0032): who is offered
@@ -44,11 +45,17 @@ func TestSignOrderPageAndPaymentDialog(t *testing.T) {
 	eventually(t, judge, "the draft message", `document.querySelector('#packet-GC-ORDER-PACKET').textContent.includes('draft could not be loaded')`, 3*time.Second)
 	axeScan(t, judge, "order page", "#packet-GC-ORDER-PACKET")
 
-	// The clerk's payment dialog, on an account with a balance.
+	// The clerk's payment dialog, including its field labels, on an account with a balance.
 	openView(t, clerk, "payments")
 	eventually(t, clerk, "accounts listed", `!!document.querySelector('#pane-payments-list .row[data-id="a-3"]')`, 3*time.Second)
 	run(t, clerk, chromedp.Click(`#pane-payments-list .row[data-id="a-3"]`, chromedp.ByQuery))
 	eventually(t, clerk, "account open", `document.querySelector('#pane-payments-reading').textContent.includes('Ledger')`, 3*time.Second)
+	run(t, clerk,
+		clickCommand(`#pane-payments-reading [data-command="fee.waive"]`),
+		chromedp.WaitVisible(`.dialog-form input[name="amount"]`, chromedp.ByQuery))
+	axeScan(t, clerk, "waiver dialog", ".dialog")
+	run(t, clerk, chromedp.KeyEvent(kb.Escape))
+	eventually(t, clerk, "waiver dialog closed", `!document.querySelector('.dialog-form')`, 2*time.Second)
 	run(t, clerk,
 		clickCommand(`#pane-payments-reading [data-command="payment.record"]`),
 		chromedp.WaitVisible(`.dialog-form`, chromedp.ByQuery))

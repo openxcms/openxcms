@@ -1,4 +1,11 @@
 {
+  "Amount to waive": "Monto que se eximirá",
+  "No entered waiver grant covers this balance.": "Ninguna orden de exención registrada cubre este saldo.",
+  "Leave blank to waive the available amount shown for this order.": "Deje el campo en blanco para eximir el monto disponible que se muestra para esta orden.",
+  "Maximum total in dollars for a partial waiver": "Total máximo en dólares para una exención parcial",
+  "Enter a limit only for a partial grant. A grant covers the named petitioner's existing fees on this case.": "Ingrese un límite solo para una exención parcial. La exención cubre las tasas existentes del solicitante indicado en este caso.",
+  "Submission awaiting verification": "Presentación pendiente de verificación",
+  "Court staff must verify the outcome. Do not submit a new request.": "El personal del tribunal debe verificar el resultado. No presente una solicitud nueva.",
   "Presiding judge": "Juez titular",
   "Assign": "Asignar",
   "Assign presiding judge": "Asignar juez titular",

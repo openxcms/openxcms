@@ -75,7 +75,7 @@ func TestAttachmentsAreVerifiedBeforeFiling(t *testing.T) {
 	run(t, ctx, chromedp.Focus(state("not really.pdf")+`.querySelector('.att-remove')`, chromedp.ByJSPath), chromedp.KeyEvent("\r"))
 	eventually(t, ctx, "removed", `!`+state("not really.pdf")+` && document.querySelectorAll('`+att+` .attachment').length === 1`, 2*time.Second)
 	run(t, ctx,
-		chromedp.SetValue(state("Physician declaration.pdf")+`.querySelector('.att-title')`, "", chromedp.ByJSPath),
+		chromedp.Evaluate(state("Physician declaration.pdf")+`.querySelector('.att-title').select()`, nil),
 		chromedp.SendKeys(state("Physician declaration.pdf")+`.querySelector('.att-title')`, "Physician's declaration", chromedp.ByJSPath),
 	)
 	axeScan(t, ctx, "attachments verified", att)

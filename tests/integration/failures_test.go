@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"openxcms/internal/processor"
 	"openxcms/internal/queue"
@@ -81,8 +82,59 @@ func TestAmbiguousCommitStaysForReconciliation(t *testing.T) {
 	if s := wp.status(t, after.ID); s.State != "rejected" {
 		t.Errorf("the partition did not move on: %+v", s)
 	}
+	actor := wp.client(t, startAPI(t, wp), celia)
+	var outcome map[string]any
+	if code := actor.do("GET", "/commands/"+cmd.ID.String(), "", nil, &outcome); code != 200 || outcome["outcome"] != "reconciliationPending" {
+		t.Fatalf("ambiguous commit: HTTP %d, %v", code, outcome)
+	}
 	if n, _ := queue.Purge(wp.ctx, wp.queue, 0); n != 1 {
 		t.Errorf("purged %d; the dead command must stay", n)
+	}
+}
+
+// A claim on another queue connection may still hold the head row
+// when the new owner takes over. Skip the partition, never the head.
+func TestLockedHeadDuringTakeover(t *testing.T) {
+	wp := newWritePath(t)
+	id := uuid.New()
+	first, err := wp.submit(t, celia, "first", id, wp.packet(t, "GC-PETITION-PACKET"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := wp.submit(t, celia, "second", id, wp.packet(t, "GC-PETITION-PACKET"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := wp.proc.Take(wp.ctx, first.Partition)
+	if err != nil || a == nil {
+		t.Fatal(err)
+	}
+	defer a.Release(wp.ctx)
+	tx, err := wp.queue.Pool.Begin(wp.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(wp.ctx)
+	if _, err = tx.Exec(wp.ctx, "SELECT FROM command_status WHERE command_id=$1 FOR UPDATE", first.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.Release(wp.ctx)
+	b, err := wp.proc.Take(wp.ctx, first.Partition)
+	if err != nil || b == nil {
+		t.Fatal(err)
+	}
+	defer b.Release(wp.ctx)
+	if _, err := queue.Next(wp.ctx, b, "B"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("locked head skipped: %v", err)
+	}
+	if err := tx.Rollback(wp.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := wp.proc.Drain(wp.ctx, b); err != nil || n != 2 {
+		t.Fatalf("drain: %d %v", n, err)
+	}
+	if wp.status(t, first.ID).State != "committed" || wp.status(t, second.ID).State != "rejected" {
+		t.Error("filings out of order")
 	}
 }
 
@@ -135,7 +187,7 @@ func TestStaleWorkerWithAnOpenPrimaryTransaction(t *testing.T) {
 			if err != nil || a == nil {
 				t.Fatal(err)
 			}
-			claimed, err := queue.Next(wp.ctx, wp.queue, a, "A")
+			claimed, err := queue.Next(wp.ctx, a, "A")
 			if err != nil {
 				t.Fatal(err)
 			}

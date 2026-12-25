@@ -194,7 +194,7 @@ func (c *checker) field(fp string, fd *Field) {
 
 func (c *checker) packet(l *Library, p *Packet) {
 	path := "packet " + p.Code
-	if p.PacketSpec < 1 || p.PacketSpec > 7 {
+	if p.PacketSpec < 1 || p.PacketSpec > 8 {
 		c.fail(path, "unsupported packetSpec")
 	}
 	if p.RequireAssignedJudge && (p.PacketSpec < 6 || len(p.Issues) == 0 || p.Order != nil) {
@@ -488,6 +488,20 @@ func (c *checker) orderPacket(l *Library, p *Packet, path string) {
 	}
 	if p.Filer != KeyJudge || !slices.ContainsFunc(f.AllFields(), func(fd *Field) bool { return fd.Shared == KeyJudge }) {
 		c.fail(path+".filer", "an order's filer is the signing judicial officer, %s, a shared key of its form", KeyJudge)
+	}
+	if w := o.Waiver; w != nil {
+		d, ok := f.Field(w.Decision)
+		a, aok := f.Field(w.Applicant)
+		limit, lok := f.Field(w.Limit)
+		if p.PacketSpec < 8 || !reID.MatchString(w.PayerKey) || !ok || d.Type != "choice" || !aok || a.Type != "text" || !lok || limit.Type != "money" {
+			c.fail(path+".order.waiver", "needs packetSpec 8, a payer key, decision choice, applicant text and money limit")
+		} else {
+			for _, v := range []string{"granted", "granted_partly", "denied"} {
+				if !slices.ContainsFunc(d.Options, func(opt Option) bool { return opt.Value == v }) {
+					c.fail(path+".order.waiver", "missing decision %s", v)
+				}
+			}
+		}
 	}
 	if o.Event != "" && !reEngineCode.MatchString(o.Event) {
 		c.fail(path+".order.event", "must be an event code")

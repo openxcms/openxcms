@@ -40,9 +40,9 @@ The guardianship pilot needs filing fees, fee waivers, and payments. Restitution
 
 - **Ledger.** `internal/ledger` holds balanced transactions of signed lines: a debit is positive. The accounts are `receivable` per obligation, `cash.undeposited`, `unapplied` per payment, `revenue.fees`, and `waived.fees`. A deferred trigger checks the balance at commit, and triggers refuse UPDATE and DELETE on every ledger table. Balances are the views `obligation_balance` and `payment_unapplied`.
 - **Fees.** Fees come from the fee schedule (`definitions/fee-schedule.yaml`, fictional; real ones live in configuration packs). Accepting a petition assesses its first paper fee against the filer. `fee.assess` books other fees.
-- **Waivers.** `fee.waive` reduces an obligation by a `waiver` transaction that references an order entered on the case.
-- **Payments.** `payment.record` takes cash, check, money order, or card (the processor's result only), issues a receipt `R-YYYY-NNNNNN`, and applies the payment. Any excess stays unapplied for the payer. A processor transaction ID makes one receipt, however often it is replayed.
-- **Reversals.** `ledger.reverse` negates a transaction. Reversing a payment first reverses its allocations, as for a returned check.
+- **Waivers.** Under [ADR 0043](adr/0043-payment-and-waiver-authority.md), an entered grant covers only the obligations selected at signing. Both renditions share any partial award. A denial, a docket attachment or an older order without a recorded grant cannot authorize an adjustment.
+- **Payments.** `payment.record` takes cash, check, money order, or card (the processor's result only), issues a receipt `R-YYYY-NNNNNN`, and applies the payment. Before enqueueing, the API rejects unexpected payment fields and apparent card numbers. Any excess stays unapplied for the payer. A processor transaction ID makes one receipt, however often it is replayed.
+- **Reversals.** `ledger.reverse` negates a transaction. Reversing a payment first reverses its allocations, as for a returned check. Before reversing an assessment, reverse every allocation and waiver against that fee.
 - **In the workspace.** The Payments view lists the write path's accounts in the fees ledger, with each account's ledger and the Record payment, Waive fee, and Reverse payment dialogs. A case's detail lists its fees.
 
 **Still to come:** reconciliation with the processor and bank, deposits, refunds, applying unapplied money elsewhere, the processor integration, and money held for others.

@@ -230,4 +230,26 @@ func TestCaseThroughTheWritePath(t *testing.T) {
 	if err := r.QueryRow(ctx, `SELECT trace::text FROM deadline WHERE case_id = $1`, caseID).Scan(&trace); err != nil || !strings.Contains(trace, "+12 months") {
 		t.Errorf("trace %s %v", trace, err)
 	}
+	done := event(rosaU, "discharge", 3, map[string]any{"order": map[string]any{"signed": true, "entryDate": "2028-05-03", "document": wp.document(t, "discharge-order")}}, "2028-05-03 10:00")
+	if done.State != "committed" {
+		t.Fatal(done)
+	}
+	wp.waitReplica(t, done.CommitLSN)
+	if n := wp.count(t, r, "SELECT count(*) FROM gc_appointment JOIN court_case USING(case_id) WHERE case_id=$1 AND state='closed' AND effective @> '2028-06-01'::date", caseID); n != 0 {
+		t.Errorf("closed case, active appointments %d", n)
+	}
+	later := wp.run(t, rosaU, "docket.addEntry", caseID.String(), map[string]any{"caseId": caseID}, map[string]string{"text": "Fictional note"}, pacific("2028-06-02 10:00"))
+	if later.State != "committed" {
+		t.Fatal(later)
+	}
+	wp.waitReplica(t, later.CommitLSN)
+	wp.apiNow = func() time.Time { return pacific("2028-06-03 10:00") }
+	clerk := wp.client(t, startAPI(t, wp), rosaU)
+	var report struct{ Rows []map[string]any }
+	if s := clerk.do("GET", "/reports/timeToDisposition", "", nil, &report); s != 200 || len(report.Rows) != 1 {
+		t.Fatalf("report status %d rows %d", s, len(report.Rows))
+	}
+	if date := report.Rows[0]["disposed"]; date != "2028-05-03" {
+		t.Errorf("disposition changed to %v", date)
+	}
 }

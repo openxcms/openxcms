@@ -58,10 +58,11 @@ func TestPetitionSelectionAndPresidingAssignment(t *testing.T) {
 				t.Fatal(opened)
 			}
 			var detail struct {
-				CaseType, Judge string
-				Parties         []struct{ Role string }
+				CaseType, Judge   string
+				DefinitionVersion int
+				Parties           []struct{ Role string }
 			}
-			if code := clerk.do("GET", "/cases/"+caseID, "", nil, &detail); code != 200 || detail.CaseType != d.CaseType.Title || detail.Judge != "Daniel Whitfield" || !slices.ContainsFunc(detail.Parties, func(p struct{ Role string }) bool { return p.Role == tc.role }) {
+			if code := clerk.do("GET", "/cases/"+caseID, "", nil, &detail); code != 200 || detail.DefinitionVersion != d.Version.Number || detail.CaseType != d.CaseType.Title || detail.Judge != "Daniel Whitfield" || !slices.ContainsFunc(detail.Parties, func(p struct{ Role string }) bool { return p.Role == tc.role }) {
 				t.Fatalf("case %d %+v", code, detail)
 			}
 			var draft struct{ Values map[string]json.RawMessage }

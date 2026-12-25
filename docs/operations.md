@@ -14,6 +14,16 @@
 | Object storage | Document bytes | Object lock (WORM) enabled. |
 | `api`, `processor`, `delivery` | Stateless | Scale horizontally. Processors coordinate through partition advisory locks. |
 
+## Report routing
+
+Set `OPENXCMS_REPORTING_URL` to the reporting replica with its own read-only role. The API requires this setting outside DEV. Development uses the streaming replica for both pools. The [reports guide](reports.md) describes how a consistency token changes the route.
+
+## Verification
+
+Pull requests run database and browser tests against six disposable clusters. The weekly [workflow](../.github/workflows/ui-specs.yml) adds race detection, fuzzing, a caseload benchmark and a [recovery drill](../scripts/test-recovery.sh). Run the drill as an unprivileged user from the repository root with PostgreSQL 19 on PATH and `OPENXCMS_ENV=DEV`. It builds private clusters, checks synchronous replication, stops each writer abruptly, promotes the standby and restores a logical backup. It checks a fictional command and receipt independently. Production still needs coordinated recovery, fencing, point-in-time restore and verification of the public subscription.
+
+A queue command with exhausted attempts is reported to its submitter as `reconciliationPending`. Preserve its request ID. Staff must verify the receipt by authority and request ID before deciding whether the operation succeeded. The queue error alone cannot establish that.
+
 ## Open work before enabling production writes
 
 The development server still keeps command results in memory, but the write path itself is built: `cmd/api`, the queue database, `cmd/processor`, the outbox handoff, and `cmd/delivery`. `tests/integration` covers each row below except standby promotion, which still needs synchronous standbys and a fenced promotion procedure: see `failures_test.go`, `writepath_test.go`, and `api_test.go`. Processors use the fencing design described below. A single primary transaction covers the case change, event, effects, audit entry, and outbox rows. A lost connection during `COMMIT` leaves the outcome unknown to the caller. The queue can still show a pending command after the primary has committed. [Primary transaction](adr/0002-command-processor-owns-the-primary.md) · [Queue](adr/0003-postgresql-command-queue.md) · [Outbox](adr/0005-outbox-delivered-through-queue-database.md)

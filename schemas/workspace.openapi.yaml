@@ -1,0 +1,442 @@
+openapi: 3.1.0
+info:
+  title: Workspace records, calendars, intake, annotations and events
+  version: 1.0.0
+  description: >-
+    Same-origin authenticated workspace sessions. Readable records depend on the caller's
+    current roles and disclosure rules. A restricted detail requiring an audit is withheld
+    if the audit cannot be queued. Record IDs are opaque strings. Lists can be empty.
+paths:
+  /api/v1/bookmarks:
+    get:
+      operationId: listBookmarks
+      summary: Visible bookmarks belonging to the signed-in user
+      responses:
+        '200':
+          description: Visible bookmarks belonging to the signed-in user
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tile' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/calendars:
+    get:
+      operationId: listCalendarSessions
+      summary: Visible calendar sessions and their scheduled hearing counts
+      responses:
+        '200':
+          description: Visible calendar sessions and their scheduled hearing counts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/calendars/{id}/settings:
+    get:
+      operationId: listSettings
+      summary: Visible hearings for this calendar session
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Visible hearings for this calendar session
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Hearing' } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/cases/{id}:
+    get:
+      operationId: readWorkspaceCase
+      summary: Case detail with authorized docket, deadlines, orders, and financial data
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Case detail with authorized docket, deadlines, orders, and financial data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/cases/{id}/history:
+    get:
+      operationId: caseHistory
+      summary: Visible case changes
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Visible case changes
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Change' } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/conversations:
+    get:
+      operationId: listConversations
+      summary: Available conversations with unread counts
+      responses:
+        '200':
+          description: Available conversations with unread counts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/conversations/court-notices:
+    get:
+      operationId: courtNotices
+      summary: Court notices in date order. Opening marks them seen when annotation storage is configured.
+      responses:
+        '200':
+          description: Court notices in date order. Opening marks them seen when annotation storage is configured.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/dashboard/flags:
+    get:
+      operationId: dashboardFlags
+      summary: Flags on visible records
+      responses:
+        '200':
+          description: Flags on visible records
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tile' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/dashboard/annotations:
+    get:
+      operationId: dashboardAnnotations
+      summary: Recent annotations on visible records
+      responses:
+        '200':
+          description: Recent annotations on visible records
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tile' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/dashboard/changes:
+    get:
+      operationId: dashboardChanges
+      summary: Recent changes to annotated records
+      responses:
+        '200':
+          description: Recent changes to annotated records
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tile' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/events:
+    get:
+      operationId: workspaceEvents
+      summary: Same-origin WebSocket. Send subscribe messages and receive the server events defined by events.v1.8.schema.json.
+      responses:
+        '101': { description: Switched to the events WebSocket }
+        '401': { description: Sign in required }
+  /api/v1/filings/{id}/items/{n}:
+    get:
+      operationId: viewFilingItem
+      summary: Render a stored form as SVG or display the submitted document inline
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: n, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Render a stored form as SVG or display the submitted document inline
+          content:
+            '*/*': { schema: { type: string, format: binary } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/filings/{id}/items/{n}/file:
+    get:
+      operationId: downloadFilingItem
+      summary: Download original stored bytes with a digest and attachment filename
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: n, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Download original stored bytes with a digest and attachment filename
+          content:
+            '*/*': { schema: { type: string, format: binary } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/hearing-week:
+    get:
+      operationId: readHearingWeek
+      summary: Seven calendar days starting with week, defaulting to Monday of the current week
+      parameters:
+        - { in: query, name: week, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Seven court days on the calendar starting with week, defaulting to Monday of the current week
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Week' }
+        '400': { description: Invalid date }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/hearings/{id}:
+    get:
+      operationId: readHearing
+      summary: Hearing with case caption and number
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Hearing with case caption and number
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hearing' }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/hearings/{id}/history:
+    get:
+      operationId: hearingHistory
+      summary: Changes to this hearing
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Changes to this hearing
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Change' } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/notices:
+    get:
+      operationId: unreadNotices
+      summary: Combined unseen count for notes and court notices
+      responses:
+        '200':
+          description: Combined unseen count for notes and court notices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unread' }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/parties/{id}:
+    get:
+      operationId: readParty
+      summary: Party and cases visible to the viewer
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Party and cases visible to the viewer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Party' }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/queues:
+    get:
+      operationId: listQueues
+      summary: Work queues with visible filing counts
+      responses:
+        '200':
+          description: Work queues with visible filing counts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/queues/{id}/tasks:
+    get:
+      operationId: listQueueTasks
+      summary: Waiting filings, newest first
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Waiting filings, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/search:
+    get:
+      operationId: workspaceSearch
+      summary: Prefix matches on each word, optionally restricted by record kind
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 200 } }
+        - { in: query, name: kind, schema: { enum: [case, party, task] } }
+      responses:
+        '200':
+          description: Prefix matches on each word, optionally restricted by record kind
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Hit' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/tasks/{id}:
+    get:
+      operationId: readTask
+      summary: Filing review task, including visible items and review history
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Filing review task, including visible items and review history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+components:
+  schemas:
+    Tile:
+      type: object
+      required: [title, at, icon]
+      properties:
+        title: { type: string }
+        at: { type: string, format: date-time }
+        icon: { type: string }
+        id: { type: string }
+        kind: { type: string }
+        text: { type: string }
+        caseId: { type: string }
+        unseen: { type: boolean }
+        table: { type: string }
+        row: { type: string }
+        group: { type: string }
+    Count:
+      type: object
+      required: [id, label, count]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        count: { type: integer }
+        icon: { type: string }
+    Hearing:
+      type: object
+      required: [id, caseId, hearingType, start, courtroom, officer, status, statusLabel]
+      properties:
+        id: { type: string }
+        caseId: { type: string }
+        hearingType: { type: string }
+        start: { type: string, format: date-time }
+        courtroom: { type: string }
+        officer: { type: string }
+        status: { type: string }
+        statusLabel: { type: string }
+        caseNumber: { type: string }
+        caseCaption: { type: string }
+    Case:
+      type: object
+      required: [id, caseNumber, caption, state, revision, definitionVersion, confidential, sealed, docket, parties, deadlines, hearings, orders, fees]
+      properties:
+        id: { type: string }
+        caseNumber: { type: string }
+        caption: { type: string }
+        state: { type: string }
+        revision: { type: integer }
+        definitionVersion: { type: integer }
+        confidential: { type: boolean }
+        sealed: { type: boolean }
+        docket: { type: array, items: {} }
+        parties: { type: array, items: {} }
+        deadlines: { type: array, items: {} }
+        hearings: { type: array, items: { $ref: '#/components/schemas/Hearing' } }
+        orders: { type: array, items: {} }
+        fees: { type: array, items: {} }
+    Change:
+      type: object
+      required: [at, user, what]
+      properties:
+        at: { type: string, format: date-time }
+        user: { type: string }
+        what: { type: string }
+    Conversation:
+      type: object
+      required: [id, label, kind, icon, unread]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        kind: { type: string }
+        icon: { type: string }
+        unread: { type: integer }
+    Thread:
+      type: object
+      required: [title, subtitle, messages]
+      properties:
+        title: { type: string }
+        subtitle: { type: string }
+        messages: { type: array, items: { $ref: '#/components/schemas/Message' } }
+    Message:
+      type: object
+      required: [author, text, sentAt, mine, references]
+      properties:
+        author: { type: string }
+        text: { type: string }
+        sentAt: { type: string, format: date-time }
+        mine: { type: boolean }
+        references: { type: array, items: {} }
+    Week:
+      type: object
+      required: [week, items]
+      properties:
+        week: { type: string, format: date }
+        items: { type: array, items: { $ref: '#/components/schemas/Hearing' } }
+    Unread:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer }
+    Party:
+      type: object
+      required: [id, name, caseCount, cases]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        caseCount: { type: integer }
+        cases: { type: array, items: {} }
+    Task:
+      type: object
+      required: [id, title, status, caseNumber, caseCaption, summary, due, confidential, reviewState, issueState]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        status: { type: string }
+        caseNumber: { type: string }
+        caseCaption: { type: string }
+        summary: { type: string }
+        due: { type: string, format: date }
+        confidential: { type: boolean }
+        reviewState: { type: string }
+        issueState: { type: string }
+    TaskDetail:
+      type: object
+      required: [id, title, status, items, receipt, receivedAt, history, assignee, reviewLabel]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        status: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/Item' } }
+        receipt: { type: string }
+        receivedAt: { type: string, format: date-time }
+        history: { type: array, items: {} }
+        assignee: { type: string }
+        reviewLabel: { type: string }
+    Item:
+      type: object
+      required: [position, kind, title, review, document, file, sha256, size, fileName]
+      properties:
+        position: { type: integer }
+        kind: { type: string }
+        title: { type: string }
+        review: { type: string }
+        document: { type: string }
+        file: { type: string }
+        sha256: { type: string }
+        size: { type: integer }
+        fileName: { type: string }
+    Hit:
+      type: object
+      required: [kind, id, title, subtitle, icon, kindLabel]
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        icon: { type: string }
+        kindLabel: { type: string }
+        caseId: { type: string }

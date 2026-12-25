@@ -462,7 +462,7 @@ func TestRecordChangesGoToSubscribers(t *testing.T) {
 	daniel.subscribe("queues/reading", "task/t-103")
 	note("n-2")
 	ev := daniel.wait("task changed", recordChangedHas("task/t-103"))
-	eventSchema, err := jsonschema.Compile("../../schemas/events.v1.7.schema.json")
+	eventSchema, err := jsonschema.Compile("../../schemas/events.v1.8.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -756,14 +756,14 @@ func TestCommandContractWithConcurrentRetries(t *testing.T) {
 		"target": map[string]any{"list": testData.Cases[0].ID},
 		"input":  map[string]any{"table": "court_case", "text": "One note"},
 	}
-	schema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
+	schema, err := jsonschema.Compile("../../schemas/command.v1.5.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := schema.Validate(submission); err != nil {
 		t.Fatal(err)
 	}
-	eventSchema, err := jsonschema.Compile("../../schemas/events.v1.7.schema.json")
+	eventSchema, err := jsonschema.Compile("../../schemas/events.v1.8.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

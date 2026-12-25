@@ -41,11 +41,12 @@ type Authenticator interface {
 type Config struct {
 	// Now is the court's clock; nil means time.Now. Development moves it
 	// with the processor's (cmd/api -clock-shift), so "this week" agrees.
-	Now     func() time.Time
-	Queue   *store.Queue
-	Replica *store.Replica
-	Staging objstore.Staging
-	Auth    Authenticator
+	Now       func() time.Time
+	Queue     *store.Queue
+	Replica   *store.Replica
+	Reporting *store.Replica // long reads, without a consistency-token wait (ADR 0037)
+	Staging   objstore.Staging
+	Auth      Authenticator
 	// Base is the path prefix the API is served under, such as /workspace.
 	Base string
 	// ReadWait bounds how long a read waits for the replica to reach the
@@ -99,6 +100,9 @@ const (
 
 // New builds the API.
 func New(cfg Config) *Server {
+	if cfg.Reporting == nil {
+		cfg.Reporting = cfg.Replica
+	}
 	if cfg.ReadWait <= 0 {
 		cfg.ReadWait = 2 * time.Second
 	}
@@ -156,7 +160,7 @@ func fail(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// wireCommand is a command as the client sends it (command.v1.4 schema).
+// wireCommand is a command as the client sends it (command.v1.5 schema).
 type wireCommand struct {
 	Type      string            `json:"type"`
 	RequestID string            `json:"requestId"`
@@ -360,6 +364,10 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "input must be an object")
 		return
 	}
+	if c.Type == "payment.record" && !safePayment(c.Input) {
+		fail(w, http.StatusBadRequest, "Invalid payment fields. Use only the payment processor's result.")
+		return
+	}
 	if c.Type == auditReadType {
 		fail(w, http.StatusBadRequest, "audit.read is recorded by the API itself")
 		return
@@ -477,7 +485,7 @@ func correlation(r *http.Request) string {
 	return uuid.NewString()
 }
 
-// Outcome is the commandOutcome event (events.v1.7 schema).
+// Outcome is the commandOutcome event (events.v1.8 schema).
 type Outcome struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
@@ -501,12 +509,12 @@ func conflictOutcome(id string) Outcome {
 	return Outcome{Type: "commandOutcome", CommandID: id, Outcome: "conflict", Reason: "This request ID was already used with different content."}
 }
 
-// outcomeEvent describes a finished command for its submitter. A dead
-// command did not change the court record; staff reconcile it.
+// A lost commit acknowledgment can leave a committed command dead in
+// the queue. Only the primary receipt can establish its final outcome.
 func outcomeEvent(st queue.Status) Outcome {
 	o := Outcome{Type: "commandOutcome", CommandID: st.CommandID.String(), Outcome: st.State, Reason: st.Reason, LSN: st.CommitLSN}
 	if st.State == "dead" {
-		o.Outcome, o.Reason = "rejected", "The court could not complete this request. Court staff have been notified and will follow up."
+		o.Outcome, o.Reason = "reconciliationPending", "Court staff must verify the outcome. Do not submit a new request."
 	}
 	var r struct {
 		FilingID, Receipt, Caption, CaseID, CaseNumber, UserID, OrderID string

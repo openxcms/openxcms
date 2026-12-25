@@ -31,7 +31,7 @@ function commandClient(api, onEvent = () => {}, onReconnect = () => {}) {
 
   function isOutcome(ev) {
     return ev?.type === 'commandOutcome' && typeof ev.commandId === 'string' &&
-      ['committed', 'rejected', 'conflict'].includes(ev.outcome);
+      ['committed', 'rejected', 'conflict', 'reconciliationPending'].includes(ev.outcome);
   }
 
   async function reconcile(id) {

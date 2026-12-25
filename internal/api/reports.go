@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -35,8 +34,14 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if !s.consistent(w, r) {
-		return
+	// Explicit read-your-write requests must stay on the workspace
+	// replica. Ordinary dashboard loads use the reporting connection.
+	db := s.cfg.Reporting
+	if r.Header.Get("X-Consistency-Token") != "" {
+		if !s.consistent(w, r) {
+			return
+		}
+		db = s.cfg.Replica
 	}
 	v, err := s.viewer(ctx, r)
 	if err != nil {
@@ -47,12 +52,33 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "reports are for court staff")
 		return
 	}
+	tx, err := db.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	var replay string
+	var zone string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(pg_last_wal_replay_lsn()::text,''), COALESCE((SELECT time_zone FROM court ORDER BY court_id LIMIT 1),'UTC')`).Scan(&replay, &zone); err != nil {
+		s.readFailed(w, err)
+		return
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
 	facts := reports.Facts{}
 	if v.staff() {
-		if facts, err = s.reportFacts(ctx, v); err != nil {
+		if facts, err = reportFacts(ctx, tx, v); err != nil {
 			s.readFailed(w, err)
 			return
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		s.readFailed(w, err)
+		return
 	}
 	if s.cfg.Fallback != nil {
 		fr := r.Clone(ctx)
@@ -64,30 +90,13 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		}
 		facts.Merge(more)
 	}
-	loc, err := s.courtZone(ctx)
-	if err != nil {
-		s.readFailed(w, err)
-		return
-	}
 	now := time.Now
 	if s.cfg.Now != nil {
 		now = s.cfg.Now
 	}
 	res, _ := reports.Run(id, facts, reports.Options{Now: now(), Zone: loc, Limit: limit})
+	res.ReplayLSN = replay
 	writeJSON(w, http.StatusOK, res)
-}
-
-// courtZone is the court's time zone, for days and months.
-func (s *Server) courtZone(ctx context.Context) (*time.Location, error) {
-	zone := "UTC"
-	if err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT time_zone FROM court ORDER BY court_id LIMIT 1`).Scan(&zone); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		loc = time.UTC
-	}
-	return loc, nil
 }
 
 // reportFacts reads the write path's cases the viewer may see, by the same
@@ -95,12 +104,12 @@ func (s *Server) courtZone(ctx context.Context) (*time.Location, error) {
 // disposed when it reaches a state its case type marks terminal: at the
 // latest event that entered that state. A sealed case counts, but its
 // caption is masked as in any listing.
-func (s *Server) reportFacts(ctx context.Context, v viewer) (reports.Facts, error) {
+func reportFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, error) {
 	f := reports.Facts{Cases: []reports.Case{}, Hearings: []reports.Hearing{}, Orders: []reports.Order{}}
-	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT `+caseColumns+`,
+	rows, err := tx.Query(ctx, `SELECT `+caseColumns+`,
 		CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(t.definition->'states') st
 			WHERE st->>'code' = c.state AND COALESCE((st->>'terminal')::boolean, false))
-		THEN (SELECT max(e.occurred_at) FROM case_event e WHERE e.case_id = c.case_id AND e.to_state = c.state) END
+		THEN (SELECT e.occurred_at FROM case_event e WHERE e.case_id = c.case_id AND e.to_state = c.state AND e.from_state IS DISTINCT FROM e.to_state ORDER BY e.revision DESC LIMIT 1) END
 		`+caseFrom+` WHERE `+visibleCases, v.args()...)
 	if err != nil {
 		return f, err
@@ -122,14 +131,18 @@ func (s *Server) reportFacts(ctx context.Context, v viewer) (reports.Facts, erro
 	if err != nil || len(ids) == 0 {
 		return f, err
 	}
-	hs, err := s.caseHearings(ctx, "h.case_id::text = ANY($1)", ids)
+	rows, err = tx.Query(ctx, `SELECT h.hearing_id::text, h.case_id::text, cs.starts_at, h.purpose, cs.location,
+		COALESCE(u.display_name, ''), COALESCE(o.outcome, 'scheduled')
+		FROM hearing h JOIN calendar_session cs USING (session_id)
+		LEFT JOIN app_user u ON u.user_id = cs.judicial_officer LEFT JOIN hearing_outcome o USING (hearing_id)
+		WHERE h.case_id::text = ANY($1) ORDER BY cs.starts_at, h.hearing_id`, ids)
 	if err != nil {
 		return f, err
 	}
-	for _, h := range hs {
-		start, _ := time.Parse(time.RFC3339, h["start"].(string))
-		f.Hearings = append(f.Hearings, reports.Hearing{ID: h["id"].(string), CaseID: h["caseId"].(string), Type: h["hearingType"].(string),
-			Start: start, Courtroom: h["courtroom"].(string), Judge: h["officer"].(string), Status: h["status"].(string)})
-	}
-	return f, nil
+	f.Hearings, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (reports.Hearing, error) {
+		var h reports.Hearing
+		err := row.Scan(&h.ID, &h.CaseID, &h.Start, &h.Type, &h.Courtroom, &h.Judge, &h.Status)
+		return h, err
+	})
+	return f, err
 }

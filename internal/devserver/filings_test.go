@@ -88,7 +88,7 @@ func TestFilingSubmitIssueAndDocuments(t *testing.T) {
 	before := intakeCount(daniel)
 
 	input := packetInput(t, "GC-PETITION-PACKET", true)
-	cmdSchema, err := jsonschema.Compile("../../schemas/command.v1.4.schema.json")
+	cmdSchema, err := jsonschema.Compile("../../schemas/command.v1.5.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestFilingSubmitIssueAndDocuments(t *testing.T) {
 	}
 	rosa.command("filing.submit", "fs-1", nil, input)
 	ev := rosa.wait("filing outcome", rosa.outcomeOf("fs-1"))
-	evSchema, err := jsonschema.Compile("../../schemas/events.v1.7.schema.json")
+	evSchema, err := jsonschema.Compile("../../schemas/events.v1.8.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"openxcms/internal/forms"
+	"openxcms/internal/ledger"
 	"openxcms/internal/objstore"
 	"openxcms/internal/pdfa"
 	"openxcms/internal/processor"
@@ -143,6 +144,42 @@ func (w *worker) signOrder(ctx context.Context, env *processor.Env) (any, string
 	if err != nil {
 		return nil, "", err
 	}
+	var scope []string
+	var decision string
+	var limit *int64
+	if waiver := p.Order.Waiver; waiver != nil {
+		decision = values[waiver.Decision].Text
+		amount := strings.TrimSpace(values[waiver.Limit].Text)
+		switch decision {
+		case "granted_partly":
+			m, err := ledger.ParseAmount(amount, "USD")
+			if err != nil {
+				return reject("Enter a positive dollar limit for a partial waiver.")
+			}
+			limit = &m.Amount
+		case "granted", "denied":
+			if amount != "" {
+				return reject("Only a partial waiver has a dollar limit.")
+			}
+		default:
+			return reject("Choose the fee waiver decision.")
+		}
+		if decision != "denied" {
+			rows, err := env.Tx.Query(ctx, `SELECT obligation_id::text FROM obligation
+				WHERE case_id = $1 AND payer_key = $2 AND payer_name = $3 AND currency = 'USD'`,
+				sc.id, waiver.PayerKey, strings.TrimSpace(values[waiver.Applicant].Text))
+			if err != nil {
+				return nil, "", err
+			}
+			scope, err = pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return nil, "", err
+			}
+			if len(scope) == 0 {
+				return reject("No fees match this applicant on this case.")
+			}
+		}
+	}
 	local := env.Now.In(loc)
 	doc := forms.NewCompleted(f, values, env.Command.ID.String())
 	doc.Signature = &forms.Signature{UserID: env.Command.Authority, Name: signer, Date: day.String(), Time: local.Format("3:04 PM MST"), At: env.Now.UTC().Format("2006-01-02T15:04:05Z07:00")}
@@ -161,9 +198,15 @@ func (w *worker) signOrder(ctx context.Context, env *processor.Env) (any, string
 		return nil, "", err
 	}
 	if _, err := env.Tx.Exec(ctx, `INSERT INTO court_order (order_id, case_id, packet_code, form_code, form_edition, event_code, title, confidential, document_version_id, archival_version_id,
-		signed_by, signature, signed_at, signed_event_id, command_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-		order, sc.id, p.Code, f.Code, f.Edition, nullable(p.Order.Event), title, f.Confidential, dv, *archival, env.Command.Authority, "/s/ "+signer, env.Now, eventID, env.Command.ID); err != nil {
+		signed_by, signature, signed_at, signed_event_id, command_id, waiver_decision, waiver_limit_usd_cents) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+		order, sc.id, p.Code, f.Code, f.Edition, nullable(p.Order.Event), title, f.Confidential, dv, *archival, env.Command.Authority, "/s/ "+signer, env.Now, eventID, env.Command.ID, nullable(decision), limit); err != nil {
 		return nil, "", err
+	}
+	if len(scope) > 0 {
+		if _, err := env.Tx.Exec(ctx, `INSERT INTO waiver_scope (order_id, obligation_id)
+			SELECT $1, unnest($2::text[])::uuid`, order, scope); err != nil {
+			return nil, "", err
+		}
 	}
 	if err := env.Audit(ctx, "order.sign", "court_order", order.String()); err != nil {
 		return nil, "", err

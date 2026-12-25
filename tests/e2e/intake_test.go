@@ -336,7 +336,7 @@ func TestConservatorsAccountIsReviewedThenAccepted(t *testing.T) {
 		chromedp.Click(`#packet-`+packet+` .submit`, chromedp.ByQuery),
 	)
 	eventually(t, filer, "imbalance explained", fmt.Sprintf(`document.querySelector('#packet-%s .errors').textContent.includes('must equal the beginning balance')`, packet), 5*time.Second)
-	run(t, filer, chromedp.SetValue(field("ending_balance"), "", chromedp.ByQuery), chromedp.SendKeys(field("ending_balance"), "11300.25", chromedp.ByQuery))
+	run(t, filer, chromedp.Evaluate(`document.querySelector('`+field("ending_balance")+`').select()`, nil), chromedp.SendKeys(field("ending_balance"), "11300.25", chromedp.ByQuery))
 	receipt := submitPacket(t, filer, packet)
 
 	// The clerk cannot accept it before the examiner's review.

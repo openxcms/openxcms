@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Workspace money, orders, and case documents
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Reads of roadmap step 7 (ADR 0031, ADR 0032), served by cmd/api from the replica. Every path takes the
     X-Consistency-Token header (a commit LSN) to read the user's own write. Ledgers and accounts are court staff's;
@@ -66,7 +66,7 @@ paths:
                         type: array
                         items: { $ref: '#/components/schemas/transaction' }
                       orders:
-                        description: Orders entered on the case, which fee.waive may cite as orderDocument.
+                        description: Entered waiver grants covering this obligation with authority remaining.
                         type: array
                         items: { $ref: '#/components/schemas/order' }
         '404': { description: No such account, or not one the user may see }
@@ -151,7 +151,7 @@ components:
         payment: { type: string, description: The payment's own transaction, for ledger.reverse }
     order:
       type: object
-      required: [id, title, signature, signed, entered, status, href, pdfHref]
+      required: [id, title, signature, signed, entered, status, href, pdfHref, document]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -161,5 +161,8 @@ components:
         status: { type: string }
         document: { type: string, format: uuid }
         archival: { type: string, format: uuid }
+        availableAmount:
+          $ref: '#/components/schemas/money'
+          description: Maximum that can be waived on the requested obligation with this order.
         href: { type: string }
         pdfHref: { type: string }

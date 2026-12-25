@@ -409,11 +409,11 @@
     box.textContent = '';
   }
 
-  function showErrors(section, errors) {
+  function showErrors(section, errors, heading = 'fixThese') {
     const box = $('.errors', section);
     box.textContent = '';
     const h = document.createElement('h2');
-    h.textContent = msg('fixThese');
+    h.textContent = msg(heading);
     const ul = document.createElement('ul');
     for (const e of errors) {
       const li = document.createElement('li');
@@ -477,16 +477,23 @@
     try {
       await verifySession();
       let draft = loadDraft(packet);
+      if (draft.reconciliationPending && draft.sent !== body) {
+        showErrors(section, [{ text: msg('reconciliationPending') }], 'awaitingVerification');
+        return;
+      }
       if (!draft.requestId || draft.sent !== body) draft = saveDraft(packet, { requestId: newID(), sent: body });
       const { event: outcome } = await commands.submit({ ...command, requestId: draft.requestId }, { timeout: 30000 });
       if (ending) return;
-      if (outcome.outcome === 'committed') {
+      if (outcome.outcome === 'reconciliationPending') {
+        saveDraft(packet, { reconciliationPending: true });
+        showErrors(section, [{ text: msg('reconciliationPending') }], 'awaitingVerification');
+      } else if (outcome.outcome === 'committed') {
         delete drafts[draftKey(packet)];
         persistDrafts();
         clearForm(packet);
         showReceipt(packet, outcome, forms, attached);
       } else {
-        saveDraft(packet, { requestId: '', sent: '' }); // changed content needs a new request ID
+        saveDraft(packet, { requestId: '', sent: '', reconciliationPending: false }); // changed content needs a new request ID
         showErrors(section, [{ text: msg('rejected', { reason: outcome.reason || outcome.outcome }) }]);
       }
     } catch {

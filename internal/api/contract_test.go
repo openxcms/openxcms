@@ -4,39 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
-
-// undocumented are routes the API serves that no OpenAPI document under
-// schemas/ describes yet (engineering backlog, item 49). Remove a route from
-// this list in the change that documents it; never add one.
-var undocumented = []string{
-	"GET /bookmarks",
-	"GET /calendars",
-	"GET /calendars/{}/settings",
-	"GET /cases/{}/history",
-	"GET /conversations",
-	"GET /conversations/",
-	"GET /dashboard/annotations",
-	"GET /dashboard/changes",
-	"GET /dashboard/flags",
-	"GET /events",
-	"GET /filings/{}/items/{}",
-	"GET /filings/{}/items/{}/file",
-	"GET /hearing-week",
-	"GET /hearings/{}",
-	"GET /hearings/{}/history",
-	"GET /notices",
-	"GET /parties/{}",
-	"GET /queues",
-	"GET /queues/{}/tasks",
-	"GET /search",
-	"GET /tasks/{}",
-}
 
 var (
 	// s.mux.HandleFunc("GET "+b+"/cases/{id}", …) and "GET "+p+"search".
@@ -63,6 +35,9 @@ func apiRoutes(t *testing.T) []string {
 		}
 		for _, m := range reRoute.FindAllStringSubmatch(string(src), -1) {
 			path := m[3]
+			if strings.HasSuffix(path, "/conversations/") {
+				path += courtNoticesConv
+			}
 			switch m[2] {
 			case "b": // the API base
 			case "p": // the public prefix, base + "/public/"
@@ -89,6 +64,10 @@ func documented(t *testing.T) map[string]bool {
 	}
 	ops := map[string]bool{}
 	for _, f := range files {
+		// The external reader has different permissions and response types.
+		if filepath.Base(f) == "reader.openapi.yaml" {
+			continue
+		}
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -112,23 +91,13 @@ func documented(t *testing.T) map[string]bool {
 	return ops
 }
 
-// Every route the API serves has an OpenAPI contract (AGENTS.md: a change
-// is done when its contracts are updated), apart from the known gaps above,
-// which may only shrink.
+// Every workspace route needs its own contract, even where the reader
+// happens to expose the same path.
 func TestRoutesHaveContracts(t *testing.T) {
 	ops := documented(t)
-	routes := apiRoutes(t)
-	for _, r := range routes {
-		if !ops[r] && !slices.Contains(undocumented, r) {
+	for _, r := range apiRoutes(t) {
+		if !ops[r] {
 			t.Errorf("%s has no OpenAPI contract under schemas/", r)
-		}
-	}
-	for _, r := range undocumented {
-		if ops[r] {
-			t.Errorf("%s is documented now: remove it from undocumented", r)
-		}
-		if !slices.Contains(routes, r) {
-			t.Errorf("%s is no longer served: remove it from undocumented", r)
 		}
 	}
 }

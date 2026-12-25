@@ -2,6 +2,7 @@ package integration
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -9,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"openxcms/internal/api"
 	"openxcms/internal/devdata"
 	"openxcms/internal/devserver"
 	"openxcms/internal/reports"
+	"openxcms/internal/store"
 	"openxcms/internal/uigen"
 )
 
@@ -43,6 +46,9 @@ func TestReportsReadTheReplicaUnderDisclosure(t *testing.T) {
 	var res reports.Result
 	if code := clerk.do("GET", "/reports/caseload", "", nil, &res); code != 200 {
 		t.Fatalf("clerk caseload: HTTP %d", code)
+	}
+	if res.ReplayLSN == "" {
+		t.Fatal("missing report replay position")
 	}
 	if res.Total != 1 || !slices.Contains(rowCases(res), caseID) || res.Rows[0]["practice"] != "Guardianship and conservatorship" {
 		t.Fatalf("caseload %+v", res)
@@ -126,5 +132,28 @@ func TestReportsMergeTheStandInsCases(t *testing.T) {
 	}
 	if generated == 0 || res.Total != generated+1 {
 		t.Fatalf("caseload counts %d: %d generated cases and the write path's", res.Total, generated)
+	}
+}
+
+// With the reporting pool offline, an ordinary report must fail without
+// loading the workspace pool. An explicit consistency token routes there.
+func TestReportReplicaSelection(t *testing.T) {
+	wp := newWritePath(t)
+	wp.waitReplica(t, "")
+	reporting, err := store.OpenReplica(wp.ctx, os.Getenv("OPENXCMS_TEST_REPLICA_URL"), store.Options{SearchPath: wp.schema + ", public"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reporting.Pool.Close()
+	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Reporting: reporting, Auth: api.DevSessions{Replica: wp.replica}})
+	for token, want := range map[string]int{"": http.StatusServiceUnavailable, "0/1": http.StatusOK} {
+		req := httptest.NewRequest("GET", "/api/v1/reports/caseload", nil)
+		req.AddCookie(&http.Cookie{Name: api.DevCookie, Value: rosaU})
+		req.Header.Set("X-Consistency-Token", token)
+		res := httptest.NewRecorder()
+		srv.ServeHTTP(res, req)
+		if res.Code != want {
+			t.Errorf("token %q got HTTP %d, want %d", token, res.Code, want)
+		}
 	}
 }

@@ -179,7 +179,7 @@ func (p *Processor) Take(ctx context.Context, partition int) (*queue.Lease, erro
 func (p *Processor) Drain(ctx context.Context, l *queue.Lease) (int, error) {
 	n := 0
 	for l.Held(ctx) {
-		c, err := queue.Next(ctx, p.Queue, l, p.Worker)
+		c, err := queue.Next(ctx, l, p.Worker)
 		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, queue.ErrNotDue) {
 			return n, nil
 		}

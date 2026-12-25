@@ -49,10 +49,15 @@ steps:
     expectedRevision: 1
     input: { order: { signed: true } }
     rejected: revision_conflict
+  - event: discharge
+    actor: clerk
+    at: "2028-05-03T09:00:00-07:00"
+    expectedRevision: 2
+    input: { order: { signed: true, entryDate: "2028-05-03", document: dv-discharge } }
 expect:
-  state: under_supervision
-  revision: 2
-  docketEntries: 2
+  state: closed
+  revision: 3
+  docketEntries: 3
   notices: 1
   records: { guardianship.appointment: 1 }
   deadlines:

@@ -157,6 +157,9 @@ events:
       - type: docketEntry
         text: Order discharging conservator entered.
         documents: order
+      - type: invoke
+        useCase: guardianship.Discharge
+        useCaseVersion: 1
 
 rules:
   - code: annual_accounting_due

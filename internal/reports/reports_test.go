@@ -2,6 +2,7 @@ package reports
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 
@@ -267,4 +268,29 @@ func TestPercentileAndMedian(t *testing.T) {
 	eq(t, "p90 of none", percentile(nil, 90), any(nil))
 	eq(t, "median odd", median([]int{3, 1, 2}), any(2))
 	eq(t, "median even", median([]int{4, 1, 3, 2}), any(2))
+}
+
+func TestCountEveryUpcomingGuardianshipHearing(t *testing.T) {
+	f := fixture()
+	f.Hearings = append(f.Hearings, Hearing{ID: "h7", CaseID: "g1", Start: at(2027, 3, 25), Status: "scheduled"})
+	r, _ := Run("guardianship", f, Options{Now: now, Zone: zone})
+	if r.Stats["hearings90"] != 2 || r.Stats["noHearing"] != 1 || len(r.Rows) != 2 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func BenchmarkCaseload(b *testing.B) {
+	f := fixture()
+	template := f.Cases[0]
+	f.Cases = nil
+	for i := range 10000 {
+		c := template
+		c.ID = strconv.Itoa(i)
+		f.Cases = append(f.Cases, c)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		Run("caseload", f, Options{Now: now, Zone: zone})
+	}
 }

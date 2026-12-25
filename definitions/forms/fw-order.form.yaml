@@ -25,6 +25,7 @@ sections:
           - { value: granted, label: Granted }
           - { value: granted_partly, label: Granted in part }
           - { value: denied, label: Denied }
+      - { id: waiver_limit, label: Maximum total in dollars for a partial waiver, type: money, help: "Enter a limit only for a partial grant. A grant covers the named petitioner's existing fees on this case." }
       - { id: reasons, label: Reasons, type: textarea, lines: 3, help: "Record the reasons for the decision and any terms the applicant needs to understand." }
   - heading: Judicial officer
     fields:

@@ -1,8 +1,45 @@
-# Requirement coverage: civil, criminal and traffic
+# Requirement coverage for guardianship, civil, criminal and traffic
 
-Where each [civil](civil.md) and [criminal and traffic](criminal.md) requirement stands in the code. A requirement is **Built** when a use case or definition does what it says and a test covers it. It is **Partial** when part of it works, and the evidence column says what is missing. It is **Not built** when nothing implements it yet.
+Where each [guardianship and conservatorship](guardianship.md), [civil](civil.md) and [criminal and traffic](criminal.md) requirement stands in the code. A requirement is **Built** when a use case or definition does what it says and a test covers it. It is **Partial** when part of it works, and the evidence column says what is missing. It is **Not built** when nothing implements it yet.
 
 `TestCoverageListsEveryRequirement` fails when a requirement is added or retired without a row here. Update the row in the same change that moves it.
+
+## Guardian and conservatorship
+
+| ID | Requirement | Scope | Status | Evidence and remaining work |
+| --- | --- | --- | --- | --- |
+| GC-01 | Accept petitions for guardianship, conservatorship, or both, for adults and for minors, by paper and e-filing. | Pilot | Partial | [Petition selection](../../tests/integration/pilot_opening_test.go) covers the three opening paths. Paper intake and minor-specific checks remain. |
+| GC-02 | Accept a petition for temporary or emergency appointment. Set an expedited hearing, and end the temporary term by date or by later order. | Pilot | Not built |  |
+| GC-03 | Record the respondent (the protected person) as the subject of the case, not as an opposing party. | Pilot | Built | The [opening packet](../../definitions/forms/1-guardianship.packet.yaml) records the protected person. [Appointment test](../../internal/domain/guardianship/guardianship_test.go). |
+| GC-04 | Record the relatives and other people who are entitled to notice, from the petition, and generate their notice of hearing. | Pilot | Partial | [Party notices](../../tests/integration/money_test.go) cover recorded participants. The petition needs a complete relative list. |
+| GC-05 | Record personal service on the respondent, and the advisement of rights, as its own proof. | Pilot | Partial | [Service records](../../tests/integration/money_test.go) include personal service. Separate proof of advisement remains. |
+| GC-06 | Appoint counsel, a court visitor, or a guardian ad litem for the respondent, notify them, and track their report as a deadline. | Pilot | Partial | [Appearances](../../internal/casework/appearance.go) link counsel. Appointment and visitor reporting remain. |
+| GC-07 | Order a capacity evaluation, track its due date, and keep the report confidential. | Pilot | Not built |  |
+| GC-08 | Record findings at the hearing, and whether less restrictive alternatives were considered. | Pilot | Partial | [Hearing outcomes](../../tests/integration/proceedings_test.go) record notes. Structured alternatives findings remain. |
+| GC-09 | Record the appointment: appointee, type (person, estate, or both), powers granted and withheld, rights the person keeps, limits, and term. Co-appointees can hold different powers. | Pilot | Partial | [Appointments](../../internal/domain/guardianship/guardianship.go) hold powers and intervals. Individual powers and retained rights remain. |
+| GC-10 | Require the appointee's acceptance, oath, bond, and any training or background check before letters issue. | Pilot | Not built |  |
+| GC-11 | Issue letters of office, record each certified copy, and let a third party verify that letters are current. | Pilot | Not built |  |
+| GC-12 | Register and certify professional guardians, and list all their appointments and their reports' status in one place. | Later | Not built |  |
+| GC-20 | Calculate deadlines for the inventory, care plan, annual report on the person, and annual accounting from the appointment date. Send reminders before each is due. | Pilot | Partial | [Annual deadlines](../../tests/integration/proceedings_test.go) use court calendars. Inventory and care plan schedules remain. |
+| GC-21 | Mark overdue reports, notify the appointee, and escalate to an order to show cause. | Pilot | Partial | [Overdue example](../../definitions/examples/substitution-while-overdue.scenario.yaml) preserves the obligation. Reminders and escalation remain. |
+| GC-22 | Accept an accounting as structured data (beginning balance, receipts, disbursements, assets, ending balance) as well as a document. Check that it balances and that it continues the prior period. | Pilot | Partial | The [account packet](../../definitions/forms/4-account.packet.yaml) checks figures. Settlement by period remains. |
+| GC-23 | Route each report to an examiner or auditor, record the review result, and let the reviewer ask questions or recommend action. | Pilot | Partial | [Review](../../tests/integration/intake_family_test.go) allows questions and recommendations. Settlement still needs a court decision. |
+| GC-24 | Flag warning signs in reports: large or unusual disbursements, payments to the appointee, missing periods, falling asset values, and changes of residence. | Later | Not built |  |
+| GC-25 | Keep the care plan and the person's medical and financial details confidential, while the docket entry stays public. | Pilot | Partial | [Disclosure](../../tests/integration/access_test.go) protects confidential records. Verify every financial and medical field across all outputs. |
+| GC-26 | Require court approval before certain acts (sale of real property, a change of residence, a move out of state, or fees), and link each approval to its request. | Later | Not built |  |
+| GC-27 | Record the appointee's fee and expense requests and the amounts approved. | Later | Not built |  |
+| GC-30 | Modify the appointment: add or remove powers, or restore some rights. Keep the earlier terms. | Pilot | Not built |  |
+| GC-31 | Remove or accept the resignation of an appointee, and appoint a successor in the same case. | Pilot | Partial | [Substitution](../../tests/integration/casework_test.go) preserves earlier terms. Separate removal and resignation workflows remain. |
+| GC-32 | Terminate the appointment on the person's death, restoration of capacity, or a minor reaching majority. Require a final accounting and discharge before closing. | Pilot | Partial | [Discharge](../../tests/integration/casework_test.go) ends the term. Final settlement checks and termination grounds remain. |
+| GC-33 | Accept a petition to restore rights from the protected person, without a lawyer, at any time. | Pilot | Not built |  |
+| GC-40 | Transfer or receive a guardianship to or from another state, under the state's version of the interstate guardianship act. | Later | Not built |  |
+| GC-41 | Report adjudications that restrict firearm rights to the state repository where state law requires it. | Later | Not built |  |
+| GC-42 | Track a court visitor's periodic visits and reports. | Later | Not built |  |
+| GC-43 | Calculate the bond required from the estate's value, and change it when an accounting shows the value changed. | Later | Not built |  |
+| GC-44 | Hold a minor's or protected person's money in a blocked account or court trust, and release it only by order. | Later | Not built |  |
+| GC-45 | Report on the court's monitoring: overdue reports, reviews pending, and cases by appointee type. | Pilot | Partial | [Reports](../reports.md) count supervision cases and hearings. Review queues and overdue reports remain. |
+
+## Civil, criminal and traffic
 
 Both practices run on fictional example case types, which stay separate from the [first demos](../forms.md#civil-and-criminal-examples) until the pilot reaches them ([ADR 0039](../adr/0039-practice-expansion-alongside-the-pilot.md)). Nothing here reads like a state's final procedure: a state's configuration pack sets that.
 

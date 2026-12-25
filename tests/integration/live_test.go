@@ -129,12 +129,12 @@ func TestLiveUpdates(t *testing.T) {
 	if rc["lsn"] != ret["lsn"] || rc["lsn"] == "" {
 		t.Errorf("recordChanged lsn %v, the command's %v", rc["lsn"], ret["lsn"])
 	}
-	evSchema, err := jsonschema.Compile("../../schemas/events.v1.7.schema.json")
+	evSchema, err := jsonschema.Compile("../../schemas/events.v1.8.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := evSchema.Validate(rc); err != nil {
-		t.Errorf("recordChanged against events.v1.7: %v", err)
+		t.Errorf("recordChanged against events.v1.8: %v", err)
 	}
 	filer.notice("The court returned your filing")
 	if !strings.HasPrefix(ret["outcome"].(string), "committed") {
