@@ -146,6 +146,8 @@ function matches(item, q) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
+const refreshLayout = binderLayout($("groups"), $("search"), "openxcms-config-layout");
+
 function renderGroups(q) {
   const groups = $("groups");
   groups.replaceChildren();
@@ -163,10 +165,12 @@ function renderGroups(q) {
     const frame = el("section", { class: "frame", "aria-labelledby": "area-" + area.id },
       el("div", { class: "frame-heading" }, el("h2", { id: "area-" + area.id, text: area.label })), tiles,
       area.footer ? el("footer", { text: area.footer }) : null);
+    frame.dataset.group = area.id;
     frame.dataset.count = String(items.length);
     groups.append(frame);
   }
   if (!shown) groups.append(el("p", { class: "empty", text: "Nothing matches." }));
+  refreshLayout();
   $("search-status").textContent = q ? shown + (shown === 1 ? " item" : " items") + " match." : "";
 }
 

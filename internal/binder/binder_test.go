@@ -174,31 +174,30 @@ func TestBadCatalogsAreRefused(t *testing.T) {
 	}
 }
 
-// The Configuration group is one tile, a link to the configuration area at
-// /config/: the court's configuration files are shown there, not here.
-func TestConfigurationIsALink(t *testing.T) {
+func TestBinderLinks(t *testing.T) {
 	raw, _ := os.ReadFile("../../docs/binder.json")
 	var c struct {
 		Groups []struct {
-			Label string
-			Tiles []struct{ Title, Type, Href, Filename string }
+			Label, Footer string
+			Tiles         []struct{ Title, Type, Href, Filename string }
 		}
 	}
 	if err := json.Unmarshal(raw, &c); err != nil {
 		t.Fatal(err)
 	}
-	found := false
+	want := map[string]string{"Configuration": "../config/", "Data": "../data/"}
 	for _, g := range c.Groups {
-		if g.Label != "Configuration" {
+		href, ok := want[g.Label]
+		if !ok {
 			continue
 		}
-		found = true
-		if len(g.Tiles) != 1 || g.Tiles[0].Title != "Configuration" || g.Tiles[0].Type != "Link" || g.Tiles[0].Href != "../config/" || g.Tiles[0].Filename != "" {
-			t.Errorf("the Configuration group is %+v", g.Tiles)
+		delete(want, g.Label)
+		if g.Footer != "" || len(g.Tiles) != 1 || g.Tiles[0].Title != g.Label || g.Tiles[0].Type != "Link" || g.Tiles[0].Href != href || g.Tiles[0].Filename != "" {
+			t.Errorf("expected a single link to %s without a footer, got %+v", href, g)
 		}
 	}
-	if !found {
-		t.Error("no Configuration group")
+	if len(want) > 0 {
+		t.Errorf("missing links %v", want)
 	}
 	page, _ := web.ReadFile("web/index.html")
 	if !bytes.Contains(page, []byte("function isLink(tile)")) {

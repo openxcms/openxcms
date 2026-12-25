@@ -909,3 +909,24 @@ body.has-list-module { height: 100dvh; display: flex; flex-direction: column; ov
 .layout-status { margin: .25rem 0 0; color: var(--bad, #ff8a8a); font-size: .85rem; }
 @media (hover: none) { .frame-grip { opacity: .7; } }
 .md-unlinked { text-decoration: underline dotted; text-underline-offset: .15em; }
+
+/* Staff binders allow a preferred width, limited by the available space. */
+.layout-tools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: .75rem 0;
+}
+.layout-tools [hidden] { display: none; }
+.layout-tools select { padding: .35rem; }
+.groups:has(> [data-columns]) { display: flex; flex-wrap: wrap; }
+.groups .frame[data-columns] { width: min(100%, var(--group-width)); }
+.frame[data-columns="1"] { --group-width: 14rem; }
+.frame[data-columns="2"] { --group-width: 26rem; }
+.frame[data-columns="3"] { --group-width: 38rem; }
+.frame[data-columns="4"] { --group-width: 50rem; }
+.groups .frame[data-columns] .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.4rem), 1fr));
+}
+.groups .frame[data-columns] .tile { width: 100%; }

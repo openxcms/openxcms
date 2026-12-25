@@ -4,6 +4,10 @@ Open **View → Data binder** in the workspace or choose **Data** in the documen
 
 Search for a report by name, group, or description. The binder includes all the [workspace reports](reports.md). The **ClickHouse analytics** group contains clearance rate, case flow by practice, filing cohorts, hearing outcomes and six-week hearing demand. Each result names the engine that handled the court data. PostgreSQL handles these measures when the [warehouse](clickhouse.md) is disabled, unavailable or behind. The demo adds its generated cases in memory.
 
+## Arrange the binder
+
+Clear the search box and choose **Edit layout**. Use the arrows to move a group earlier or later and **Columns** to set its preferred width. Narrow screens show fewer columns. Changes are saved in this browser as you go. Choose **Done** to return to search or **Reset layout** to restore the default arrangement. These preferences have no effect on access or published content.
+
 ## Create and schedule
 
 A deployment manager with Reports access (Daniel Whitfield in development) can select **New report** or **New integration**. Select the source listing. For an integration, choose a configured service or **Standalone integration**. Select **Build SQL with FiveQL**, give the definition a name and preview the query.

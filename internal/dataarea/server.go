@@ -68,6 +68,7 @@ func mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui str
 	mux := http.NewServeMux()
 	files, _ := fs.Sub(web, "web")
 	mux.Handle("GET /data/", http.StripPrefix("/data", http.FileServerFS(files)))
+	mux.HandleFunc("GET /data/layout.js", binder.ServeLayout)
 	mux.HandleFunc("GET /data/styles.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Write(binder.Styles())

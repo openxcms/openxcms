@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -23,7 +24,7 @@ import (
 	"strings"
 )
 
-//go:embed web/index.html web/styles.css
+//go:embed web/index.html web/styles.css web/layout.js
 var web embed.FS
 
 // Kinds of tile the binder shows.
@@ -209,4 +210,11 @@ func (s *Site) Build(out string) error {
 func Styles() []byte {
 	b, _ := web.ReadFile("web/styles.css")
 	return b
+}
+
+// ServeLayout supplies the shared layout editor for the two staff binders.
+func ServeLayout(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	body, _ := web.ReadFile("web/layout.js")
+	_, _ = w.Write(body)
 }

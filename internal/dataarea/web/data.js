@@ -154,8 +154,10 @@ function binder() {
       head.append(el("h2", name));
       section.append(head,tiles);
       if (olap) section.append(el("p", messages.olapInfo, "muted"));
+      section.dataset.group = name;
       groups.append(section);
     }
+    refreshLayout();
     empty.textContent = groups.childElementCount ? "" : messages.empty;
   }
   input.oninput = filter;
@@ -165,6 +167,7 @@ function binder() {
       button(messages.newIntegration,() => location.hash="new-integration","new-integration"));
   }
   main.append(bar,groups,empty);
+  const refreshLayout = binderLayout(groups, input, "openxcms-data-layout-" + lang, lang);
   filter();
 }
 

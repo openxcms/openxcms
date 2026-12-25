@@ -75,7 +75,7 @@ go run ./cmd/binder -out /tmp/docs && (cd /tmp/docs && python3 -m http.server 80
   - the catalog in the repository is valid, and the build has a byte-for-byte copy of every document it lists, where the page asks for it, and no other file;
   - a rebuild leaves nothing of an older catalog behind;
   - a bad catalog is refused, including a `Link` tile to an outside, rooted, or `javascript:` address;
-  - the Configuration group is one `Link` tile to `../config/`;
+  - Data and Configuration each have one link tile and no footer. Their links open `../data/` and `../config/` respectively.
   - the page sends nothing to a server, has no sign-in, tabs, or absolute addresses, and puts its search box left of the path.
 - `tests/e2e/binder_test.go`, against the built site served as static files at `/docs/`:
   - the binder opens without signing in, shows the groups, searches, and opens a document rendered and read-only, with no tabs and its search box left of its path;

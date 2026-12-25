@@ -126,6 +126,7 @@ func TestConfigurationArea(t *testing.T) {
 		t.Fatalf("areas %q", text)
 	}
 	axeScan(t, ctx, "configuration tiles", "main")
+	checkBinderLayout(t, ctx)
 	run(t, ctx,
 		chromedp.SendKeys("#search", "portal", chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelectorAll("#groups .tile").length`, &n),
@@ -229,4 +230,20 @@ func TestConfigurationArea(t *testing.T) {
 		t.Errorf("as the clerk: %q", text)
 	}
 	axeScan(t, ctx, "the primary, view only", "main")
+}
+
+func checkBinderLayout(t *testing.T, ctx context.Context) {
+	t.Helper()
+	q := chromedp.ByQuery
+	var original string
+	run(t, ctx, chromedp.Evaluate("document.querySelector('.frame').dataset.group", &original),
+		chromedp.Focus("#edit-layout", q), chromedp.KeyEvent("\r"), chromedp.WaitVisible(".frame select", q),
+		chromedp.SetValue(".frame select", "1", q),
+		chromedp.Focus(".frame .layout-tools button:nth-child(2)", q), chromedp.KeyEvent("\r"))
+	eventually(t, ctx, "group moved and resized", fmt.Sprintf(`document.querySelectorAll(".frame")[1].dataset.group===%q && document.querySelectorAll(".frame")[1].dataset.columns==="1"`, original), 3*time.Second)
+	axeScan(t, ctx, "layout editor", "main")
+	run(t, ctx, chromedp.Reload(), chromedp.WaitVisible("#edit-layout", q))
+	eventually(t, ctx, "saved layout", fmt.Sprintf(`document.querySelectorAll(".frame")[1]?.dataset.group===%q && document.querySelectorAll(".frame")[1].dataset.columns==="1"`, original), 3*time.Second)
+	run(t, ctx, chromedp.Click("#edit-layout", q), chromedp.Click("#edit-layout + button", q), chromedp.Click("#edit-layout", q))
+	eventually(t, ctx, "reset layout", fmt.Sprintf(`document.querySelector(".frame").dataset.group===%q && !document.querySelector(".frame select")`, original), 3*time.Second)
 }

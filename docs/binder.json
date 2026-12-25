@@ -869,6 +869,13 @@
           ]
         },
         {
+          "title": "Using the data binder",
+          "type": "Markdown",
+          "filename": "docs/data-area.md",
+          "description": "How to save, customize and share a dashboard or listing.",
+          "tags": ["reports", "data", "permissions"]
+        },
+        {
           "title": "ClickHouse analytics",
           "type": "Markdown",
           "filename": "docs/clickhouse.md",
@@ -1575,7 +1582,6 @@
     },
     {
       "label": "Data",
-      "footer": "Staff reports, analytics and integrations",
       "tiles": [
         {
           "title": "Data",
@@ -1584,20 +1590,12 @@
           "description": "Open reports and dashboards or use FiveQL to prepare SQL extracts for integrations.",
           "tags": ["reports", "dashboard", "analytics", "OLAP", "integrations", "SQL", "FiveQL"],
           "thumbnail": "bar-chart"
-        },
-        {
-          "title": "Using the data binder",
-          "type": "Markdown",
-          "filename": "docs/data-area.md",
-          "description": "How to save, customize and share a dashboard or listing.",
-          "tags": ["reports", "data", "permissions"]
         }
       ],
-      "layout": { "x": 12, "y": 46, "columns": 2 }
+      "layout": { "x": 12, "y": 46, "columns": 1 }
     },
     {
       "label": "Configuration",
-      "footer": "The deployment's configuration, at /config/",
       "tiles": [
         {
           "title": "Configuration",

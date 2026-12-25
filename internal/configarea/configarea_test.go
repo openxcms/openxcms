@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"openxcms/internal/binder"
 	"openxcms/internal/testenv"
 )
 
@@ -312,13 +313,16 @@ func TestPageWritesNoMarkup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	layout := httptest.NewRecorder()
+	binder.ServeLayout(layout, nil)
+	js = append(js, layout.Body.Bytes()...)
 	for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"} {
 		if strings.Contains(string(js), bad) {
-			t.Errorf("config.js uses %s", bad)
+			t.Errorf("configuration scripts use %s", bad)
 		}
 	}
 	html, _ := web.ReadFile("web/index.html")
-	if strings.Count(string(html), "<script") != 1 || !strings.Contains(string(html), `<script src="config.js" defer>`) {
+	if strings.Count(string(html), "<script") != 2 || !strings.Contains(string(html), `<script src="layout.js" defer>`) || !strings.Contains(string(html), `<script src="config.js" defer>`) {
 		t.Error("the page loads another script")
 	}
 }

@@ -2,6 +2,10 @@
 
 The configuration area at https://openxcms.org/config/ shows how the deployment is set up: its databases, its integrations, and the court's configuration files, as tiles in groups, like the [documentation binder](binder.md). The binder's **Configuration** tile links here. Opening a tile shows the item's facts, its settings, and the history of changes. Any staff member may view the configuration. A deployment manager may change a setting, with a reason, and every change is recorded ([ADR 0041](adr/0041-configuration-area-and-database.md)).
 
+## Arrange the binder
+
+Clear the search box and choose **Edit layout**. Use the arrows to move a group earlier or later and **Columns** to set its preferred width. Narrow screens show fewer columns. Changes are saved in this browser as you go. Choose **Done** to return to search or **Reset layout** to restore the default arrangement. These preferences have no effect on access or published content.
+
 ## Parts
 
 | Part | What it is |

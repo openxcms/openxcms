@@ -58,6 +58,7 @@ func TestDataArea(t *testing.T) {
 	run(t, ctx, chromedp.SetValue("#user", rosaID, q), chromedp.WaitVisible("#search", q))
 	eventually(t, ctx, "all reports", `document.querySelectorAll(".tile").length===30`, 3*time.Second)
 	axeScan(t, ctx, "data binder", "body")
+	checkBinderLayout(t, ctx)
 	eventually(t, ctx, "no admin controls for clerks", `!document.querySelector("#new-report")`, time.Second)
 	run(t, ctx, chromedp.Evaluate(`void (async () => {
     for (const spec of Object.values(catalog.reports)) {

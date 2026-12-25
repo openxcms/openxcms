@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"openxcms/internal/binder"
 )
 
 //go:embed web
@@ -65,6 +67,7 @@ func (s *Server) Handler() http.Handler {
 	page, _ := fs.Sub(web, "web")
 	static := http.FileServerFS(page)
 	s.mux.Handle("GET "+b+"/", http.StripPrefix(b, static))
+	s.mux.HandleFunc("GET "+b+"/layout.js", binder.ServeLayout)
 	s.mux.HandleFunc("GET "+b+"/styles.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		_, _ = w.Write(s.BinderStyles)
