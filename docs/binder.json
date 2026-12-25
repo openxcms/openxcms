@@ -1475,6 +1475,19 @@
             "research",
             "library"
           ]
+        },
+        {
+          "title": "Guardianship monitoring and the NCSC data guide",
+          "type": "Markdown",
+          "filename": "docs/research/guardianship-monitoring.md",
+          "description": "How the court can track reporting duties, concerns and findings separately from staff annotations.",
+          "tags": [
+            "NODS",
+            "guardianship",
+            "conservatorship",
+            "monitoring",
+            "annotations"
+          ]
         }
       ],
       "layout": {

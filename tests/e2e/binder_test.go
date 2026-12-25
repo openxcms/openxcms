@@ -111,6 +111,12 @@ func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
 	eventually(t, ctx, "a match in the view", `!document.getElementById('json-view').hidden && !!document.querySelector('#json-view .json-match, #json-view mark')`, 3*time.Second)
 	axeScan(t, ctx, "binder document", "#json-module")
 
+	// Follow the monitoring review from the pilot requirements by keyboard.
+	const review = `#json-view a[href="#docs/research/guardianship-monitoring.md"]`
+	run(t, ctx, chromedp.Focus(review, chromedp.ByQuery), chromedp.KeyEvent("\r"),
+		chromedp.WaitVisible(`#json-view a[href="#docs/adr/0018-annotation-databases.md"]`, chromedp.ByQuery))
+	axeScan(t, ctx, "guardianship monitoring review", "#json-module")
+
 	// A link to another document opens it in the binder, resolved against
 	// the linking document's folder: the ADR index links to 0005-….md.
 	run(t, ctx, chromedp.Evaluate(`document.getElementById('search').value = ''; document.getElementById('search').dispatchEvent(new Event('input'))`, nil))

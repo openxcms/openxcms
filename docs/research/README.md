@@ -12,6 +12,8 @@ These five dossiers preserve the vocabulary and boundaries of their respective s
 
 The [state court legal forms collection](legal-forms/README.md) contains SVG renditions of blank official forms across the five practice areas and shared court procedures.
 
+The [NCSC guardianship monitoring review](guardianship-monitoring.md) maps the June 2024 guide to pilot requirements and distinguishes court follow-up from personal flags.
+
 ## Reading the evidence
 
 A source file supports a claim about that revision. A court guide describes the behavior taught to users. An acceptance criterion records intended behavior, while an assessment records what its reviewers examined. A standard defines obligations that depend on edition, profile, actor, and court policy. The dossiers identify those distinctions at the point where they matter. Scenarios labeled as analysis illustrate consequences of the evidence.

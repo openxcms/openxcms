@@ -4,6 +4,8 @@ This is the pilot area ([ADR 0008](../adr/0008-pilot-scope.md), [pilot scope](..
 
 The pilot builds everything below marked **Pilot**. The rest is designed now and built later.
 
+The [NCSC monitoring guide review](../research/guardianship-monitoring.md) maps the recommended data to these requirements and gives a pilot walkthrough for overdue reports, waivers and examiner review.
+
 ## Typical life of a case
 
 1. **Petition.** A relative, agency, or hospital files a petition to appoint a guardian, a conservator, or both. It names the respondent, the proposed appointee, the relatives who must get notice, and the powers asked for. It often includes a physician's statement. A petition for a temporary or emergency appointment may come with it.
