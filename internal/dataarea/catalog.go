@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -97,11 +98,16 @@ type Layout struct {
 }
 
 type Copy struct {
-	ID       string `json:"id"`
-	Revision int    `json:"revision"`
-	Template string `json:"template"`
-	Owner    bool   `json:"owner"`
-	CanEdit  bool   `json:"canEdit"`
+	Delivered *time.Time `json:"delivered,omitempty"`
+	Schedule  *Schedule  `json:"schedule,omitempty"`
+	NextRun   *time.Time `json:"nextRun,omitempty"`
+	LastSent  *time.Time `json:"lastSent,omitempty"`
+	RetryAt   *time.Time `json:"retryAt,omitempty"`
+	ID        string     `json:"id"`
+	Revision  int        `json:"revision"`
+	Template  string     `json:"template"`
+	Owner     bool       `json:"owner"`
+	CanEdit   bool       `json:"canEdit"`
 	Layout
 	ownerID string
 }

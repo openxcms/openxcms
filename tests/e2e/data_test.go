@@ -58,6 +58,7 @@ func TestDataArea(t *testing.T) {
 	run(t, ctx, chromedp.SetValue("#user", rosaID, q), chromedp.WaitVisible("#search", q))
 	eventually(t, ctx, "all reports", `document.querySelectorAll(".tile").length===30`, 3*time.Second)
 	axeScan(t, ctx, "data binder", "body")
+	eventually(t, ctx, "no admin controls for clerks", `!document.querySelector("#new-report")`, time.Second)
 	run(t, ctx, chromedp.Evaluate(`void (async () => {
     for (const spec of Object.values(catalog.reports)) {
       const source = await request("reports/" + spec.id + "?rows=all", null, navigation.signal);
@@ -109,6 +110,30 @@ func TestDataArea(t *testing.T) {
 	eventually(t, ctx, "edited copy", `document.querySelector("h1")?.textContent==="Monthly counts" && document.querySelectorAll(".charts section").length===1`, 5*time.Second)
 	run(t, ctx, chromedp.SetValue("#user", danielID, q))
 	eventually(t, ctx, "shared report", `document.querySelectorAll(".tile").length===31`, 5*time.Second)
+	run(t, ctx, chromedp.Focus("#new-integration", q), chromedp.KeyEvent("\r"), chromedp.WaitVisible("#new-service", q), chromedp.Click("#build", q), chromedp.WaitVisible("#schedule", q))
+	run(t, ctx, chromedp.SendKeys("#name", "Scheduled integration", q), chromedp.SetValue("#schedule-method", "binder", q), chromedp.WaitVisible("#schedule-ordinal", q))
+	axeScan(t, ctx, "monthly schedule", "body")
+	run(t, ctx, chromedp.Click("#save", q))
+	eventually(t, ctx, "scheduled integration", `document.querySelector("h1")?.textContent==="Scheduled integration" && document.querySelector("main").textContent.includes("Next run")`, 6*time.Second)
+	run(t, ctx, chromedp.Click("#edit", q), chromedp.WaitVisible("#schedule-ordinal", q))
+	eventually(t, ctx, "second Monday", `document.querySelector("#schedule-ordinal").value==="2" && document.querySelector("#schedule-weekday").value==="1"`, 3*time.Second)
+	run(t, ctx, chromedp.Navigate(server.URL+"/data/#new-report"), chromedp.WaitVisible("#new-source", q), chromedp.Click("#build", q), chromedp.WaitVisible("#schedule", q), chromedp.SendKeys("#name", "Admin report", q),
+		chromedp.SetValue("#schedule-method", "binder", q), chromedp.SetValue("#schedule-frequency", "now", q),
+		chromedp.SetValue("#role-clerk", "view", q), chromedp.Click("#save", q))
+	eventually(t, ctx, "admin report", `document.querySelector("h1")?.textContent==="Admin report" && !!document.querySelector("#edit")`, 5*time.Second)
+	var link string
+	run(t, ctx, chromedp.Location(&link))
+	zone, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scheduler := dataarea.Scheduler{Pool: db.Pool, Staff: devStaff{}, Zone: zone}
+	if err := scheduler.Tick(ctx, time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	run(t, ctx, chromedp.Navigate(server.URL+"/data/"), chromedp.WaitVisible("#search", q))
+	eventually(t, ctx, "delivered link", `document.querySelector("section h2")?.textContent==="Delivered links" && document.querySelector(".tile strong")?.textContent==="Admin report"`, 3*time.Second)
+	run(t, ctx, chromedp.SendKeys("#search", "Monthly counts", q))
 	run(t, ctx, chromedp.Click(".tile", q), chromedp.WaitVisible("#clone", q))
 	eventually(t, ctx, "view only", `document.querySelector("h1")?.textContent==="Monthly counts" && !document.querySelector("#edit")`, 3*time.Second)
 	run(t, ctx, chromedp.Click("#language", q))
@@ -117,4 +142,7 @@ func TestDataArea(t *testing.T) {
 	eventually(t, ctx, "Spanish integration", `document.querySelector('a[href="#integration/efiling"] strong')?.textContent==="Presentación electrónica"`, 3*time.Second)
 	run(t, ctx, chromedp.Click("#sign-out", q))
 	eventually(t, ctx, "signed out of the workspace", `!!document.querySelector(".people") && !document.querySelector(".figures")`, 4*time.Second)
+
+	run(t, ctx, chromedp.Navigate(link), chromedp.WaitVisible(".people", q), chromedp.SetValue("#user", rosaID, q))
+	eventually(t, ctx, "link after sign-in", `document.querySelector("h1")?.textContent==="Admin report" && !document.querySelector("#edit")`, 6*time.Second)
 }

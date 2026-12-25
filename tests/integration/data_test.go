@@ -2,11 +2,14 @@ package integration
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -187,4 +190,97 @@ func TestDataBinder(t *testing.T) {
 	}
 	check(danielU, "")
 	save(rosaU, 400)
+
+	body["integration"] = "@custom"
+	body["name"] = "Scheduled export"
+	body["revision"] = 0
+	body["viewRoles"] = []string{"clerk"}
+	body["adminCreate"] = true
+	body["requestId"] = uuid.NewString()
+	body["schedule"] = dataarea.Schedule{Method: "binder", Frequency: "monthly", At: "09:00", Weekday: 1, Ordinal: 2}
+	call(rosaU, "caseload/clone", body, 403)
+	result = call(danielU, "caseload/clone", body, 200)
+	if json.Unmarshal(result, &saved) != nil {
+		t.Fatal("missing scheduled copy")
+	}
+	id = saved.ID
+	zone, _ := time.LoadLocation("America/Los_Angeles")
+	worker := dataarea.Scheduler{Pool: st.Pool, Staff: auth, Zone: zone}
+	read := func(user string) dataarea.Copy {
+		var cat struct{ Copies []dataarea.Copy }
+		if err := json.Unmarshal(call(user, "catalog", nil, 200), &cat); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range cat.Copies {
+			if c.ID == id {
+				return c
+			}
+		}
+		return dataarea.Copy{}
+	}
+	firstRun := read(rosaU)
+	if firstRun.NextRun == nil || firstRun.Schedule == nil || firstRun.Schedule.Ordinal != 2 || firstRun.LastSent != nil {
+		t.Fatal("missing pending schedule")
+	}
+	due := *firstRun.NextRun
+	for range 2 {
+		if err := worker.Tick(wp.ctx, due); err != nil {
+			t.Fatal(err)
+		}
+	}
+	received := read(rosaU)
+	if received.Delivered == nil || received.LastSent == nil || !received.LastSent.Equal(due) || received.NextRun == nil || !received.NextRun.After(due) || received.NextRun.In(zone).Weekday() != time.Monday {
+		t.Fatal("missing second Monday delivery")
+	}
+	delete(body, "adminCreate")
+	delete(body, "schedule")
+	body["revision"] = 1
+	body["viewRoles"] = []string{}
+	save(danielU, 200)
+	if read(rosaU).ID != "" || read(danielU).Schedule != nil {
+		t.Fatal("revocation or cancellation failed")
+	}
+	if err := worker.Tick(wp.ctx, *received.NextRun); err != nil {
+		t.Fatal(err)
+	}
+
+	// An immediate email occurrence has two recipients. Simulate a partial
+	// outage without contacting any mail service.
+	body["revision"] = 2
+	body["viewRoles"] = []string{"clerk"}
+	save(danielU, 200)
+	_, err := st.Pool.Exec(wp.ctx, `INSERT INTO data_schedule(copy_id,revision,method,frequency,at_local,weekday,ordinal,next_run)
+ VALUES($1,3,'email','now','09:00',0,0,$2)`, id, due)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := map[string]int{}
+	var retryKey string
+	worker.Send = func(_ context.Context, copyID, user, key string) error {
+		calls[user]++
+		if copyID != id || key == "" {
+			t.Fatal("wrong email target")
+		}
+		if user == rosaU {
+			if calls[user] == 1 {
+				retryKey = key
+				return errors.New("simulated outage")
+			}
+			if retryKey != key {
+				t.Fatal("changed mail idempotency key")
+			}
+		}
+		return nil
+	}
+	if worker.Tick(wp.ctx, due) == nil || read(danielU).RetryAt == nil {
+		t.Fatal("expected retry")
+	}
+	for _, minutes := range []int{1, 5, 10} {
+		if err := worker.Tick(wp.ctx, due.Add(time.Duration(minutes)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls[danielU] != 1 || calls[rosaU] != 2 || read(danielU).NextRun != nil || read(rosaU).Delivered == nil {
+		t.Fatal("incorrect mail replay")
+	}
 }

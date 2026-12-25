@@ -74,3 +74,6 @@ legend { color: var(--blue); font-weight: 700; }
   font: 1rem/1.5 monospace; background: var(--surface); color: var(--ink);
   border: 1px solid #8795ae; border-radius: .45rem; margin-bottom: .6rem;
 }
+#schedule { margin: 1rem 0; }
+#schedule [hidden] { display: none; }
+#schedule-at { color-scheme: dark; padding: .4rem; font: inherit; }

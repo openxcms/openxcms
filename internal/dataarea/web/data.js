@@ -58,6 +58,7 @@ function svg(tag, attributes) {
   return n;
 }
 function integrationTitle(id) {
+  if (id === "@custom") return messages.standalone;
   return catalog.integrations.find(item => item.id === id)?.title || id;
 }
 
@@ -121,6 +122,8 @@ function binder() {
   const empty = el("p");
   empty.setAttribute("role","status");
   const sections = new Map();
+  const delivered = catalog.copies.filter(c => c.delivered && c.schedule?.method === "binder");
+  if (delivered.length) sections.set(messages.inbox,delivered.sort((a,b) => Date.parse(b.delivered)-Date.parse(a.delivered)));
   sections.set(messages.saved, catalog.copies.filter(c => !c.integration));
   sections.set(messages.savedExtracts, catalog.copies.filter(c => c.integration));
   sections.set(messages.integrations,catalog.integrations.map(service => ({
@@ -157,6 +160,10 @@ function binder() {
   }
   input.oninput = filter;
   bar.append(search);
+  if (catalog.admin) {
+    bar.append(button(messages.newReport,() => location.hash="new-report","new-report"),
+      button(messages.newIntegration,() => location.hash="new-integration","new-integration"));
+  }
   main.append(bar,groups,empty);
   filter();
 }
@@ -278,7 +285,7 @@ async function download(report, columns, notice, signal) {
 function editor(report, spec, clone, mode, signal) {
   main.replaceChildren();
   const extract = report.integration;
-  heading(extract ? integrationTitle(extract) + " · SQL" : clone ? messages.copyTitle : messages.editTitle);
+  heading(report.adminCreate ? (extract ? messages.newIntegration : messages.newReport) : extract ? integrationTitle(extract) + " · SQL" : clone ? messages.copyTitle : messages.editTitle);
   const form = el("form");
   const name = el("input");
   name.type = "text";
@@ -335,14 +342,16 @@ function editor(report, spec, clone, mode, signal) {
     }
     form.append(access);
   }
+  const schedule = scheduleEditor(form,report,clone);
   const error = el("p",null,"error");
   error.setAttribute("role","alert");
   const actions = el("div",null,"actions");
-  const submit = el("button",extract ? messages.saveExtract : clone ? messages.create : messages.save,"control primary");
+  const submitLabel = extract ? messages.saveExtract : report.adminCreate ? messages.saveReport : clone ? messages.create : messages.save;
+  const submit = el("button",submitLabel,"control primary");
   submit.type = "submit";
   submit.id = "save";
   actions.append(submit,button(messages.cancel,() => {
-    if (extract && !report.revision) location.hash = "";
+    if (report.adminCreate || (extract && !report.revision)) location.hash = "";
     else route();
   },"cancel"));
   form.append(error,actions);
@@ -352,7 +361,7 @@ function editor(report, spec, clone, mode, signal) {
   form.onsubmit = async event => {
     event.preventDefault();
     const data = new FormData(form);
-    const body = {integration:extract,sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
+    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:extract,sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
       figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
       viewRoles:report.viewRoles,editRoles:report.editRoles};
     if (!body.name || (clone && body.name === report.name)) {
@@ -396,7 +405,7 @@ async function detail(report, signal) {
   main.append(back);
   heading(report.name);
   if (report.integration) {
-    const service = el("a",integrationTitle(report.integration));
+    const service = el(report.integration==="@custom" ? "span" : "a",integrationTitle(report.integration));
     service.href = "#integration/" + report.integration;
     main.append(service);
   }
@@ -404,6 +413,13 @@ async function detail(report, signal) {
   if (report.revision) {
     const title = catalog.items.find(i => i.id === report.template).label;
     main.append(el("p",[title,status(report),messages.rev + " " + report.revision].join(" · "),"muted"));
+  }
+  if (report.schedule) {
+    const info = [messages[report.schedule.method],messages[report.schedule.frequency]];
+    for (const key of ["lastSent","nextRun","retryAt"]) {
+      if (report[key]) info.push(messages[key]+" "+format(report[key],"datetime"));
+    }
+    main.append(el("p",info.join(" · "),"muted"));
   }
   const data = await request("reports/" + report.template + (report.sql ? "?rows=all" : ""),null,signal);
   let result = data;
@@ -437,9 +453,9 @@ async function detail(report, signal) {
     b.dataset.mode = value;
     toolbar.append(b);
   }
-  toolbar.append(button(messages.download,() => download(report,columns,notice,signal),"download"),
-    button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
-  toolbar.append(button(messages.sql,() => {
+  toolbar.append(button(messages.download,() => download(report,columns,notice,signal),"download"));
+  if (report.integration !== "@custom" || catalog.admin) toolbar.append(button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
+  if (report.integration !== "@custom" || catalog.admin || report.canEdit) toolbar.append(button(messages.sql,() => {
     editor(report,spec,!report.canEdit,mode,signal);
     $("sqlstmt").focus();
   },"query"));
@@ -466,6 +482,7 @@ async function route() {
     main.replaceChildren();
     const id = location.hash.slice(1);
     if (!id) return binder();
+    if (catalog.admin && ["new-report","new-integration"].includes(id)) return newDefinition(id==="new-integration",signal);
     const service = catalog.integrations.find(i => "integration/"+i.id === id);
     if (service) return integrationSource(service,signal);
     const item = catalog.items.find(i => i.id === id);
@@ -495,6 +512,7 @@ async function route() {
 }
 
 async function switchUser(id) {
+  const openingLink = id && $("sign-out").hidden;
   navigation?.abort();
   main.replaceChildren();
   $("user").disabled = true;
@@ -502,7 +520,7 @@ async function switchUser(id) {
   try {
     if (id) await request("dev/session",{userId:id});
     else await request("auth/signout",{});
-    history.replaceState(null,"",location.pathname + location.search);
+    if (!openingLink) history.replaceState(null,"",location.pathname + location.search);
     await route();
   } catch { $("error").textContent = messages.unavailable; }
   finally { $("user").disabled = false; }

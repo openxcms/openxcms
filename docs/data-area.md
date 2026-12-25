@@ -4,6 +4,17 @@ Open **View → Data binder** in the workspace or choose **Data** in the documen
 
 Search for a report by name, group, or description. The binder includes all the [workspace reports](reports.md). The **ClickHouse analytics** group contains clearance rate, case flow by practice, filing cohorts, hearing outcomes and six-week hearing demand. Each result names the engine that handled the court data. PostgreSQL handles these measures when the [warehouse](clickhouse.md) is disabled, unavailable or behind. The demo adds its generated cases in memory.
 
+## Create and schedule
+
+A deployment manager with Reports access (Daniel Whitfield in development) can select **New report** or **New integration**. Select the source listing. For an integration, choose a configured service or **Standalone integration**. Select **Build SQL with FiveQL**, give the definition a name and preview the query.
+
+1. Under **Role access**, choose who can open the link. Delivery includes the owner and active staff with Reports who have a view or edit grant. A private definition goes only to its owner.
+2. Under **Schedule delivery**, choose **Data binder** for the **Delivered links** group or **Email link** for individual emails. Email is available when the deployment has a mail service. Both links open the latest version under the recipient's current permissions.
+3. For the second Monday of each month, select **Monthly**, **Second**, **Monday** and a time in the displayed court zone. Other options include **Send on save**, **Daily**, **Weekly**, and the first through fifth or last matching weekday of the month.
+4. Save and check **Next run** on the definition. Reopen **Edit** to change the schedule or choose **Off** and save to cancel. While scheduled, only the administrator who owns the definition can edit it. A clone starts with delivery off.
+
+The schedule delivers links. The workspace computes the report when each recipient opens it. The message contains no report name, SQL, result rows or attachments.
+
 ## Save and share
 
 1. Open a tile. Switch between **Dashboard** and **Listing** to inspect one result. The listing shows up to 100 records. **Download CSV** requests up to 10,000 records and exports the chosen columns.
@@ -38,7 +49,20 @@ The visual query builder and SQL editor were adapted from [fiveql.com](https://f
 2. Give the extract a name. Select columns, add filters and sorting, or edit the SELECT directly. **Preview rows** checks the query against your authorized listing. You can add backlinks and share the definition by role just as you can for reports.
 3. Choose **Save integration**. Open the result from **Saved integrations** or the service tile. **SQL** reopens the builder. **Download CSV** runs the query again with your current access. Start a new extract to use another service or source.
 
-The configuration database keeps each revision with its service ID, source, SQL, backlinks, ownership and grants. An extract has no dashboard. The same 10,000 source row limit applies. Saving, previewing and downloading are local staff actions. They never enable the integration or transmit data to a partner. Deployment managers control [connection settings](configuration-area.md#integrations). See [ADR 0049](adr/0049-integration-extracts.md).
+The configuration database keeps each revision with its service ID, source, SQL, backlinks, ownership and grants. An extract has no dashboard. The same 10,000 source row limit applies. Staff can schedule internal links separately. They never enable the integration or transmit data to a partner. Deployment managers control [connection settings](configuration-area.md#integrations). See [ADR 0049](adr/0049-integration-extracts.md).
+
+## Delivery service
+
+Apply the Config DB migrations and grants before restarting `cmd/configsvc`. It checks every 30 seconds. A missed run is delivered once on recovery, then the schedule advances to the next future occurrence. A fifth weekday skips months without that weekday. A local time skipped by daylight saving is omitted and a repeated time runs once. Failed deliveries retry after five minutes. Successful recipients have receipts in `data_link` and are skipped on retry. A revised definition replaces its previous schedule and inbox entry.
+
+Binder delivery works without mail credentials. To enable email set the following in the service environment.
+
+- `OPENXCMS_DATA_ORIGIN` is the trusted HTTPS site origin, such as `https://court.example`.
+- `OPENXCMS_DATA_MAIL_URL` is the HTTPS endpoint for the mail provider.
+- `OPENXCMS_DATA_MAIL_FROM` is the approved sender address.
+- `OPENXCMS_DATA_MAIL_TOKEN` comes from the deployment secret store.
+
+The provider must accept a bearer-authenticated JSON POST with `from`, a one-address `to` array, `subject` and `text`, deduplicate on `Idempotency-Key`, and return 2xx on acceptance. The service looks up current staff email addresses on the replica. In DEV use a test mail sink and fictional staff. The development switcher is for demonstration only. See [ADR 0050](adr/0050-data-link-schedules.md).
 
 ## Development
 

@@ -1,12 +1,14 @@
 package dataarea
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"io"
 	"io/fs"
 	"net/http"
 	"path/filepath"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,6 +24,7 @@ var web embed.FS
 const path = "/workspace/api/v1/data/"
 
 type Server struct {
+	email   bool
 	auth    configarea.Auth
 	pool    *pgxpool.Pool
 	catalog map[string]*Catalog
@@ -30,11 +33,38 @@ type Server struct {
 // Mount uses the workspace session for definitions and results alike.
 // The configuration service handles only the presentation metadata.
 func Mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui string) error {
+	return mount(root, pool, auth, ui, nil, nil)
+}
+
+func MountScheduled(ctx context.Context, root *http.ServeMux, pool *pgxpool.Pool, auth configarea.DevAuth, ui string, email *Email) error {
+	worker := &Scheduler{Pool: pool, Staff: auth}
+	if email != nil {
+		if err := email.Validate(); err != nil {
+			return err
+		}
+		worker.Send = email.Send
+	}
+	return mount(root, pool, auth, ui, ctx, worker)
+}
+
+func (s *Server) enabled(method string) bool {
+	return method == "binder" || (method == "email" && s.email)
+}
+
+func mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui string, ctx context.Context, worker *Scheduler) error {
 	cats, err := catalogs(filepath.Join(ui, "specs/clerk.ui.yaml"), filepath.Join(ui, "i18n/es.json"))
 	if err != nil {
 		return err
 	}
 	s := &Server{auth: auth, pool: pool, catalog: cats}
+	if worker != nil {
+		worker.Zone, err = time.LoadLocation(cats["en"].Zone)
+		if err != nil {
+			return err
+		}
+		s.email = worker.Send != nil
+		go worker.Run(ctx)
+	}
 	mux := http.NewServeMux()
 	files, _ := fs.Sub(web, "web")
 	mux.Handle("GET /data/", http.StripPrefix("/data", http.FileServerFS(files)))
@@ -95,12 +125,18 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 	if r.URL.Query().Get("lang") == "es" {
 		cat = s.catalog["es"]
 	}
+	methods := []string{"binder"}
+	if s.email {
+		methods = append(methods, "email")
+	}
 	json.NewEncoder(w).Encode(struct {
+		Methods []string `json:"methods"`
 		*Catalog
+		Admin        bool          `json:"admin"`
 		UserID       string        `json:"userId"`
 		Copies       []Copy        `json:"copies"`
 		Integrations []integration `json:"integrations"`
-	}{cat, v.UserID, copies, services})
+	}{methods, cat, v.CanChange(), v.UserID, copies, services})
 }
 
 func (s *Server) write(clone bool) handler {

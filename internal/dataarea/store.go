@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,19 +21,27 @@ import (
 // Apply permissions AFTER selecting the newest revision. Filtering the
 // history first would resurrect grants the owner has revoked.
 const latest = `SELECT DISTINCT ON(copy_id) copy_id::text AS id, revision, template, owner_id::text,
- name, initial_view, figures, charts, columns_shown, view_roles, edit_roles, listing_sql, backlinks, COALESCE(integration_id,'') AS integration
- FROM report_copy ORDER BY copy_id,revision DESC`
+ name, initial_view, figures, charts, columns_shown, view_roles, edit_roles, listing_sql, backlinks, CASE WHEN standalone THEN '@custom' ELSE COALESCE(integration_id,'') END AS integration,
+ CASE WHEN method IS NOT NULL THEN json_build_object('frequency',frequency,'method',method,'at',at_local,'weekday',weekday,'ordinal',ordinal) END,
+ next_run,last_sent,retry_at
+ FROM report_copy LEFT JOIN data_schedule USING(copy_id,revision) ORDER BY copy_id,revision DESC`
 
 func scan(row pgx.Row) (Copy, error) {
 	var c Copy
-	err := row.Scan(&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles, &c.SQL, &c.Backlinks, &c.Integration)
+	err := row.Scan(c.destinations()...)
 	return c, err
 }
 
+func (c *Copy) destinations() []any {
+	return []any{&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles, &c.SQL, &c.Backlinks, &c.Integration, &c.Schedule, &c.NextRun, &c.LastSent, &c.RetryAt}
+}
+
 func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) {
-	rows, err := s.pool.Query(ctx, "SELECT * FROM ("+latest+`) current_copies
+	rows, err := s.pool.Query(ctx, `SELECT current_copies.*,
+  (SELECT max(sent_at) FROM data_link WHERE copy_id=current_copies.id::uuid AND revision=current_copies.revision AND user_id=$1::text::uuid)
+  FROM (`+latest+`) current_copies
   WHERE (owner_id=$1 OR view_roles && $2::text[] OR edit_roles && $2::text[])
-    AND (integration='' OR EXISTS (SELECT FROM config_item WHERE item_id=integration AND kind='integration' AND retired_at IS NULL))
+    AND (integration IN ('','@custom') OR EXISTS (SELECT FROM config_item WHERE item_id=integration AND kind='integration' AND retired_at IS NULL))
   ORDER BY lower(name), id`, v.UserID, v.Roles)
 	if err != nil {
 		return nil, err
@@ -40,11 +49,15 @@ func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) 
 	defer rows.Close()
 	out := []Copy{}
 	for rows.Next() {
-		c, err := scan(rows)
+		var c Copy
+		err := rows.Scan(append(c.destinations(), &c.Delivered)...)
 		if err != nil {
 			return nil, err
 		}
 		if c.authorize(v) && reports.Known(c.Template) {
+			if c.Schedule != nil && (!v.CanChange() || !c.Owner) {
+				c.CanEdit = false
+			}
 			out = append(out, c)
 		}
 	}
@@ -52,13 +65,24 @@ func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) 
 }
 
 type save struct {
-	RequestID string `json:"requestId"`
-	Revision  *int   `json:"revision"`
+	AdminCreate bool      `json:"adminCreate,omitempty"`
+	Schedule    *Schedule `json:"schedule,omitempty"`
+	RequestID   string    `json:"requestId"`
+	Revision    *int      `json:"revision"`
 	Layout
 }
 
 func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, clone bool, in save) (string, int) {
 	if in.Revision == nil || *in.Revision < 0 || uuid.Validate(in.RequestID) != nil {
+		return "", http.StatusBadRequest
+	}
+	if (in.AdminCreate || in.Schedule != nil || (clone && in.Integration == "@custom")) && !v.CanChange() {
+		return "", http.StatusForbidden
+	}
+	if in.AdminCreate && (!clone || !reports.Known(source)) {
+		return "", http.StatusBadRequest
+	}
+	if in.Schedule != nil && (!in.Schedule.valid() || !s.enabled(in.Schedule.Method)) {
 		return "", http.StatusBadRequest
 	}
 	in.Name = strings.TrimSpace(in.Name)
@@ -134,7 +158,10 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 	if !reports.Known(source) && c.Integration != in.Integration {
 		return "", http.StatusBadRequest
 	}
-	if in.Integration != "" {
+	if !clone && (c.Schedule != nil || in.Schedule != nil) && (!v.CanChange() || !c.Owner) {
+		return "", http.StatusForbidden
+	}
+	if in.Integration != "" && in.Integration != "@custom" {
 		var active bool
 		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM config_item WHERE item_id=$1 AND kind='integration' AND retired_at IS NULL)`, in.Integration).Scan(&active)
 		if err != nil {
@@ -162,14 +189,27 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 		c.Revision = 0
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO report_copy(copy_id,revision,owner_id,template,name,initial_view,
- figures,charts,columns_shown,view_roles,edit_roles,changed_by,request_id,request_digest,listing_sql,backlinks,integration_id)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15::text,''),$16,NULLIF($17,'')) ON CONFLICT DO NOTHING`,
+ figures,charts,columns_shown,view_roles,edit_roles,changed_by,request_id,request_digest,listing_sql,backlinks,integration_id,standalone)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15::text,''),$16,NULLIF(NULLIF($17,''),'@custom'),$17='@custom') ON CONFLICT DO NOTHING`,
 		c.ID, c.Revision+1, c.ownerID, c.Template, in.Name, in.Mode, in.Figures, in.Charts, in.Columns, in.ViewRoles, in.EditRoles, v.UserID, in.RequestID, digest[:], in.SQL, in.Backlinks, in.Integration)
 	if err != nil {
 		return "", http.StatusServiceUnavailable
 	}
 	if tag.RowsAffected() != 1 {
 		return "", http.StatusConflict
+	}
+	if in.Schedule != nil {
+		loc, err := time.LoadLocation(s.catalog["en"].Zone)
+		if err != nil {
+			return "", http.StatusServiceUnavailable
+		}
+		plan := in.Schedule
+		due := plan.next(time.Now(), loc)
+		_, err = tx.Exec(ctx, `INSERT INTO data_schedule(copy_id,revision,method,frequency,at_local,weekday,ordinal,next_run)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, c.ID, c.Revision+1, plan.Method, plan.Frequency, plan.At, plan.Weekday, plan.Ordinal, due)
+		if err != nil {
+			return "", http.StatusServiceUnavailable
+		}
 	}
 	if tx.Commit(ctx) != nil {
 		return "", http.StatusServiceUnavailable

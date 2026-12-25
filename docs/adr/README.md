@@ -53,6 +53,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0047](0047-clickhouse-hearings.md) | Include hearing settings in the ClickHouse case projection | Accepted |
 | [0048](0048-listing-sql.md) | Run listing SQL over disclosed report rows | Accepted |
 | [0049](0049-integration-extracts.md) | Define integration extracts with listing SQL | Accepted |
+| [0050](0050-data-link-schedules.md) | Schedule staff links in the Data binder | Accepted |
 
 ## Template
 

@@ -80,7 +80,11 @@ func run(addr, base, catalogPath string, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.Handle(base+"/", srv.Handler())
 	workspace := configarea.DevAuth{Replica: replica, Base: "/workspace", CookieName: "natcms_dev_user"}
-	if err := dataarea.Mount(mux, cfg.Pool, workspace, "ui"); err != nil {
+	var email *dataarea.Email
+	if endpoint := os.Getenv("OPENXCMS_DATA_MAIL_URL"); endpoint != "" {
+		email = &dataarea.Email{Endpoint: endpoint, From: os.Getenv("OPENXCMS_DATA_MAIL_FROM"), Token: os.Getenv("OPENXCMS_DATA_MAIL_TOKEN"), Origin: os.Getenv("OPENXCMS_DATA_ORIGIN"), Replica: replica}
+	}
+	if err := dataarea.MountScheduled(ctx, mux, cfg.Pool, workspace, "ui", email); err != nil {
 		return err
 	}
 	hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}

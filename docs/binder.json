@@ -1255,6 +1255,13 @@
           ]
         },
         {
+          "title": "0050. Schedule staff links in the Data binder",
+          "type": "Markdown",
+          "filename": "docs/adr/0050-data-link-schedules.md",
+          "description": "Deliver staff links on a court-local schedule and check access when opened.",
+          "tags": ["ADR", "integrations", "reports", "scheduler"]
+        },
+        {
           "title": "0049. Define integration extracts with listing SQL",
           "type": "Markdown",
           "filename": "docs/adr/0049-integration-extracts.md",
