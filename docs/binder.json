@@ -861,7 +861,7 @@
           "title": "Reports",
           "type": "Markdown",
           "filename": "docs/reports.md",
-          "description": "The workspace's ten reports, from active caseload to clearance rate and hearing date certainty: each a dashboard of figures and charts or a listing of its cases, with a CSV download.",
+          "description": "Caseload, court performance, calendars, national classifications and fiduciary oversight, with dashboards, listings and CSV downloads.",
           "tags": [
             "reports",
             "court performance",
@@ -1248,6 +1248,13 @@
           ]
         },
         {
+          "title": "0044. Map court records to NODS and CSP with versioned reporting rules",
+          "type": "Markdown",
+          "filename": "docs/adr/0044-nods-reporting.md",
+          "description": "How a court keeps local workflow, national case classifications and statistical counts separate.",
+          "tags": ["ADR", "NODS", "CSP", "reports"]
+        },
+        {
           "title": "0043. Check payment input before queuing and record the scope of a signed waiver",
           "type": "Markdown",
           "filename": "docs/adr/0043-payment-and-waiver-authority.md",
@@ -1495,6 +1502,13 @@
           "filename": "docs/research/nods.md",
           "description": "What to track in the pilot, how national case and caseload reporting differ, and which checks carry over to other practices.",
           "tags": ["NCSC", "NODS", "CSP", "guardianship", "NIEMOpen", "reporting"]
+        },
+        {
+          "title": "Example court reporting mapping",
+          "type": "JSON",
+          "filename": "definitions/reporting/nods.v1.json",
+          "description": "How the example court classifies case types, statuses, deadlines and filings for reports.",
+          "tags": ["NODS", "CSP", "mapping"]
         },
         {
           "title": "NODS probate mapping worksheet",

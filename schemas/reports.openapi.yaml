@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Workspace reports
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     The workspace's reports (ADR 0042), served by cmd/api from the replica that plays the reporting role
     (ADR 0037), never the primary. Each report is computed from the cases, hearings, and protective orders the
@@ -9,7 +9,9 @@ info:
     masked, and a case hidden from the user is not counted. One answer serves both ways of viewing a report: the
     dashboard draws stats and series, the listing draws rows. The labels of reports, figures, charts, and columns
     are in the UI spec, so the answer carries only values. Reports are for court staff. A request carrying the X-Consistency-Token header uses the workspace replica. In development the stand-in’s
-    generated cases are counted with the write path's.
+    generated cases are counted with the write path's. The Reports view must be granted by a workspace role.
+    National classifications use the court's versioned mapping. Missing item numbers mean unavailable data.
+    These staff reports do not authorize public release.
 paths:
   /api/v1/reports/{id}:
     get:
@@ -20,7 +22,7 @@ paths:
           required: true
           schema:
             enum: [caseload, filings, pendingAge, clearance, timeToDisposition, hearingCertainty, upcomingHearings,
-              judgeWorkload, guardianship, protectiveOrders]
+              judgeWorkload, guardianship, protectiveOrders, nodsCases, cspCaseload, oversight, filingReviews]
         - name: rows
           in: query
           description: How many rows to return, 1 to 10000, or all (10000) for a download. Without it, 100.
@@ -43,6 +45,7 @@ components:
         id: { type: string }
         asOf: { type: string, format: date-time }
         replayLSN: { type: string, description: Replica replay position sampled at the start of the report snapshot. }
+        mappingVersion: { type: string, description: Classification pack used for national and oversight reports. }
         stats:
           description: >-
             The report's figures by name: counts, days, or fractions (a rate of 0.97 is 97%). A figure that would
@@ -65,14 +68,66 @@ components:
         rows:
           description: >-
             The listing, in the report's order, at most the rows asked for. kind says what a row is: case, hearing,
-            order (each with caseId, which opens the case), month, or judge.
+            order, deadline, filing (each with caseId, which opens the case), month, or judge.
+            nodsCases and cspCaseload return one case per internal ID. oversight returns open obligations
+            ordered by due date. filingReviews returns received filings awaiting review or acceptance.
           type: array
           items:
             type: object
             required: [kind, id]
             properties:
-              kind: { enum: [case, hearing, order, month, judge] }
+              kind: { enum: [case, hearing, order, month, judge, deadline, filing] }
               id: { type: string }
               caseId: { type: string }
+              caseNumber: { type: string }
+              court: { type: string }
+              localType: { type: string }
+              localStatus: { type: string }
+              category: { type: string }
+              element: { type: string, description: NODS type or due date item number. }
+              caseType: { type: string }
+              status: { type: string }
+              filed: { type: [string, integer], description: Filing date on a case or filing count on a month or judge. }
+              decisionDate: { type: string, description: Initial petition decision date or empty when unavailable. }
+              closedDate: { type: string, description: Final closure date or empty. }
+              statusDate: { type: string, description: Start of the current statistical status or empty. }
+              confidential: { type: boolean }
+              elements:
+                type: object
+                description: Available NODS case items keyed by tab and item number.
+                additionalProperties: { type: string }
+              statusHistory:
+                type: array
+                description: Statistical transitions in case revision order.
+                items:
+                  type: object
+                  required: ['4.1', '4.2']
+                  properties:
+                    '4.1': { type: string, format: date }
+                    '4.2': { type: string }
+              hearings:
+                type: array
+                description: Scheduled dates and recorded outcomes. Includes each setting after a continuance.
+                items:
+                  type: object
+                  required: ['7.1']
+                  properties:
+                    '7.1': { type: string, format: date }
+                    '7.5': { enum: [Held, Continued, Cancelled] }
+              monitoring:
+                type: array
+                description: Independent due and filing dates by item number. No implied period matching.
+                items:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 1
+                  additionalProperties: { type: string, format: date }
+              reportType: { type: string }
+              due: { type: string, format: date }
+              daysLate: { type: integer, minimum: 0 }
+              received: { type: string, format: date }
+              owner: { type: string }
+              stage: { enum: [pending, questioned, recommended] }
+              ageDays: { type: integer }
         total: { type: integer, minimum: 0, description: How many rows the report has }
         shown: { type: integer, minimum: 0, description: How many of them are in rows }

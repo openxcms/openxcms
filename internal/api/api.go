@@ -28,6 +28,7 @@ import (
 	"openxcms/internal/intake"
 	"openxcms/internal/objstore"
 	"openxcms/internal/queue"
+	"openxcms/internal/reports"
 	"openxcms/internal/store"
 	"openxcms/internal/tracing"
 )
@@ -41,12 +42,13 @@ type Authenticator interface {
 type Config struct {
 	// Now is the court's clock; nil means time.Now. Development moves it
 	// with the processor's (cmd/api -clock-shift), so "this week" agrees.
-	Now       func() time.Time
-	Queue     *store.Queue
-	Replica   *store.Replica
-	Reporting *store.Replica // long reads, without a consistency-token wait (ADR 0037)
-	Staging   objstore.Staging
-	Auth      Authenticator
+	Now           func() time.Time
+	Queue         *store.Queue
+	Replica       *store.Replica
+	Reporting     *store.Replica // long reads, without a consistency-token wait (ADR 0037)
+	ReportMapping *reports.Mapping
+	Staging       objstore.Staging
+	Auth          Authenticator
 	// Base is the path prefix the API is served under, such as /workspace.
 	Base string
 	// ReadWait bounds how long a read waits for the replica to reach the

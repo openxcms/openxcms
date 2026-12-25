@@ -22,7 +22,7 @@ func TestReportsDashboardAndListing(t *testing.T) {
 	ctx := browser(t, base, rosaID)
 	openView(t, ctx, "reports")
 
-	eventually(t, ctx, "ten reports in four groups", `document.querySelectorAll('#pane-reports-catalog .nav-item').length === 10 && document.querySelectorAll('#pane-reports-catalog .nav-group').length === 4`, 5*time.Second)
+	eventually(t, ctx, "fourteen reports in six groups", `document.querySelectorAll('#pane-reports-catalog .nav-item').length === 14 && document.querySelectorAll('#pane-reports-catalog .nav-group').length === 6`, 5*time.Second)
 	eventually(t, ctx, "the first report's dashboard", `document.querySelector('`+reportPane+` .detail-title')?.textContent === 'Active caseload' && document.querySelectorAll('`+reportPane+` .report-stat').length === 4 && document.querySelectorAll('`+reportPane+` .report-chart').length === 3`, 5*time.Second)
 	var stat string
 	run(t, ctx, chromedp.Evaluate(`document.querySelector('`+reportPane+` .report-stat').getAttribute('aria-label')`, &stat))
@@ -65,6 +65,29 @@ func TestReportsDashboardAndListing(t *testing.T) {
 	run(t, ctx, chromedp.Evaluate(`fetch('/workspace/api/v1/reports/caseload').then(r => r.json()).then(d => d.rows.find(r => r.caseNumber === `+fmt.Sprintf("%q", number)+`).caption)`, &caption, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
 	followLink(t, ctx, "pane-reports-report", number)
 	shows(t, ctx, "cases", caption)
+}
+
+func TestNationalAndOversightReports(t *testing.T) {
+	base := site(t, true)
+	ctx := browser(t, base, rosaID)
+	openView(t, ctx, "reports")
+	for _, tc := range []struct{ id, title, listing string }{
+		{"nodsCases", "NODS case register", "NODS case register"},
+		{"cspCaseload", "CSP classifications", "CSP classifications"},
+		{"oversight", "Reporting deadlines", "Open duties, earliest due first"},
+		{"filingReviews", "Filing reviews", "Filings awaiting action, oldest first"},
+	} {
+		item := `#pane-reports-catalog .nav-item[data-id="` + tc.id + `"]`
+		run(t, ctx, chromedp.WaitVisible(item, chromedp.ByQuery), chromedp.Focus(item, chromedp.ByQuery), chromedp.KeyEvent(kb.Enter))
+		eventually(t, ctx, tc.title, `document.querySelector('`+reportPane+` .detail-title')?.textContent === '`+tc.title+`' && document.querySelectorAll('`+reportPane+` .report-stat').length===4`, 5*time.Second)
+		axeScan(t, ctx, tc.title, "#view-reports")
+		run(t, ctx, chromedp.Focus(reportPane+` [role=tab][aria-selected=true]`, chromedp.ByQuery), chromedp.KeyEvent(kb.ArrowRight))
+		eventually(t, ctx, tc.listing, `document.querySelector('`+reportPane+` .section-title')?.textContent === '`+tc.listing+`'`, 5*time.Second)
+		if tc.id == "nodsCases" || tc.id == "cspCaseload" {
+			eventually(t, ctx, "case rows", `document.querySelectorAll('`+reportPane+` .record-link').length > 0`, 5*time.Second)
+		}
+		axeScan(t, ctx, tc.title+" listing", "#view-reports")
+	}
 }
 
 // commas writes n with thousands separators, as the page's English numbers do.

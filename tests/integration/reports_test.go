@@ -29,6 +29,15 @@ func rowCases(res reports.Result) []string {
 	return out
 }
 
+func readReport(t *testing.T, c *apiClient, id string) reports.Result {
+	t.Helper()
+	var r reports.Result
+	if code := c.do("GET", "/reports/"+id+"?rows=all", "", nil, &r); code != 200 || r.ReplayLSN == "" || r.MappingVersion != "example-2026.1" {
+		t.Fatalf("%s HTTP %d, report %+v", id, code, r)
+	}
+	return r
+}
+
 // Reports read the write path's cases from the replica, by the same
 // disclosure rule as every read: staff count a case opened through the
 // engine, a sealed case is counted with its caption masked for those who
@@ -75,6 +84,20 @@ func TestReportsReadTheReplicaUnderDisclosure(t *testing.T) {
 	}
 	if code := examiner.do("GET", "/reports/caseload", "", nil, &res); code != 200 || res.Total != 0 || res.Stats["active"].(float64) != 0 {
 		t.Fatalf("the examiner counts a case sealed from them: %d %+v", code, res.Stats)
+	}
+	fiscal := wp.client(t, base, "4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66")
+	for _, id := range []string{"nodsCases", "cspCaseload", "oversight", "filingReviews"} {
+		if r := readReport(t, examiner, id); r.Total != 0 {
+			t.Errorf("%s revealed sealed case", id)
+		}
+		for _, denied := range []*apiClient{attorney, fiscal} {
+			if code := denied.do("GET", "/reports/"+id, "", nil, nil); code != 403 {
+				t.Errorf("%s: unauthorized HTTP %d", id, code)
+			}
+		}
+	}
+	if r := readReport(t, clerk, "nodsCases"); r.Total != 1 || r.Rows[0]["caption"] != nil || r.Rows[0]["confidential"] != true {
+		t.Errorf("masked report %+v", r)
 	}
 }
 
@@ -132,6 +155,16 @@ func TestReportsMergeTheStandInsCases(t *testing.T) {
 	}
 	if generated == 0 || res.Total != generated+1 {
 		t.Fatalf("caseload counts %d: %d generated cases and the write path's", res.Total, generated)
+	}
+	register := readReport(t, clerk, "nodsCases")
+	if !slices.Contains(rowCases(register), caseID) || register.Total < res.Total {
+		t.Fatalf("national register has %d cases, active caseload has %d", register.Total, res.Total)
+	}
+	var limited reports.Result
+	if code := clerk.do("GET", "/reports/nodsCases?rows=1", "", nil, &limited); code != 200 ||
+		limited.Total != register.Total || limited.Shown != 1 || limited.Stats["cases"] != register.Stats["cases"] ||
+		limited.Rows[0]["id"] != register.Rows[0]["id"] {
+		t.Fatalf("national register limit changed population or order: HTTP %d %+v", code, limited)
 	}
 }
 

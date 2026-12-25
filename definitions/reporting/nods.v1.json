@@ -1,0 +1,48 @@
+{
+  "version": "example-2026.1",
+  "courts": ["EXAMPLE-PROBATE"],
+  "states": {
+    "petition": {"pending":"pending", "under_supervision":"review", "closed":"closed"},
+    "general": {"pending":"pending", "served":"pending", "answered_before_proof":"pending", "answered":"pending", "default_review":"pending"},
+    "multiple": {"pending":"pending", "active":"pending", "judgment":"pending", "closed":"closed"},
+    "felony": {"pending":"pending", "plea_review":"pending"},
+    "counts": {"charged":"pending", "closed":"closed"},
+    "citation": {"issued":"pending", "hearing_requested":"pending", "closed":"closed"},
+    "generated": {
+      "Open":"pending", "Pending":"pending", "Pre-arraignment":"pending", "Pending trial":"pending",
+      "Pending service":"pending", "At issue":"pending", "Temporary orders":"pending",
+      "Under supervision":"review", "Letters issued":"pending", "Sentenced":"closed",
+      "Dismissed":"closed", "Judgment entered":"closed", "Closed":"closed"
+    }
+  },
+  "types": [
+    {"practice":"guardianship_conservatorship","code":"GC-GUARD-PERSON","version":1,"states":"petition","category":"probate","element":"1.7","type":"Guardianship-Adult","csp":"Guardianship–Adult","decision":"enter_appointment_order"},
+    {"practice":"guardianship_conservatorship","code":"GC-CONS-ESTATE","version":3,"states":"petition","category":"probate","element":"1.7","type":"Conservatorship-Adult","csp":"Conservatorship/Trusteeship","decision":"enter_appointment_order"},
+    {"practice":"guardianship_conservatorship","code":"GC-PERSON-ESTATE","version":1,"states":"petition","category":"probate","element":"1.7","type":"Both (G&C)-Adult","csp":"Guardianship–Adult","decision":"enter_appointment_order"},
+    {"practice":"civil","code":"CV-GENERAL","version":1,"states":"general","category":"civil","element":"1.5","type":"Other Civil","csp":"Civil–Other"},
+    {"practice":"civil","code":"CV-MULTI","version":1,"states":"multiple","category":"civil","element":"1.5","type":"Other Civil","csp":"Civil–Other"},
+    {"practice":"criminal","code":"CR-FELONY","version":1,"states":"felony","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
+    {"practice":"criminal","code":"CR-FELONY-COUNTS","version":1,"states":"counts","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
+    {"practice":"criminal","code":"TR-CITATION","version":1,"states":"citation","category":"traffic","element":"1.11","type":"non-criminal traffic violation","csp":"Non-Criminal Traffic"},
+    {"practice":"family","code":"FL-DISSOLUTION","version":1,"states":"petition","category":"domestic","element":"1.10","type":"dissolution/divorce","csp":"Dissolution/Divorce"},
+    {"practice":"probate","code":"PR-ESTATE","version":1,"states":"petition","category":"probate","element":"1.7","type":"Estates","csp":"Probate/Wills/Intestate"}
+  ],
+  "demo": {
+    "Conservatorship of the estate":"GC-CONS-ESTATE",
+    "Guardianship of the person":"GC-GUARD-PERSON",
+    "Guardianship of the person and conservatorship of the estate":"GC-PERSON-ESTATE",
+    "Civil (unlimited)":"CV-GENERAL",
+    "Civil, general":"CV-GENERAL",
+    "Felony":"CR-FELONY",
+    "Criminal, felony":"CR-FELONY",
+    "Dissolution of marriage":"FL-DISSOLUTION",
+    "Dissolution":"FL-DISSOLUTION",
+    "Estate administration":"PR-ESTATE",
+    "Decedent's estate":"PR-ESTATE"
+  },
+  "duties": [
+    {"practice":"guardianship_conservatorship","rule":"annual_accounting_due","type":"Accounting","due":"15.9","filed":"15.11","packet":"GC-ACCOUNT-PACKET"},
+    {"practice":"guardianship_conservatorship","rule":"annual_report_due","type":"Well-being report","due":"15.16","filed":"15.17"},
+    {"practice":"guardianship_conservatorship","rule":"inventory_due","type":"Inventory","due":"15.1","filed":"15.2"}
+  ]
+}

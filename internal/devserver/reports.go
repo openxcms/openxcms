@@ -36,6 +36,22 @@ func (s *Server) reportFacts(viewer string, now time.Time) reports.Facts {
 		}
 		f.Cases = append(f.Cases, rc)
 	}
+	byCase := make(map[string]*reports.Case, len(f.Cases))
+	for i := range f.Cases {
+		c := &f.Cases[i]
+		c.Demo = true
+		c.Court = "DEMO"
+		byCase[c.ID] = c
+	}
+	s.mu.Lock()
+	for _, fl := range s.filings {
+		c := byCase[fl.CaseID]
+		if c == nil || fl.State != "" || fl.Review == "" || !fl.access.permits(viewer) {
+			continue
+		}
+		c.Reviews = append(c.Reviews, reports.Review{ID: fl.ID, Packet: fl.Packet.Code, Stage: fl.Review, Owner: fl.Assignee, Received: fl.Received.In(devdata.CourtZone).Format(time.DateOnly)})
+	}
+	s.mu.Unlock()
 	all := s.allRecords.Data
 	for _, h := range all.Hearings {
 		if visible[h.CaseID] {

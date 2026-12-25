@@ -34,6 +34,7 @@ import (
 	"openxcms/internal/forms"
 	"openxcms/internal/objstore"
 	"openxcms/internal/oidc"
+	"openxcms/internal/reports"
 	"openxcms/internal/store"
 	"openxcms/internal/websession"
 )
@@ -47,6 +48,7 @@ func main() {
 	metricsAddr = flag.String("metrics", "127.0.0.1:9195", "internal address for /metrics; never expose it publicly")
 	fallback = flag.String("fallback", "", "development only: the stand-in server (cmd/devserver) for what the write path does not cover, such as http://127.0.0.1:9095")
 	formsDir = flag.String("forms", "definitions/forms", "court form and packet definitions, for drawing filed forms")
+	reportMapping = flag.String("report-mapping", "definitions/reporting/nods.v1.json", "versioned court reporting classifications")
 	clockShift = flag.Duration("clock-shift", 0, "development only (OPENXCMS_ENV=DEV): move the court's clock this far ahead, as the processor's -clock-shift does, such as 2472h")
 	authMode = flag.String("auth", "dev", "how users sign in: oidc, or dev (development sessions, OPENXCMS_ENV=DEV only)")
 	oidcIssuer = flag.String("oidc-issuer", "", "with -auth oidc: the provider's issuer URL")
@@ -68,7 +70,7 @@ func main() {
 	}
 }
 
-var metricsAddr, fallback, formsDir, authMode, oidcIssuer, oidcClient, oidcRedirect, oidcACR, oidcAMR *string
+var metricsAddr, fallback, formsDir, reportMapping, authMode, oidcIssuer, oidcClient, oidcRedirect, oidcACR, oidcAMR *string
 var sessionIdle, sessionMax *time.Duration
 
 func list(s string) []string {
@@ -114,6 +116,14 @@ func run(addr, base string, log *slog.Logger) error {
 	dir := objstore.Dir{Root: filepath.Clean(objects)}
 	cfg := api.Config{Now: func() time.Time { return time.Now().Add(*clockShift) }, Queue: q, Replica: replica, Staging: dir, Objects: dir, Forms: lib,
 		Auth: api.DevSessions{Replica: replica}, Base: base, Log: log}
+	raw, err := os.ReadFile(*reportMapping)
+	if err != nil {
+		return err
+	}
+	cfg.ReportMapping, err = reports.ParseMapping(raw)
+	if err != nil {
+		return err
+	}
 	reportURL := os.Getenv("OPENXCMS_REPORTING_URL")
 	if reportURL == "" {
 		if os.Getenv("OPENXCMS_ENV") != "DEV" {

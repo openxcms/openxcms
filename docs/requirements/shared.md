@@ -10,7 +10,7 @@ These requirements apply to every practice area. They belong in the shared engin
 | SH-02 | Open several cases, or several counts, from one complaint or referral when it is filed. | FilingGroup, Matter | ND-2 |
 | SH-03 | Accept initiating filings by paper, e-filing, and batch electronic transfer from partner agencies (police citations, prosecutor charging documents, agency petitions), with quality-control review before acceptance. | Filing channel, Task | HI-CRM, HI-FAM, ND-26 |
 | SH-04 | Give each case a unique number that does not change when the court location, division, or county is reorganized. Keep earlier and imported numbers as searchable aliases. | CaseNumberReservation, aliases | ND-46, HI-CRM |
-| SH-05 | Classify each case by the NCSC Court Statistics Project and NODS case types, in addition to the state's own case types. | CaseTypeVersion code lists | ND-1, NODS |
+| SH-05 | Classify each case by the NCSC Court Statistics Project and NODS case types, in addition to the state's own case types. | [Versioned mapping](../adr/0044-nods-reporting.md) by court and pinned case type | ND-1, NODS |
 | SH-06 | When an initiating filing arrives, search for existing people by name and date of birth and prefill the new case from a match. | Person index | ND-11, ND-12, ND-22 |
 | SH-07 | Schedule a hearing and send notices before the case exists, and attach them to the case when it is filed (for example, an in-custody first appearance before the complaint is filed). | Pre-case intake, Hearing | ND-23 |
 | SH-08 | Receive and keep documents that belong to no case yet, such as search warrants, lodged wills, and requests for notice. | Filing under court intake | ND-262 |
@@ -112,12 +112,12 @@ These requirements apply to every practice area. They belong in the shared engin
 
 ## Reporting and research
 
-The [NODS review](../research/nods.md) illustrates SH-05 with one combined guardianship case and maps potential additions to SH-81 and SH-83.
+The [NODS review](../research/nods.md) illustrates SH-05 with one combined guardianship case. The [reports](../reports.md#national-reporting-and-fiduciary-oversight) describe current coverage of SH-81.
 
 | ID | Requirement | Built on | Source |
 | --- | --- | --- | --- |
 | SH-80 | Report filings, dispositions, pending caseload, clearance, and age by court, judge, and case type. Include five-year and 13-month trends. | Read projection | HI-ADM, ND-414, ND-415 |
-| SH-81 | Report NODS data elements for criminal, civil, and family cases. | Read projection | NODS |
+| SH-81 | Report available NODS items for all five practices, including guardianship and conservatorship monitoring. Preserve repeated observations and identify unmapped cases. | Reporting replica and versioned mapping | NODS |
 | SH-82 | Track judge, reporter, and clerk time by case category for weighted caseload studies. | StaffTimeEntry | ND-528, ND-679 |
 | SH-83 | Provide a data dictionary and ad hoc reporting for analysts. | Replica reporting schema | ND-382, ND-675 |
 | SH-84 | Count how cases were resolved (plea, trial, dismissal, diversion, default, settlement). | Disposition codes | ND-681 |

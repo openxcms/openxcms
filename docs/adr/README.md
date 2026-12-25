@@ -47,6 +47,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0041](0041-configuration-area-and-database.md) | Keep the deployment's configuration in a configuration database, viewed and changed at /config/ | Accepted |
 | [0042](0042-reports-as-dashboard-or-listing.md) | Compute each report once, and show it as a dashboard or a listing | Accepted |
 | [0043](0043-payment-and-waiver-authority.md) | Check payment input before queuing and record the scope of a signed waiver | Accepted |
+| [0044](0044-nods-reporting.md) | Map court records to NODS and CSP with versioned reporting rules | Accepted |
 
 ## Template
 

@@ -23,6 +23,7 @@ func TestHearingsAndDeadlines(t *testing.T) {
 	setClock := func(s string) { clock.Store(pacific(s)) }
 	setClock("2027-02-01 09:00")
 	wp.proc.Now = func() time.Time { return clock.Load().(time.Time) }
+	wp.apiNow = wp.proc.Now
 	base := startAPI(t, wp)
 	filer := wp.client(t, base, celia)
 	clerk := wp.client(t, base, rosaU)
@@ -185,17 +186,47 @@ func TestHearingsAndDeadlines(t *testing.T) {
 		t.Fatalf("deadlines %v", cs["deadlines"])
 	}
 	deadline := open[0].(map[string]any)["id"].(string)
+	nods := readReport(t, clerk, "nodsCases")
+	if nods.Total != 1 || nods.Stats["review"] != float64(1) || nods.Rows[0]["caseType"] != "Conservatorship-Adult" || nods.Rows[0]["decisionDate"] != "2027-03-15" || nods.Rows[0]["closedDate"] != "" {
+		t.Fatalf("under supervision %+v", nods)
+	}
+	nodsSettings, _ := nods.Rows[0]["hearings"].([]any)
+	wantDates := map[string]string{"Held": "2027-02-22", "Cancelled": "2027-03-01", "Continued": "2027-02-22"}
+	for _, raw := range nodsSettings {
+		item := raw.(map[string]any)
+		outcome, _ := item["7.5"].(string)
+		if len(item) != 2 || item["7.1"] != wantDates[outcome] {
+			t.Fatalf("unexpected hearing items %v", item)
+		}
+		delete(wantDates, outcome)
+	}
+	if len(wantDates) != 0 {
+		t.Fatalf("missing scheduled dates %v", wantDates)
+	}
+	if r := readReport(t, clerk, "cspCaseload"); r.Total != 1 || r.Rows[0]["caseType"] != "Conservatorship/Trusteeship" {
+		t.Fatalf("CSP %+v", r)
+	}
+	setClock("2028-03-16 09:00")
+	if r := readReport(t, clerk, "oversight"); r.Total != 1 || r.Stats["overdue"] != float64(1) || r.Rows[0]["daysLate"] != float64(1) {
+		t.Fatalf("overdue %+v", r)
+	}
 	want(run(clerk, "deadline.extend", "x0", onCase, map[string]any{"deadline": deadline, "due": "2028-04-14"}), "rejected", "reason")
 	want(run(clerk, "deadline.extend", "x1", onCase, map[string]any{"deadline": deadline, "due": "2028-03-01", "reason": "Fictional."}), "rejected", "after March 15, 2028")
 	ev = run(clerk, "deadline.extend", "x2", onCase, map[string]any{"deadline": deadline, "due": "2028-04-14", "reason": "Fictional order granting 30 days."})
 	want(ev, "committed", "")
 	clerk.do("GET", "/cases/"+caseID+"?lsn="+ev["lsn"].(string), "", nil, &cs)
 	next := cs["openDeadlines"].([]any)[0].(map[string]any)["id"].(string)
+	if r := readReport(t, clerk, "oversight"); r.Total != 1 || r.Stats["overdue"] != float64(0) || r.Rows[0]["due"] != "2028-04-14" {
+		t.Fatalf("extended %+v", r)
+	}
 	want(run(clerk, "deadline.satisfy", "s0", onCase, map[string]any{"deadline": deadline}), "rejected", "open deadline")
 	ev = run(clerk, "deadline.satisfy", "s1", onCase, map[string]any{"deadline": next, "note": "Fictional: the accounting was filed."})
 	want(ev, "committed", "")
 	clerk.do("GET", "/cases/"+caseID+"?lsn="+ev["lsn"].(string), "", nil, &cs)
 	ds := cs["deadlines"].([]any)
+	if r := readReport(t, clerk, "oversight"); r.Total != 0 {
+		t.Fatalf("met %+v", r)
+	}
 	if len(ds) != 1 || ds[0].(map[string]any)["due"] != "2028-04-14" || ds[0].(map[string]any)["statusLabel"] != "Met" || len(cs["openDeadlines"].([]any)) != 0 {
 		t.Errorf("after extension and satisfaction %v", ds)
 	}

@@ -1,6 +1,6 @@
 # NODS and the guardianship pilot
 
-**Start with two questions. Which reports does a fiduciary still owe? Which reports has the court received but left unreviewed?** The [current dashboard](../reports.md) counts cases and hearings. It cannot answer either question. The [2024 monitoring review](guardianship-monitoring.md) describes the underlying obligations. This follow-up compares the NCSC workbooks, exchange model, statistical rules and court workflows with the project as of December 2026.
+**Which reports does a fiduciary still owe? Which submissions await court action?** The [oversight reports](../reports.md#national-reporting-and-fiduciary-oversight) list open deadlines separately from submissions awaiting review or acceptance. A clerk still needs to match each filing to the correct period before treating an open deadline as a missing report. The [2024 monitoring review](guardianship-monitoring.md) describes the underlying obligations. This follow-up compares the NCSC workbooks, exchange model, statistical rules and court workflows with the project as of December 2026.
 
 ## What to incorporate first
 
@@ -45,7 +45,7 @@ The [probate worksheet](nods-probate.json) groups item numbers by proposed court
 
 | Area | Next mapping to test |
 | --- | --- |
-| [Shared reports](../requirements/shared.md) (SH-15, SH-25, SH-62, SH-81, SH-83) | Separate interpreter booking from attendance, preserve the requester and reason for each continuance, and retain excluded intervals. Decide whether to expand SH-81 beyond criminal, civil and family. |
+| [Shared reports](../requirements/shared.md) (SH-15, SH-25, SH-62, SH-81, SH-83) | Separate interpreter booking from attendance, preserve the requester and reason for each continuance, and retain excluded intervals. Reconcile the hearing history against local docket samples in each practice. |
 | [Probate](../requirements/probate.md) (PB-07, PB-08, PB-12) | Reuse qualification, bond proof, inventory revisions and account periods for an estate. Omit personal care obligations. |
 | [Civil](../requirements/civil.md) (CV-08, CV-30) | Use tabs 12 and 17 to test partial mediation followed by judgment against only one defendant. Keep the referral outcome separate from the award. |
 | [Family and juvenile](../requirements/family.md) (FM-09, JV-40) | Test reopening after a decree and, separately, tab 14 permanency milestones for siblings whose placements and closure dates differ. |

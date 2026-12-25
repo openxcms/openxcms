@@ -37,7 +37,7 @@ Where each [guardianship and conservatorship](guardianship.md), [civil](civil.md
 | GC-42 | Track a court visitor's periodic visits and reports. | Later | Not built |  |
 | GC-43 | Calculate the bond required from the estate's value, and change it when an accounting shows the value changed. | Later | Not built |  |
 | GC-44 | Hold a minor's or protected person's money in a blocked account or court trust, and release it only by order. | Later | Not built |  |
-| GC-45 | Report on the court's monitoring: overdue reports, reviews pending, and cases by appointee type. | Pilot | Partial | [Reports](../reports.md) count supervision cases and hearings. Review queues and overdue reports remain. |
+| GC-45 | Report on the court's monitoring: overdue reports, reviews pending, and cases by appointee type. | Pilot | Partial | [Reports](../reports.md#national-reporting-and-fiduciary-oversight) list open duties by due date and pending account submissions by review stage. Matching periods, review after acceptance and grouping by appointee type remain. |
 
 ## Civil, criminal and traffic
 

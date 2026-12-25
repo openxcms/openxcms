@@ -1178,6 +1178,10 @@ views:
           - { id: judgeWorkload, label: Judicial workload, group: Calendar, icon: people }
           - { id: guardianship, label: Guardianships and conservatorships, group: Practice areas, icon: person }
           - { id: protectiveOrders, label: Protective orders in force, group: Practice areas, icon: flag }
+          - { id: nodsCases, label: NODS case register, group: National reporting, icon: folder }
+          - { id: cspCaseload, label: CSP classifications, group: National reporting, icon: folder }
+          - { id: oversight, label: Reporting deadlines, group: Fiduciary oversight, icon: clock }
+          - { id: filingReviews, label: Filing reviews, group: Fiduciary oversight, icon: inbox }
 
       - id: report
         type: report
@@ -1405,6 +1409,91 @@ views:
                 - { label: Status, value: "{status}", width: 100 }
                 - { label: Expires, value: "{expires|date}", width: 110 }
                 - { label: Days left, value: "{daysLeft|number}", width: 90, align: end }
+
+          - id: nodsCases
+            description: National Open Court Data Standards classifications at filing and current status. Blank fields indicate unavailable data.
+            stats:
+              - { label: Cases, value: "{stats.cases|number}", hint: "{mappingVersion}" }
+              - { label: Pending, value: "{stats.pending|number}" }
+              - { label: Set for review, value: "{stats.review|number}" }
+              - { label: Unmapped, value: "{stats.unmapped|number}", tone: warning }
+            charts:
+              - { title: By NODS category, type: bars, items: series.byType, label: "{label}", value: value }
+              - { title: By NODS status, type: bars, items: series.byStatus, label: "{label}", value: value }
+            listing:
+              type: table
+              title: NODS case register
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 180, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Category, value: "{category}", width: 90 }
+                - { label: NODS type, value: "{caseType}" }
+                - { label: Status, value: "{status}", width: 178 }
+                - { label: Filed, value: "{filed|date}", width: 113 }
+                - { label: Decision, value: "{decisionDate|date}", width: 113 }
+                - { label: Closed, value: "{closedDate|date}", width: 113 }
+
+          - id: cspCaseload
+            description: Court Statistics Project case types and current status. Each case counts once, including combined appointments.
+            stats:
+              - { label: Pending, value: "{stats.pending|number}" }
+              - { label: Set for review, value: "{stats.review|number}" }
+              - { label: Closed, value: "{stats.closed|number}" }
+              - { label: Unmapped, value: "{stats.unmapped|number}", tone: warning }
+            charts:
+              - { title: By CSP type, type: bars, items: series.byType, label: "{label}", value: value }
+              - { title: By status, type: bars, items: series.byStatus, label: "{label}", value: value }
+            listing:
+              type: table
+              title: CSP classifications
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 180, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Local case type, value: "{localType}" }
+                - { label: CSP type, value: "{caseType}", width: 198 }
+                - { label: Status, value: "{status}", width: 180 }
+                - { label: Status date, value: "{statusDate|date}", width: 116 }
+
+          - id: oversight
+            description: Open reporting duties by effective due date. Check filings under review before contacting a fiduciary.
+            stats:
+              - { label: Open duties, value: "{stats.open|number}" }
+              - { label: Overdue, value: "{stats.overdue|number}", tone: warning }
+              - { label: Due today, value: "{stats.today|number}" }
+              - { label: Due later, value: "{stats.upcoming|number}" }
+            charts:
+              - { title: By report type, type: bars, items: series.byType, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Open duties, earliest due first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 232, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Report type, value: "{reportType}" }
+                - { label: NODS item, value: "{element}", width: 108 }
+                - { label: Due, value: "{due|date}", width: 135 }
+                - { label: Days late, value: "{daysLate|number}", width: 120, align: end }
+
+          - id: filingReviews
+            description: Received oversight filings awaiting examiner review, follow-up or clerk acceptance. Age starts at receipt.
+            stats:
+              - { label: Awaiting examiner, value: "{stats.pending|number}" }
+              - { label: Questions raised, value: "{stats.questioned|number}" }
+              - { label: Recommended, value: "{stats.recommended|number}" }
+              - { label: Oldest in days, value: "{stats.oldest|number}" }
+            charts:
+              - { title: By report type, type: bars, items: series.byType, label: "{label}", value: value }
+            listing:
+              type: table
+              title: Filings awaiting action, oldest first
+              rows: rows
+              columns:
+                - { label: Case, value: "{caseNumber}", width: 193, open: [{ view: cases, pane: list, id: "{caseId}" }] }
+                - { label: Report type, value: "{reportType}", width: 135 }
+                - { label: Stage, value: "{stage}", width: 145 }
+                - { label: Assigned to, value: "{owner}" }
+                - { label: Received, value: "{received|date}", width: 132 }
+                - { label: Days, value: "{ageDays|number}", width: 80, align: end }
 
   messages:
     label: Messages

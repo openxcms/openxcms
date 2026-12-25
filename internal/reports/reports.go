@@ -23,15 +23,26 @@ import (
 
 // Case is a case as the reports see it.
 type Case struct {
-	ID       string    `json:"id"`
-	Number   string    `json:"number"`
-	Caption  string    `json:"caption"`
-	Practice string    `json:"practice"` // criminal, civil, family, probate, guardianship_conservatorship
-	Type     string    `json:"type"`     // the case type's title
-	Status   string    `json:"status"`   // the current state's name
-	Judge    string    `json:"judge,omitempty"`
-	County   string    `json:"county,omitempty"`
-	Filed    time.Time `json:"filed"`
+	Court     string `json:"court,omitempty"`
+	TypeCode  string `json:"typeCode,omitempty"`
+	Version   int    `json:"version,omitempty"`
+	StateCode string `json:"stateCode,omitempty"`
+	Demo      bool   `json:"demo,omitempty"`
+	// Calendar dates are local to the case's court, even on a multicourt replica.
+	Today       string       `json:"today,omitempty"`
+	FiledOn     string       `json:"filedOn,omitempty"`
+	Transitions []Transition `json:"transitions,omitempty"`
+	Duties      []Deadline   `json:"duties,omitempty"`
+	Reviews     []Review     `json:"reviews,omitempty"`
+	ID          string       `json:"id"`
+	Number      string       `json:"number"`
+	Caption     string       `json:"caption"`
+	Practice    string       `json:"practice"` // criminal, civil, family, probate, guardianship_conservatorship
+	Type        string       `json:"type"`     // the case type's title
+	Status      string       `json:"status"`   // the current state's name
+	Judge       string       `json:"judge,omitempty"`
+	County      string       `json:"county,omitempty"`
+	Filed       time.Time    `json:"filed"`
 	// Disposed is when the case reached a terminal state, if it has.
 	Disposed     *time.Time `json:"disposed,omitempty"`
 	Confidential bool       `json:"confidential,omitempty"`
@@ -43,6 +54,7 @@ type Hearing struct {
 	CaseID    string    `json:"caseId"`
 	Type      string    `json:"type"`
 	Start     time.Time `json:"start"`
+	LocalDate string    `json:"localDate,omitempty"`
 	Courtroom string    `json:"courtroom,omitempty"`
 	Judge     string    `json:"judge,omitempty"`
 	Status    string    `json:"status"` // scheduled, held, decided, continued, or vacated
@@ -74,6 +86,7 @@ func (f *Facts) Merge(other Facts) {
 	for _, c := range other.Cases {
 		if !seen[c.ID] {
 			f.Cases = append(f.Cases, c)
+			seen[c.ID] = true
 		}
 	}
 	seenH := map[string]bool{}
@@ -83,6 +96,7 @@ func (f *Facts) Merge(other Facts) {
 	for _, h := range other.Hearings {
 		if !seenH[h.ID] {
 			f.Hearings = append(f.Hearings, h)
+			seenH[h.ID] = true
 		}
 	}
 	f.Orders = append(f.Orders, other.Orders...)
@@ -92,20 +106,22 @@ func (f *Facts) Merge(other Facts) {
 // rows. Total is how many rows there are; Rows holds at most the limit
 // asked for.
 type Result struct {
-	ReplayLSN string                      `json:"replayLSN,omitempty"`
-	ID        string                      `json:"id"`
-	AsOf      time.Time                   `json:"asOf"`
-	Stats     map[string]any              `json:"stats"`
-	Series    map[string][]map[string]any `json:"series"`
-	Rows      []map[string]any            `json:"rows"`
-	Total     int                         `json:"total"`
-	Shown     int                         `json:"shown"`
+	MappingVersion string                      `json:"mappingVersion,omitempty"`
+	ReplayLSN      string                      `json:"replayLSN,omitempty"`
+	ID             string                      `json:"id"`
+	AsOf           time.Time                   `json:"asOf"`
+	Stats          map[string]any              `json:"stats"`
+	Series         map[string][]map[string]any `json:"series"`
+	Rows           []map[string]any            `json:"rows"`
+	Total          int                         `json:"total"`
+	Shown          int                         `json:"shown"`
 }
 
 // Options say when and where a report is run.
 type Options struct {
-	Now  time.Time
-	Zone *time.Location // the court's time zone, for days and months
+	Mapping *Mapping
+	Now     time.Time
+	Zone    *time.Location // the court's time zone, for days and months
 	// Limit is the most rows returned; zero means DefaultLimit.
 	Limit int
 }
@@ -136,6 +152,7 @@ var IDs = []string{
 	"clearance", "timeToDisposition", "hearingCertainty",
 	"upcomingHearings", "judgeWorkload",
 	"guardianship", "protectiveOrders",
+	"nodsCases", "cspCaseload", "oversight", "filingReviews",
 }
 
 var runners = map[string]func(*run){
@@ -149,6 +166,10 @@ var runners = map[string]func(*run){
 	"judgeWorkload":     judgeWorkload,
 	"guardianship":      guardianship,
 	"protectiveOrders":  protectiveOrders,
+	"nodsCases":         nationalCases,
+	"cspCaseload":       nationalCases,
+	"oversight":         oversight,
+	"filingReviews":     filingReviews,
 }
 
 // Known reports whether id names a report.
@@ -163,6 +184,9 @@ func Run(id string, f Facts, o Options) (Result, bool) {
 	if o.Zone == nil {
 		o.Zone = time.UTC
 	}
+	if o.Mapping == nil {
+		o.Mapping = example
+	}
 	if o.Limit <= 0 {
 		o.Limit = DefaultLimit
 	}
@@ -173,7 +197,9 @@ func Run(id string, f Facts, o Options) (Result, bool) {
 		r.cases[c.ID] = c
 	}
 	fn(r)
-	r.res.Total = len(r.res.Rows)
+	// Some runners count the full population but materialize only the
+	// requested rows, avoiding a complete case history per dashboard hit.
+	r.res.Total = max(r.res.Total, len(r.res.Rows))
 	if len(r.res.Rows) > o.Limit {
 		r.res.Rows = r.res.Rows[:o.Limit]
 	}

@@ -24,6 +24,7 @@ func TestFilingIntakeFamily(t *testing.T) {
 	setClock := func(s string) { clock.Store(pacific(s)) }
 	setClock("2027-02-01 09:00")
 	wp.proc.Now = func() time.Time { return clock.Load().(time.Time) }
+	wp.apiNow = wp.proc.Now
 	base := startAPI(t, wp)
 	filer := wp.client(t, base, celia)
 	clerk := wp.client(t, base, rosaU)
@@ -165,6 +166,32 @@ func TestFilingIntakeFamily(t *testing.T) {
 		t.Errorf("account for no case: %v", ev)
 	}
 	ev = run(filer, map[string]any{"type": "filing.submit", "requestId": "acct", "input": account})
+	stage := func(want string) {
+		t.Helper()
+		wp.waitReplica(t, "")
+		r := readReport(t, clerk, "filingReviews")
+		if r.Total != 1 || r.Rows[0]["stage"] != want || r.Rows[0]["received"] != "2027-11-01" || r.Rows[0]["findings"] != nil {
+			t.Fatalf("review %s %+v", want, r)
+		}
+	}
+	stage("pending")
+	checkMonitoring := func(filed bool) {
+		t.Helper()
+		r := readReport(t, clerk, "nodsCases")
+		if r.Total != 1 {
+			t.Fatalf("case register %+v", r)
+		}
+		facts := map[string]any{}
+		for _, observation := range r.Rows[0]["monitoring"].([]any) {
+			for k, v := range observation.(map[string]any) {
+				facts[k] = v
+			}
+		}
+		if facts["15.9"] != "2028-03-15" || (facts["15.11"] == "2027-11-01") != filed || !filed && facts["15.11"] != nil {
+			t.Fatalf("filed %t, observations %+v", filed, facts)
+		}
+	}
+	checkMonitoring(false)
 	if ev["outcome"] != "committed" {
 		t.Fatalf("account %v", ev)
 	}
@@ -178,7 +205,9 @@ func TestFilingIntakeFamily(t *testing.T) {
 	if ev := run(examiner, on("review.question", "rv-q", acct, map[string]any{"text": "Fictional: attach the bank statements."})); ev["outcome"] != "committed" {
 		t.Errorf("question: %v", ev)
 	}
+	stage("questioned")
 	ev = run(examiner, on("review.recommend", "rv-r", acct, map[string]any{"text": "Fictional: balances agree with the statements."}))
+	stage("recommended")
 	if ev["outcome"] != "committed" {
 		t.Fatalf("recommend: %v", ev)
 	}
@@ -193,6 +222,10 @@ func TestFilingIntakeFamily(t *testing.T) {
 	if err := wp.replica.WaitFor(wp.ctx, lsnOf(ev), 5*time.Second); err != nil {
 		t.Fatal(err)
 	}
+	if r := readReport(t, clerk, "filingReviews"); r.Total != 0 {
+		t.Fatalf("accepted account still in review %+v", r)
+	}
+	checkMonitoring(true)
 	for q, want := range map[string]int{
 		`SELECT count(*) FROM docket_entry WHERE case_id = $1 AND text = 'Accounting filed.'`:                                            1,
 		`SELECT count(*) FROM task WHERE case_id = $1 AND queue = 'probate_examiner' AND status = 'open'`:                                1,
