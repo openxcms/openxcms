@@ -82,6 +82,8 @@ func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
 	}
 	axeScan(t, ctx, "binder", "main")
 
+	eventually(t, ctx, "data binder link", `document.querySelector('a.tile[href="../data/"] strong')?.textContent==="Data"`, 3*time.Second)
+
 	// Configuration is one tile, a link to the configuration area.
 	var config string
 	run(t, ctx, chromedp.Evaluate(`(() => { const f = document.querySelector('#groups .frame[aria-label="Configuration"]'), tiles = f ? [...f.querySelectorAll('.tile')] : [];

@@ -27,3 +27,14 @@ func AllowsView(names []string, view string) bool {
 	}
 	return false
 }
+
+// LabelsForView returns the roles eligible for sharing a saved view.
+func LabelsForView(view string) map[string]string {
+	labels := make(map[string]string)
+	for id, role := range workspace.Roles {
+		if role.AllowsView(view) {
+			labels[id] = role.Label
+		}
+	}
+	return labels
+}

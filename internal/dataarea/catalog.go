@@ -1,0 +1,144 @@
+// Package dataarea serves the report binder and saves presentation choices.
+// Court data always comes from the workspace reports API, under the viewer's session.
+package dataarea
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"openxcms/internal/configarea"
+	"openxcms/internal/reports"
+	"openxcms/internal/uigen"
+	"openxcms/ui/roles"
+)
+
+type Catalog struct {
+	Items   []uigen.NavEntry        `json:"items"`
+	Reports map[string]uigen.Report `json:"reports"`
+	Roles   map[string]string       `json:"roles"`
+	Zone    string                  `json:"zone"`
+}
+
+func loadCatalog(path string, translations map[string]string) (*Catalog, error) {
+	spec, err := uigen.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	if err = uigen.Validate(spec); err != nil {
+		return nil, err
+	}
+	c := &Catalog{Reports: map[string]uigen.Report{}, Roles: roles.LabelsForView("reports"), Zone: spec.App.TimeZone}
+	if translations != nil {
+		spec.Localize(translations)
+		for id, label := range c.Roles {
+			if t := translations[label]; t != "" {
+				c.Roles[id] = t
+			}
+		}
+	}
+	for _, p := range spec.Views["reports"].Panes {
+		c.Items = append(c.Items, p.Items...)
+		for _, r := range p.Reports {
+			c.Reports[r.ID] = r
+		}
+	}
+	if len(c.Items) != len(reports.IDs) || len(c.Reports) != len(reports.IDs) {
+		return nil, errors.New("report catalog does not cover all reports")
+	}
+	for _, item := range c.Items {
+		if !reports.Known(item.ID) || c.Reports[item.ID].ID == "" {
+			return nil, errors.New("unknown report template")
+		}
+	}
+	return c, nil
+}
+
+func catalogs(spec, es string) (map[string]*Catalog, error) {
+	raw, err := os.ReadFile(es)
+	if err != nil {
+		return nil, err
+	}
+	var tr map[string]string
+	if err = json.Unmarshal(raw, &tr); err != nil {
+		return nil, err
+	}
+	out := map[string]*Catalog{}
+	for lang, labels := range map[string]map[string]string{"en": nil, "es": tr} {
+		out[lang], err = loadCatalog(spec, labels)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// The keys are stable bindings from the spec, independent of language and
+// position. The browser can select bindings but cannot supply expressions.
+type Layout struct {
+	Name      string   `json:"name"`
+	Mode      string   `json:"mode"`
+	Figures   []string `json:"figures"`
+	Charts    []string `json:"charts"`
+	Columns   []string `json:"columns"`
+	ViewRoles []string `json:"viewRoles"`
+	EditRoles []string `json:"editRoles"`
+}
+
+type Copy struct {
+	ID       string `json:"id"`
+	Revision int    `json:"revision"`
+	Template string `json:"template"`
+	Owner    bool   `json:"owner"`
+	CanEdit  bool   `json:"canEdit"`
+	Layout
+	ownerID string
+}
+
+func subset[T any](keys []string, choices []T, key func(T) string) bool {
+	if keys == nil || len(keys) > len(choices) {
+		return false
+	}
+	allowed := map[string]bool{}
+	for _, v := range choices {
+		allowed[key(v)] = true
+	}
+	for _, k := range keys {
+		if !allowed[k] {
+			return false
+		}
+		delete(allowed, k)
+	}
+	return true
+}
+
+func (c *Catalog) valid(id string, l Layout) bool {
+	r, ok := c.Reports[id]
+	if !ok || l.Name == "" || utf8.RuneCountInString(l.Name) > 100 || strings.IndexFunc(l.Name, unicode.IsControl) >= 0 ||
+		(l.Mode != "dashboard" && l.Mode != "listing") || len(l.Figures)+len(l.Charts) == 0 || len(l.Columns) == 0 ||
+		l.ViewRoles == nil || l.EditRoles == nil {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, list := range [][]string{l.ViewRoles, l.EditRoles} {
+		for _, role := range list {
+			if c.Roles[role] == "" || seen[role] {
+				return false
+			}
+			seen[role] = true
+		}
+	}
+	return subset(l.Figures, r.Stats, func(s uigen.Stat) string { return s.Value }) &&
+		subset(l.Charts, r.Charts, func(ch uigen.Chart) string { return ch.Items }) &&
+		subset(l.Columns, r.Listing.Columns, func(col uigen.Column) string { return col.Value })
+}
+
+func (c *Copy) authorize(v configarea.Viewer) bool {
+	c.Owner = c.ownerID == v.UserID
+	c.CanEdit = c.Owner || slices.ContainsFunc(v.Roles, func(name string) bool { return slices.Contains(c.EditRoles, name) })
+	return c.CanEdit || slices.ContainsFunc(v.Roles, func(name string) bool { return slices.Contains(c.ViewRoles, name) })
+}

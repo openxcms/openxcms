@@ -41,6 +41,7 @@ shell:
         - command: go.week
         - command: go.payments
         - command: go.reports
+        - command: report.binder
         - command: go.messages
         - separator: true
         - command: app.theme
@@ -140,6 +141,7 @@ commands:
   go.hearings: { label: Hearings, icon: calendar, view: hearings }
   go.week: { label: Hearing week, icon: grid, view: week }
   go.payments: { label: Payments, icon: cash, view: payments }
+  report.binder: { label: Data binder, icon: chart, href: /data/ }
   go.reports: { label: Reports, icon: chart, view: reports }
   go.messages: { label: Messages, icon: chat, view: messages }
 

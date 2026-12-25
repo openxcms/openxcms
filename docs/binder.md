@@ -56,7 +56,7 @@ Types:
 - `Text`: shown as plain text, such as a YAML definition;
 - `JSON`: shown as text or as a tree, such as a role file.
 - `Image`: an `.svg` or `.png` shown in place. An optional `alt` gives its text alternative; without one, the description is used.
-- `Link`: a tile that opens another part of this site instead of a document. It has an `href` and no `filename`. The `href` is a relative address of one folder beside the binder's, such as `../config/`, never an outside address. The **Configuration** group is one such tile: it opens the [configuration area](configuration-area.md), which shows the deployment's databases and integrations and the court's configuration files, such as its roles and form packets.
+- `Link`: a tile that opens another part of this site instead of a document. It has an `href` and no `filename`. The `href` is a relative address of one folder beside the binder's, such as `../config/`, never an outside address. The **Data** tile opens the [data binder](data-area.md) for staff. The **Configuration** group is one such tile: it opens the [configuration area](configuration-area.md), which shows the deployment's databases and integrations and the court's configuration files, such as its roles and form packets.
 
 A document with diagrams is an HTML page with the diagrams inline as SVG, such as [the architecture](architecture.html), not Markdown with image links and a text copy of each picture. Write its SVG with presentation attributes (`fill`, `stroke`, `font-size`), not a `<style>` element or `class`, and prefix its `id`s so two diagrams on one page do not collide. Each diagram's `<title>` and `<desc>` are its text alternative.
 

@@ -19,8 +19,9 @@ const DevCookie = "openxcms_config_dev_user"
 // only), as the workspace's user switcher does. It reads users and their
 // roles, held directly and through groups, from the workspace replica.
 type DevAuth struct {
-	Replica *store.Replica
-	Base    string // the cookie's path, such as /config
+	Replica    *store.Replica
+	CookieName string // defaults to DevCookie, or the workspace cookie for /data/
+	Base       string // the cookie's path, such as /config
 }
 
 const viewerSQL = `SELECT u.user_id::text, u.display_name, u.role_title,
@@ -31,7 +32,7 @@ const viewerSQL = `SELECT u.user_id::text, u.display_name, u.role_title,
 
 // Viewer is the signed-in staff member: active, and not an outside user.
 func (d DevAuth) Viewer(r *http.Request) (Viewer, bool) {
-	c, err := r.Cookie(DevCookie)
+	c, err := r.Cookie(d.cookieName())
 	if err != nil {
 		return Viewer{}, false
 	}
@@ -82,6 +83,13 @@ func (d DevAuth) SignIn(w http.ResponseWriter, r *http.Request, userID string) b
 func (d DevAuth) SignOut(w http.ResponseWriter, r *http.Request) { d.cookie(w, r, "", -1) }
 
 func (d DevAuth) cookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: DevCookie, Value: value, Path: d.Base + "/", MaxAge: maxAge, HttpOnly: true,
+	http.SetCookie(w, &http.Cookie{Name: d.cookieName(), Value: value, Path: d.Base + "/", MaxAge: maxAge, HttpOnly: true,
 		Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteStrictMode})
+}
+
+func (d DevAuth) cookieName() string {
+	if d.CookieName != "" {
+		return d.CookieName
+	}
+	return DevCookie
 }

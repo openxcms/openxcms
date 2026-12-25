@@ -82,6 +82,12 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ServeProtected(w, r, s.mux)
+}
+
+// ServeProtected applies the configuration service's browser protections
+// to both the configuration area and the data binder.
+func ServeProtected(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	h := w.Header()
 	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -93,7 +99,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.mux.ServeHTTP(w, r)
+	next.ServeHTTP(w, r)
 }
 
 // sameOrigin refuses a cross-site POST: it must be JSON, and an Origin, if

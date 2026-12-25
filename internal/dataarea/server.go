@@ -1,0 +1,103 @@
+package dataarea
+
+import (
+	"embed"
+	"encoding/json"
+	"io"
+	"io/fs"
+	"net/http"
+	"path/filepath"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"openxcms/internal/binder"
+	"openxcms/internal/configarea"
+	"openxcms/ui/roles"
+)
+
+//go:embed web
+var web embed.FS
+
+const path = "/workspace/api/v1/data/"
+
+type Server struct {
+	auth    configarea.Auth
+	pool    *pgxpool.Pool
+	catalog map[string]*Catalog
+}
+
+// Mount uses the workspace session for definitions and results alike.
+// The configuration service handles only the presentation metadata.
+func Mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui string) error {
+	cats, err := catalogs(filepath.Join(ui, "specs/clerk.ui.yaml"), filepath.Join(ui, "i18n/es.json"))
+	if err != nil {
+		return err
+	}
+	s := &Server{auth: auth, pool: pool, catalog: cats}
+	mux := http.NewServeMux()
+	files, _ := fs.Sub(web, "web")
+	mux.Handle("GET /data/", http.StripPrefix("/data", http.FileServerFS(files)))
+	mux.HandleFunc("GET /data/styles.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write(binder.Styles())
+	})
+	mux.HandleFunc("GET "+path+"catalog", s.staff(s.getCatalog))
+	mux.HandleFunc("POST "+path+"{id}/clone", s.staff(s.write(true)))
+	mux.HandleFunc("POST "+path+"{id}", s.staff(s.write(false)))
+	protected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { configarea.ServeProtected(w, r, mux) })
+	root.Handle("/data/", protected)
+	root.Handle(path, protected)
+	return nil
+}
+
+type handler func(http.ResponseWriter, *http.Request, configarea.Viewer)
+
+func (s *Server) staff(h handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		v, ok := s.auth.Viewer(r)
+		if !ok {
+			w.WriteHeader(401)
+			return
+		}
+		if !roles.AllowsView(v.Roles, "reports") {
+			w.WriteHeader(403)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		h(w, r, v)
+	}
+}
+
+func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea.Viewer) {
+	copies, err := s.list(r.Context(), v)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	cat := s.catalog["en"]
+	if r.URL.Query().Get("lang") == "es" {
+		cat = s.catalog["es"]
+	}
+	json.NewEncoder(w).Encode(struct {
+		*Catalog
+		UserID string `json:"userId"`
+		Copies []Copy `json:"copies"`
+	}{cat, v.UserID, copies})
+}
+
+func (s *Server) write(clone bool) handler {
+	return func(w http.ResponseWriter, r *http.Request, v configarea.Viewer) {
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+		dec.DisallowUnknownFields()
+		var in save
+		if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
+			w.WriteHeader(400)
+			return
+		}
+		id, status := s.save(r.Context(), v, r.PathValue("id"), clone, in)
+		w.WriteHeader(status)
+		if status == 200 {
+			json.NewEncoder(w).Encode(map[string]string{"id": id})
+		}
+	}
+}

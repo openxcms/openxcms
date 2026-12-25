@@ -55,10 +55,11 @@ OPENXCMS_ENV=DEV go run ./cmd/devserver -base /workspace -web web/dist/clerk
    - `openxcms-api`: the API on 127.0.0.1:8095 (metrics on 127.0.0.1:9195), in front of this server (`-fallback`);
    - `openxcms-processor`: the command processor, with its court clock shifted 103 days ahead (`-clock-shift 2472h`), into the fixture's world, where the fictional case types and calendar are in effect;
    - `openxcms-delivery`: the delivery worker, whose development senders log message IDs only;
-2. installs `deploy/dev/nginx-openxcms.org.conf` as the openxcms.org nginx site. It serves the static files in `/root/websites/openxcms` and routes `/workspace/api/` (including the WebSocket) to the API. HTTP and www.openxcms.org redirect to https://openxcms.org/;
+   - `openxcms-config` serves configuration, the data binder and its metadata API at `/workspace/api/v1/data/`. The optional [ClickHouse loader](clickhouse.md) runs as `openxcms-olap` when configured;
+2. installs `deploy/dev/nginx-openxcms.org.conf` as the openxcms.org nginx site. It serves the static files in `/root/websites/openxcms` and routes the rest of `/workspace/api/` (including the WebSocket) to the API. HTTP and www.openxcms.org redirect to https://openxcms.org/;
 3. publishes the fictional example case types to the development court `EXAMPLE-PROBATE` as the development configuration manager (`scripts/publish-dev-case-types.sh`), checks the nginx configuration, and reloads nginx.
 
-The site's root is the [home page](#home-page), the demo start page is at `/try/`, the workspace is at `/workspace/` (`/workspace` redirects there), the documentation binder is at `/docs/`, and the [configuration area](configuration-area.md) is at `/config/`. The demo's old forms address, `/forms/`, redirects to `/try/forms/`.
+The site's root is the [home page](#home-page), the demo start page is at `/try/`, the workspace is at `/workspace/` (`/workspace` redirects there), the documentation binder is at `/docs/`, the [configuration area](configuration-area.md) is at `/config/`, and the [data binder](data-area.md) is at `/data/`. The demo's old forms address, `/forms/`, redirects to `/try/forms/`.
 
 After that, `scripts/deploy-dev.sh` tests, regenerates the UI, applies new migrations, rebuilds the binaries, restarts the services, and publishes the example case types. `PREVIEW=1 scripts/deploy-dev.sh` deploys a static build instead, with simulated commands and no server.
 

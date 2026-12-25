@@ -1,4 +1,5 @@
-// Command configsvc serves the configuration area (ADR 0041): the page at
+// Command configsvc serves the data binder (ADR 0046) and the configuration
+// area (ADR 0041): the page at
 // /config/ where staff view the deployment's databases and integrations,
 // and deployment managers change their settings, each change recorded with
 // its reason. Its connections come from the environment:
@@ -27,6 +28,7 @@ import (
 
 	"openxcms/internal/binder"
 	"openxcms/internal/configarea"
+	"openxcms/internal/dataarea"
 	"openxcms/internal/store"
 	"openxcms/internal/testenv"
 )
@@ -75,7 +77,13 @@ func run(addr, base, catalogPath string, log *slog.Logger) error {
 	}
 	dev := configarea.DevAuth{Replica: replica, Base: base}
 	srv := &configarea.Server{Base: base, Store: st, Auth: dev, Dev: dev, BinderStyles: binder.Styles(), Log: log}
-	hs := &http.Server{Addr: addr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}
+	mux := http.NewServeMux()
+	mux.Handle(base+"/", srv.Handler())
+	workspace := configarea.DevAuth{Replica: replica, Base: "/workspace", CookieName: "natcms_dev_user"}
+	if err := dataarea.Mount(mux, cfg.Pool, workspace, "ui"); err != nil {
+		return err
+	}
+	hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

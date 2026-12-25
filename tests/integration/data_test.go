@@ -1,0 +1,143 @@
+package integration
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"openxcms/internal/api"
+	"openxcms/internal/configarea"
+	"openxcms/internal/dataarea"
+)
+
+func TestDataBinder(t *testing.T) {
+	wp := newWritePath(t)
+	st := configStore(t, wp.ctx)
+	mux := http.NewServeMux()
+	auth := configarea.DevAuth{CookieName: api.DevCookie, Replica: wp.replica}
+	if err := dataarea.Mount(mux, st.Pool, auth, "../../ui"); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/workspace/api/v1/data/"
+	call := func(user, id string, body any, want int) []byte {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		method := "GET"
+		if body != nil {
+			method = "POST"
+		}
+		req := httptest.NewRequest(method, path+id, bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: api.DevCookie, Value: user})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != want || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s %s status %d want %d", method, id, rec.Code, want)
+		}
+		return rec.Body.Bytes()
+	}
+	call("", "catalog", nil, 401)
+	call("4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "catalog", nil, 403)
+	body := map[string]any{
+		"requestId": uuid.NewString(), "revision": 0, "name": "Weekly counts", "mode": "dashboard",
+		"columns": []string{"{caseNumber}"}, "figures": []string{"{stats.active|number}"}, "charts": []string{},
+		"viewRoles": []string{}, "editRoles": []string{},
+	}
+	call("", "caseload/clone", body, 401)
+	call("4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "caseload/clone", body, 403)
+	body["owner"] = true
+	call(rosaU, "caseload/clone", body, 400)
+	delete(body, "owner")
+	body["name"] = " Active caseload "
+	call(rosaU, "caseload/clone", body, 400)
+	body["name"] = "Weekly counts"
+	call(rosaU, "caseload", body, 403)
+	result := call(rosaU, "caseload/clone", body, 200)
+	if !bytes.Equal(result, call(rosaU, "caseload/clone", body, 200)) {
+		t.Fatal("duplicate clone")
+	}
+	var saved struct{ ID string }
+	if json.Unmarshal(result, &saved) != nil || saved.ID == "" {
+		t.Fatal("missing copy ID")
+	}
+	id := saved.ID
+	check := func(user string, want string) {
+		t.Helper()
+		var cat struct{ Copies []dataarea.Copy }
+		if json.Unmarshal(call(user, "catalog", nil, 200), &cat) != nil {
+			t.Fatal("catalog")
+		}
+		if want == "" && len(cat.Copies) == 0 {
+			return
+		}
+		if len(cat.Copies) != 1 || cat.Copies[0].ID != id || cat.Copies[0].CanEdit != (want == "edit") || want == "" {
+			t.Fatalf("expected access %q", want)
+		}
+	}
+	check(rosaU, "edit")
+	check(danielU, "")
+	body["revision"] = 1
+	call(rosaU, id, body, 409) // reused request with a different target
+	save := func(user string, status int) {
+		t.Helper()
+		body["requestId"] = uuid.NewString()
+		call(user, id, body, status)
+	}
+	call(danielU, id+"/clone", body, 404)
+	save(danielU, 404)
+	body["viewRoles"] = []string{"observer"}
+	save(rosaU, 400)
+	body["viewRoles"] = []string{"examiner"}
+	save(rosaU, 200)
+	check(danielU, "view")
+	body["revision"] = 2
+	save(danielU, 403)
+	body["viewRoles"] = []string{}
+	body["editRoles"] = []string{"examiner"}
+	save(rosaU, 200)
+	check(danielU, "edit")
+	save(danielU, 409)
+	body["revision"] = 3
+	body["name"] = "Court totals"
+	save(danielU, 200)
+	body["revision"] = 4
+	body["editRoles"] = []string{}
+	save(danielU, 403)
+	save(rosaU, 200)
+	check(danielU, "")
+	if strings.Contains(string(call(danielU, "catalog", nil, 200)), "Court totals") {
+		t.Fatal("revoked copy in catalog")
+	}
+	body["revision"] = 5
+	body["name"] = "Another copy"
+	body["requestId"] = uuid.NewString()
+	call(rosaU, id+"/clone", body, 200)
+	var n int
+	if err := st.Pool.QueryRow(wp.ctx, "SELECT count(*) FROM report_copy").Scan(&n); err != nil || n != 6 {
+		t.Fatalf("history %d %v", n, err)
+	}
+
+	// Two tabs editing the same revision must never both succeed.
+	codes := make(chan int, 2)
+	for range 2 {
+		body["requestId"] = uuid.NewString()
+		b, _ := json.Marshal(body)
+		go func() {
+			r := httptest.NewRequest("POST", path+id, bytes.NewReader(b))
+			r.AddCookie(&http.Cookie{Name: api.DevCookie, Value: rosaU})
+			r.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, r)
+			codes <- w.Code
+		}()
+	}
+	first, second := <-codes, <-codes
+	if min(first, second) != 200 || max(first, second) != 409 {
+		t.Fatalf("concurrent edits: %d %d", first, second)
+	}
+}

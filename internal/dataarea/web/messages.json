@@ -1,0 +1,38 @@
+{
+  "en": {
+    "brand":"Data", "signOut":"Sign out", "docs":"Documentation", "workspace":"Workspace", "user":"Development user", "language":"Español",
+    "title":"Reports and dashboards", "search":"Search reports and dashboards", "empty":"No matching reports.",
+    "signIn":"Choose a fictional workspace user to open the data binder.", "forbidden":"Your role does not include Reports.",
+    "unavailable":"Could not load this report. Check your access and try again.", "loading":"Loading…",
+    "olap":"ClickHouse analytics", "olapInfo":"Case flow and clearance can use ClickHouse. Each result shows the engine used for court data.",
+    "saved":"Saved reports", "private":"Private", "shared":"Shared", "mine":"Owned by you", "readOnly":"View only",
+    "dashboard":"Dashboard", "listing":"Listing", "back":"All reports", "download":"Download CSV",
+    "asOf":"As of", "engine":"Court data", "none":"No data for this report.", "count":"Showing {shown} of {total} rows",
+    "clone":"Clone", "edit":"Edit", "save":"Save changes", "create":"Save copy", "cancel":"Cancel",
+    "name":"Report name", "mode":"Open as", "figures":"Figures", "charts":"Charts", "columns":"Listing columns",
+    "access":"Role access", "accessInfo":"Only you have access until you share. Editors can change the layout and name. Only you can change access. Each person sees their own authorized records.",
+    "noAccess":"No access", "view":"View", "editor":"Edit", "newName":"Give the copy a new name.",
+    "choose":"Select at least one figure or chart and one listing column.", "invalid":"Check the name and selections, then try again.",
+    "conflict":"This report has changed. Reopen it before editing.", "failed":"Could not save. Check your access and try again.",
+    "rev":"Revision", "downloaded":"Downloaded {shown} of {total} rows", "copyTitle":"Clone report", "editTitle":"Edit report",
+    "source":"Source", "noPersonal":"Use a descriptive name without case or personal information."
+  },
+  "es": {
+    "brand":"Datos", "signOut":"Cerrar sesión", "docs":"Documentación", "workspace":"Espacio de trabajo", "user":"Usuario de desarrollo", "language":"English",
+    "title":"Informes y paneles", "search":"Buscar informes y paneles", "empty":"No hay informes que coincidan.",
+    "signIn":"Elija un usuario ficticio del espacio de trabajo para abrir la carpeta de datos.", "forbidden":"Su rol no incluye Informes.",
+    "unavailable":"No se pudo cargar este informe. Compruebe su acceso e inténtelo de nuevo.", "loading":"Cargando…",
+    "olap":"Análisis con ClickHouse", "olapInfo":"El movimiento de casos y la tasa de resolución pueden usar ClickHouse. Cada resultado indica el motor utilizado para los datos del tribunal.",
+    "saved":"Informes guardados", "private":"Privado", "shared":"Compartido", "mine":"De su propiedad", "readOnly":"Solo lectura",
+    "dashboard":"Panel", "listing":"Listado", "back":"Todos los informes", "download":"Descargar CSV",
+    "asOf":"Al", "engine":"Datos del tribunal", "none":"No hay datos para este informe.", "count":"Se muestran {shown} de {total} filas",
+    "clone":"Clonar", "edit":"Editar", "save":"Guardar cambios", "create":"Guardar copia", "cancel":"Cancelar",
+    "name":"Nombre del informe", "mode":"Abrir como", "figures":"Indicadores", "charts":"Gráficos", "columns":"Columnas del listado",
+    "access":"Acceso por rol", "accessInfo":"Solo usted tiene acceso hasta que lo comparta. Los editores pueden cambiar el diseño y el nombre. Solo usted puede cambiar el acceso. Cada persona ve los registros que tiene autorización para consultar.",
+    "noAccess":"Sin acceso", "view":"Ver", "editor":"Editar", "newName":"Dé un nombre nuevo a la copia.",
+    "choose":"Seleccione al menos un indicador o gráfico y una columna del listado.", "invalid":"Revise el nombre y las opciones e inténtelo de nuevo.",
+    "conflict":"Este informe ha cambiado. Vuelva a abrirlo antes de editarlo.", "failed":"No se pudo guardar. Compruebe su acceso e inténtelo de nuevo.",
+    "rev":"Revisión", "downloaded":"Se descargaron {shown} de {total} filas", "copyTitle":"Clonar informe", "editTitle":"Editar informe",
+    "source":"Origen", "noPersonal":"Use un nombre descriptivo sin información personal ni datos de casos."
+  }
+}

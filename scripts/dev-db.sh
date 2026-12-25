@@ -286,8 +286,8 @@ grants() {
     -c "GRANT CONNECT ON DATABASE config TO openxcms_config" \
     -c "GRANT USAGE ON SCHEMA public TO openxcms_config" \
     -c "GRANT SELECT, INSERT, UPDATE ON config_item, config_value TO openxcms_config" \
-    -c "GRANT SELECT, INSERT ON config_change TO openxcms_config" \
-    -c "REVOKE UPDATE, DELETE, TRUNCATE ON config_change FROM openxcms_config"
+    -c "GRANT SELECT, INSERT ON config_change, report_copy TO openxcms_config" \
+    -c "REVOKE UPDATE, DELETE, TRUNCATE ON config_change, report_copy FROM openxcms_config"
   # Annotation: written directly by the API (ADR 0018).
   psql_su annotation -d openxcms_annotation_court \
     -c "GRANT CONNECT ON DATABASE openxcms_annotation_court TO openxcms_api" \

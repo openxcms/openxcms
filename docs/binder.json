@@ -1255,6 +1255,13 @@
           ]
         },
         {
+          "title": "0046. Save report layouts and sharing rules in the configuration database",
+          "type": "Markdown",
+          "filename": "docs/adr/0046-data-binder.md",
+          "description": "Share a layout while each viewer retains their own case permissions.",
+          "tags": ["ADR", "data", "reports"]
+        },
+        {
           "title": "0045. Use a ClickHouse projection for case flow and clearance",
           "type": "Markdown",
           "filename": "docs/adr/0045-clickhouse-reporting.md",
@@ -1537,6 +1544,28 @@
         "y": 35,
         "columns": 2
       }
+    },
+    {
+      "label": "Data",
+      "footer": "Staff reports and analytics",
+      "tiles": [
+        {
+          "title": "Data",
+          "type": "Link",
+          "href": "../data/",
+          "description": "Open reports, dashboards and ClickHouse analytics. Clone a report and manage role access.",
+          "tags": ["reports", "dashboard", "analytics", "OLAP"],
+          "thumbnail": "bar-chart"
+        },
+        {
+          "title": "Using the data binder",
+          "type": "Markdown",
+          "filename": "docs/data-area.md",
+          "description": "How to save, customize and share a dashboard or listing.",
+          "tags": ["reports", "data", "permissions"]
+        }
+      ],
+      "layout": { "x": 12, "y": 46, "columns": 2 }
     },
     {
       "label": "Configuration",

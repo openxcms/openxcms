@@ -110,7 +110,7 @@ func TestReportsFollowTheRole(t *testing.T) {
 	run(t, ctx,
 		chromedp.Evaluate(`[...document.querySelectorAll('.rail-top .rail-item:not([hidden])')].map(n => n.dataset.view)`, &rail),
 		chromedp.Evaluate(`[...document.querySelectorAll('#menu-view .menu-item:not([hidden])')].map(n => n.dataset.command)`, &menu))
-	if strings.Contains(strings.Join(rail, ","), "reports") || strings.Contains(strings.Join(menu, ","), "go.reports") {
+	if strings.Contains(strings.Join(rail, ","), "reports") || strings.Contains(strings.Join(menu, ","), "go.reports") || strings.Contains(strings.Join(menu, ","), "report.binder") {
 		t.Fatalf("fiscal clerk is offered reports: rail %v, menu %v", rail, menu)
 	}
 	run(t, ctx, chromedp.Navigate(base+"/workspace/#view=reports"))

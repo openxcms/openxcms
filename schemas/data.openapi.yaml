@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: Data binder
+  version: 1.0.0
+  description: >-
+    Workspace staff with Reports may save layouts. Only the owner may change role grants.
+    GET /api/v1/reports/{id} in reports.openapi.yaml runs the underlying template under
+    the current viewer's own permissions. Results never enter a saved layout.
+servers:
+  - url: /workspace/api/v1/data
+paths:
+  /catalog:
+    get:
+      operationId: getDataCatalog
+      parameters:
+        - name: lang
+          in: query
+          schema: { enum: [en, es], default: en }
+      responses:
+        '200':
+          description: Templates and current visible copies
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, reports, zone, roles, userId, copies]
+                properties:
+                  userId: { type: string, format: uuid }
+                  zone: { type: string }
+                  roles:
+                    description: Eligible role codes mapped to labels
+                    type: object
+                    additionalProperties: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label, group]
+                      properties:
+                        id: { type: string }
+                        label: { type: string }
+                        group: { type: string }
+                        icon: { type: string }
+                  reports:
+                    type: object
+                    description: Map of report IDs to the workspace spec's localized reports
+                    additionalProperties:
+                      $ref: 'ui-spec.v1.schema.json#/$defs/pane/oneOf/5/properties/reports/items'
+                  copies:
+                    type: array
+                    items: { $ref: '#/components/schemas/Copy' }
+        '401': { description: No active staff session }
+        '403': { description: Missing Reports view }
+        '503': { description: Configuration unavailable }
+  /{id}/clone:
+    post:
+      operationId: cloneReport
+      description: Create an independent copy with a new name and the supplied initial settings.
+      parameters:
+        - $ref: '#/components/parameters/ID'
+      requestBody: { $ref: '#/components/requestBodies/Save' }
+      responses: &saveResponses
+        '200':
+          description: Saved copy or replay of an identical request by the same user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        '400': { description: Invalid binding, grant, name or request }
+        '401': { description: No active staff session }
+        '403': { description: Missing permission, cross-site request or non-JSON body }
+        '404': { description: Unknown or inaccessible source }
+        '409': { description: Stale revision or request ID reused for a different save }
+        '503': { description: Configuration unavailable }
+  /{id}:
+    post:
+      operationId: updateReportCopy
+      description: Append a revision to a saved copy. Editors must preserve both grant lists.
+      parameters:
+        - $ref: '#/components/parameters/ID'
+      requestBody: { $ref: '#/components/requestBodies/Save' }
+      responses: *saveResponses
+components:
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      description: Copy UUID or, for cloning, a built-in template ID
+      schema: { type: string }
+  requestBodies:
+    Save:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Layout'
+              - type: object
+                required: [requestId]
+                properties:
+                  requestId: { type: string, format: uuid }
+            unevaluatedProperties: false
+  schemas:
+    Keys:
+      type: array
+      uniqueItems: true
+      items: { type: string, minLength: 1 }
+    Layout:
+      type: object
+      description: >-
+        Supply stats.value, charts.items and listing.columns.value bindings from the template.
+        Choose at least one figure or chart and one column. View and edit roles must be
+        distinct and drawn from the catalog. Empty grant lists make the layout private.
+      required: [revision, name, mode, figures, charts, columns, viewRoles, editRoles]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+          description: Current source revision, zero for a built-in
+        name: { type: string, minLength: 1, maxLength: 100 }
+        mode: { enum: [dashboard, listing] }
+        figures: { $ref: '#/components/schemas/Keys' }
+        charts: { $ref: '#/components/schemas/Keys' }
+        columns: { $ref: '#/components/schemas/Keys', minItems: 1 }
+        viewRoles: { $ref: '#/components/schemas/Keys' }
+        editRoles: { $ref: '#/components/schemas/Keys' }
+    Copy:
+      allOf:
+        - $ref: '#/components/schemas/Layout'
+        - type: object
+          required: [id, template, owner, canEdit]
+          properties:
+            id: { type: string, format: uuid }
+            template: { type: string }
+            owner: { type: boolean }
+            canEdit: { type: boolean }

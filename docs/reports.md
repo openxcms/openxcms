@@ -13,6 +13,8 @@ The API uses one read-only, repeatable-read snapshot on the reporting replica. T
 
 A disposition uses the most recent transition into the current terminal state. Later docket entries that leave the state unchanged preserve that date. The guardianship report counts every scheduled hearing in the next 90 days for active cases. The listing shows the next hearing for each case.
 
+Use the [data binder](data-area.md) to search all reports, clone dashboards or listings and manage access to saved copies.
+
 ## The reports
 
 | Group | Report | Dashboard | Listing |
@@ -118,4 +120,4 @@ The answer holds `stats`, `series`, `rows`, `total`, and `shown`. The listing sh
 - [ ] **Time standards:** the share of cases disposed within each case type's standard (CourTools 3 against a target), from the case type definition.
 - [ ] **Money reports** for the fiscal clerk, from the ledger: receipts by day, outstanding balances, and waivers.
 - [ ] **Fiduciary follow-up** by appointment and reporting period, including review after acceptance, correction and settlement.
-- [ ] **Saved and scheduled reports**, and printing a dashboard.
+- [ ] **Scheduled reports**, and printing a dashboard.

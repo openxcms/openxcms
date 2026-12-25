@@ -53,7 +53,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 	// The View menu lists only the judge's views.
 	var viewMenu []string
 	run(t, judge, chromedp.Evaluate(`[...document.querySelectorAll('#menu-view .menu-item:not([hidden])')].map(n => n.dataset.command)`, &viewMenu))
-	if strings.Join(viewMenu, ",") != "go.dashboard,go.cases,go.parties,go.hearings,go.week,go.reports,go.messages,app.theme" {
+	if strings.Join(viewMenu, ",") != "go.dashboard,go.cases,go.parties,go.hearings,go.week,go.reports,report.binder,go.messages,app.theme" {
 		t.Fatalf("View menu %v", viewMenu)
 	}
 	// A hearing's actions keep Continue; Set hearing is nowhere (the Case

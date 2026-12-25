@@ -1,0 +1,448 @@
+"use strict";
+
+const api = "/workspace/api/v1/";
+const lang = new URLSearchParams(location.search).get("lang") === "es" ? "es" : "en";
+const $ = id => document.getElementById(id);
+const main = $("main");
+let messages, catalog, navigation;
+
+function el(tag, text, className) {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (className) n.className = className;
+  return n;
+}
+function button(text, run, id) {
+  const b = el("button", text, "control");
+  b.type = "button";
+  if (id) b.id = id;
+  b.onclick = run;
+  return b;
+}
+function heading(title) {
+  document.title = title + " · OPEN x CMS";
+  const h = el("h1", title);
+  h.tabIndex = -1;
+  main.append(h);
+  h.focus();
+}
+function option(value, label, selected) {
+  const o = el("option", label);
+  o.value = value;
+  o.selected = !!selected;
+  return o;
+}
+async function request(path, body, signal) {
+  const options = {signal, cache: "no-store"};
+  if (body) Object.assign(options, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const response = await fetch(api + path, options);
+  if (!response.ok) throw response.status;
+  return response.json();
+}
+const loadCatalog = signal => request("data/catalog?lang=" + lang, null, signal);
+const warehouse = id => ["caseFlow", "clearance"].includes(id);
+
+function layout(item) {
+  const spec = catalog.reports[item.id];
+  return {id: item.id, template: item.id, name: item.label, mode: "dashboard", revision: 0,
+    figures: spec.stats.map(f => f.value), charts: (spec.charts || []).map(c => c.items),
+    columns: spec.listing.columns.map(c => c.value), viewRoles: [], editRoles: []};
+}
+function status(copy) {
+  if (!copy.owner) return copy.canEdit ? messages.editor : messages.readOnly;
+  return copy.viewRoles.length + copy.editRoles.length ? messages.mine + " · " + messages.shared : messages.private;
+}
+function svg(tag, attributes) {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) n.setAttribute(key, value);
+  return n;
+}
+function tile(report) {
+  const spec = catalog.reports[report.template];
+  const a = el("a", null, "tile");
+  a.href = "#" + report.id;
+  a.title = report.name + " · " + spec.description;
+  const label = el("span", null, "label");
+  const icon = svg("svg", {class:"tile-icon", viewBox:"0 0 24 24", "aria-hidden":true});
+  const chart = warehouse(report.template) ? "M4 20V4M9 20V4M14 20V4M19 20v-6" :
+    report.mode === "listing" ? "M3 4h18v16H3z M3 9h18M3 14h18M9 4v16" :
+    spec.charts?.[0].type === "columns" ? "M3 19h18M5 14l5-6 4 3 6-8" : "M3 20h18M6 16v-5M12 16V4M18 16V8";
+  icon.append(svg("path",{d:chart}));
+  const note = report.revision ? status(report) + " · " + messages[report.mode] : spec.description;
+  label.append(el("strong", report.name), icon, el("small", note));
+  a.append(label);
+  return a;
+}
+
+function binder() {
+  heading(messages.title);
+  const bar = el("div", null, "actions");
+  const search = el("label", null, "search");
+  const input = el("input");
+  input.id = "search";
+  input.type = "search";
+  input.placeholder = messages.search;
+  input.setAttribute("aria-label", messages.search);
+  search.append(input);
+  const groups = el("div", null, "groups");
+  const empty = el("p");
+  empty.setAttribute("role","status");
+  const sections = new Map();
+  if (catalog.copies.length) sections.set(messages.saved, catalog.copies);
+  sections.set(messages.olap, []);
+  for (const item of catalog.items) {
+    const group = warehouse(item.id) ? messages.olap : item.group;
+    if (!sections.has(group)) sections.set(group, []);
+    sections.get(group).push(layout(item));
+  }
+  function filter() {
+    groups.replaceChildren();
+    const words = input.value.trim().toLowerCase().split(/\s+/);
+    for (const [name, items] of sections) {
+      const tiles = el("div", null, "tiles");
+      for (const r of items) {
+        const source = catalog.items.find(i => i.id === r.template);
+        const text = [name,r.name,source.label,source.group,catalog.reports[r.template].description,
+          warehouse(r.template) ? "ClickHouse OLAP" : ""].join(" ").toLowerCase();
+        if (words.every(w => text.includes(w))) tiles.append(tile(r));
+      }
+      if (!tiles.childElementCount) continue;
+      const olap = name === messages.olap;
+      const section = el("section", null, olap ? "frame warehouse" : "frame");
+      const head = el("div", null, "frame-heading");
+      head.append(el("h2", name));
+      section.append(head,tiles);
+      if (olap) section.append(el("p", messages.olapInfo, "muted"));
+      groups.append(section);
+    }
+    empty.textContent = groups.childElementCount ? "" : messages.empty;
+  }
+  input.oninput = filter;
+  bar.append(search);
+  main.append(bar,groups,empty);
+  filter();
+}
+
+function format(v, kind) {
+  if (v == null || v === "") return "";
+  if (kind === "number") return Number(v).toLocaleString(lang);
+  if (kind === "percent") return Number(v).toLocaleString(lang,{style:"percent",maximumFractionDigits:1});
+  if (["date","month","datetime"].includes(kind)) {
+    const opts = {year:"numeric", month:"short", timeZone:catalog.zone};
+    if (kind !== "month") opts.day = "numeric";
+    if (kind === "datetime") Object.assign(opts, {hour:"numeric",minute:"2-digit"});
+    if (/^\d{4}-\d\d(-\d\d)?$/.test(v)) opts.timeZone = "UTC";
+    return new Date(v).toLocaleString(lang,opts);
+  }
+  return String(v);
+}
+function get(data, path) {
+  return path.split(".").reduce((obj, key) => obj?.[key], data);
+}
+function bind(template, data) {
+  return template.replace(/\{([^{}|]+)(?:\|([a-z]+))?\}/g, (_, path, kind) => format(get(data, path), kind));
+}
+function counts(message, data) {
+  return message.replace("{shown}", format(data.shown,"number")).replace("{total}",format(data.total,"number"));
+}
+function dashboard(panel, report, spec, data) {
+  const stats = el("div",null,"figures");
+  for (const st of spec.stats) {
+    if (!report.figures.includes(st.value)) continue;
+    const card = el("div",st.label,"card");
+    card.append(el("strong",bind(st.value,data) || "—"));
+    if (st.hint) card.append(el("span",bind(st.hint,data),"muted"));
+    stats.append(card);
+  }
+  const charts = el("div",null,"charts");
+  for (const chart of spec.charts || []) {
+    if (!report.charts.includes(chart.items)) continue;
+    const card = el("section",null,"card");
+    card.append(el("h2",chart.title));
+    const points = get(data,chart.items) || [];
+    if (!points.length) card.append(el("p",messages.none));
+    const series = chart.series || [{value:chart.value}];
+    const max = Math.max(1,...points.flatMap(p => series.map(s => p[s.value] || 0)));
+    const plot = el("div",null,"plot");
+    for (const p of points) {
+      plot.append(el("div",bind(chart.label,p),"point"));
+      series.forEach((s,i) => {
+        const metric = el("div",null,"metric");
+        const bar = svg("svg", {viewBox:"0 0 100 1",preserveAspectRatio:"none","aria-hidden":true});
+        bar.append(svg("rect",{width:100*(p[s.value] || 0)/max,height:1,fill:["#89b8ff","#67d8bb","#ffcd80"][i]}));
+        const value = format(p[s.value], chart.format || "number") || "—";
+        metric.append(bar,el("span",s.label ? s.label + " " + value : value));
+        plot.append(metric);
+      });
+    }
+    card.append(plot);
+    charts.append(card);
+  }
+  panel.append(stats,charts);
+}
+
+function listing(panel, spec, columns, data) {
+  panel.append(el("h2",spec.listing.title),el("p",counts(messages.count,data),"muted"));
+  if (!data.rows.length) { panel.append(el("p",spec.listing.empty || messages.none)); return; }
+  const wrap = el("div",null,"scroll");
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role","region");
+  wrap.setAttribute("aria-label",spec.listing.title);
+  const table = el("table");
+  const head = table.createTHead().insertRow();
+  for (const col of columns) {
+    const th = el("th",col.label);
+    th.scope = "col";
+    if (col.align === "end") th.className = "numeric";
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of data.rows) {
+    const tr = body.insertRow();
+    for (const col of columns) {
+      const cell = tr.insertCell();
+      cell.textContent = bind(col.value,row);
+      if (col.align === "end") cell.className = "numeric";
+    }
+  }
+  wrap.append(table);
+  panel.append(wrap);
+}
+
+function csvCell(value) {
+  if (/^\s*[=+@-]/.test(value)) value = "'" + value;
+  return '"' + value.replaceAll('"','""') + '"';
+}
+async function download(report, columns, notice, signal) {
+  try {
+    const fresh = await loadCatalog(signal);
+    if (fresh.userId !== catalog.userId || (report.revision &&
+        !fresh.copies.some(c => c.id === report.id && c.revision === report.revision))) {
+      await route();
+      return;
+    }
+    const data = await request("reports/" + report.template + "?rows=all",null,signal);
+    const grid = [columns.map(c => c.label),...data.rows.map(r => columns.map(c => bind(c.value,r)))];
+    const csv = grid.map(row => row.map(csvCell).join(",")).join("\r\n");
+    const a = el("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));
+    a.download = report.name + ".csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    notice.textContent = counts(messages.downloaded,data);
+  } catch { if (!signal.aborted) notice.textContent = messages.unavailable; }
+}
+
+function editor(report, spec, clone, mode, signal) {
+  main.replaceChildren();
+  heading(clone ? messages.copyTitle : messages.editTitle);
+  const form = el("form");
+  const name = el("input");
+  name.type = "text";
+  name.id = "name";
+  name.required = true;
+  name.maxLength = 100;
+  name.value = clone ? "" : report.name;
+  name.placeholder = report.name;
+  const nameLabel = el("label",messages.name,"text-field");
+  nameLabel.append(name);
+  const initial = el("select");
+  initial.id = "mode";
+  for (const key of ["dashboard","listing"]) initial.append(option(key,messages[key],key === mode));
+  const viewLabel = el("label",messages.mode,"text-field");
+  viewLabel.append(initial);
+  form.append(el("p",messages.source + " · " + report.name,"muted"),nameLabel,el("p",messages.noPersonal,"muted"),viewLabel);
+  const fields = el("div",null,"fields");
+  for (const [key,choices] of [["figures",spec.stats],["charts",spec.charts || []],["columns",spec.listing.columns]]) {
+    const group = el("fieldset");
+    group.append(el("legend",messages[key]));
+    for (const choice of choices) {
+      const label = el("label");
+      const input = el("input");
+      input.type = "checkbox";
+      input.name = key;
+      input.value = choice.items || choice.value;
+      input.checked = report[key].includes(input.value);
+      label.append(input,choice.title || choice.label);
+      group.append(label);
+    }
+    fields.append(group);
+  }
+  form.append(fields);
+  const permissions = new Map();
+  if (clone || report.owner) {
+    const access = el("fieldset");
+    access.id = "access";
+    access.append(el("legend",messages.access),el("p",messages.accessInfo,"muted"));
+    for (const [role,title] of Object.entries(catalog.roles)) {
+      const label = el("label",title);
+      const select = el("select");
+      select.id = "role-" + role;
+      select.append(option("",messages.noAccess),option("view",messages.view,!clone && report.viewRoles.includes(role)),
+        option("edit",messages.editor,!clone && report.editRoles.includes(role)));
+      permissions.set(role,select);
+      label.append(select);
+      access.append(label);
+    }
+    form.append(access);
+  }
+  const error = el("p",null,"error");
+  error.setAttribute("role","alert");
+  const actions = el("div",null,"actions");
+  const submit = el("button",clone ? messages.create : messages.save,"control primary");
+  submit.type = "submit";
+  submit.id = "save";
+  actions.append(submit,button(messages.cancel,route,"cancel"));
+  form.append(error,actions);
+  main.append(form);
+  name.focus();
+  let last, requestId;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const body = {name:name.value.trim(),mode:initial.value,revision:report.revision,
+      figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
+      viewRoles:report.viewRoles,editRoles:report.editRoles};
+    if (!body.name || (clone && body.name === report.name)) {
+      error.textContent = messages.newName;
+      name.focus();
+      return;
+    }
+    if (!(body.figures.length + body.charts.length) || !body.columns.length) {
+      error.textContent = messages.choose;
+      return;
+    }
+    if (permissions.size) {
+      body.viewRoles = [];
+      body.editRoles = [];
+      for (const [role,sel] of permissions) if (sel.value) body[sel.value + "Roles"].push(role);
+    }
+    const content = JSON.stringify(body);
+    if (content !== last) requestId = crypto.randomUUID();
+    last = content;
+    submit.disabled = true;
+    try {
+      const saved = await request("data/" + report.id + (clone ? "/clone" : ""), {...body,requestId},signal);
+      if (clone) location.hash = saved.id;
+      else await route();
+    } catch (status) {
+      error.textContent = status === 409 ? messages.conflict : status === 400 ? messages.invalid : messages.failed;
+      submit.disabled = false;
+    }
+  };
+}
+
+async function detail(report, signal) {
+  const spec = catalog.reports[report.template];
+  const back = el("a","← " + messages.back);
+  back.href = "#";
+  main.append(back);
+  heading(report.name);
+  main.append(el("p",spec.description));
+  if (report.revision) {
+    const title = catalog.items.find(i => i.id === report.template).label;
+    main.append(el("p",[title,status(report),messages.rev + " " + report.revision].join(" · "),"muted"));
+  }
+  const data = await request("reports/" + report.template,null,signal);
+  if (signal.aborted) return;
+  const meta = [messages.asOf + " " + format(data.asOf,"datetime")];
+  if (data.engine) meta.push(messages.engine + " · " + (data.engine === "clickhouse" ? "ClickHouse" : "PostgreSQL"));
+  if (data.mappingVersion) meta.push(data.mappingVersion);
+  const panel = el("div");
+  const toolbar = el("div",null,"actions");
+  const notice = el("p");
+  notice.setAttribute("role","status");
+  const columns = spec.listing.columns.filter(c => report.columns.includes(c.value));
+  let mode = report.mode;
+  function show(next) {
+    mode = next;
+    for (const b of toolbar.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed",b.dataset.mode === mode);
+    panel.replaceChildren();
+    if (mode === "dashboard") dashboard(panel,report,spec,data);
+    else listing(panel,spec,columns,data);
+  }
+  for (const value of ["dashboard","listing"]) {
+    const b = button(messages[value],() => show(value));
+    b.dataset.mode = value;
+    toolbar.append(b);
+  }
+  toolbar.append(button(messages.download,() => download(report,columns,notice,signal),"download"),
+    button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
+  if (report.canEdit) toolbar.append(button(messages.edit,() => editor(report,spec,false,report.mode,signal),"edit"));
+  main.append(el("p",meta.join(" · "),"muted"),toolbar,notice,panel);
+  show(mode);
+}
+
+async function route() {
+  navigation?.abort();
+  navigation = new AbortController();
+  const signal = navigation.signal;
+  main.replaceChildren(el("p",messages.loading));
+  $("error").textContent = "";
+  try {
+    const current = await loadCatalog(signal);
+    if (signal.aborted) return;
+    catalog = current;
+    $("user").value = catalog.userId;
+    $("sign-out").hidden = false;
+    main.replaceChildren();
+    const id = location.hash.slice(1);
+    if (!id) return binder();
+    const item = catalog.items.find(i => i.id === id);
+    const report = item ? layout(item) : catalog.copies.find(c => c.id === id);
+    if (!report) throw 404;
+    await detail(report,signal);
+  } catch (status) {
+    if (signal.aborted) return;
+    main.replaceChildren();
+    heading(messages.title);
+    if (status === 401 || status === 403) {
+      $("user").value = "";
+      $("sign-out").hidden = status === 401;
+      main.append(el("p",status === 403 ? messages.forbidden : messages.signIn));
+      const people = el("div",null,"people");
+      for (const o of $("user").options) {
+        if (o.value) people.append(button(o.textContent,() => switchUser(o.value)));
+      }
+      main.append(people);
+    } else {
+      const back = el("a",messages.back);
+      back.href = "#";
+      main.append(back);
+      $("error").textContent = messages.unavailable;
+    }
+  }
+}
+
+async function switchUser(id) {
+  navigation?.abort();
+  main.replaceChildren();
+  $("user").disabled = true;
+  $("sign-out").hidden = true;
+  try {
+    if (id) await request("dev/session",{userId:id});
+    else await request("auth/signout",{});
+    history.replaceState(null,"",location.pathname + location.search);
+    await route();
+  } catch { $("error").textContent = messages.unavailable; }
+  finally { $("user").disabled = false; }
+}
+
+async function start() {
+  document.documentElement.lang = lang;
+  messages = (await (await fetch("messages.json")).json())[lang];
+  for (const id of ["brand","docs","workspace","language"]) $(id).textContent = messages[id];
+  $("language").onclick = () => { location.search = "?lang=" + (lang === "en" ? "es" : "en"); };
+  const user = $("user");
+  user.setAttribute("aria-label",messages.user);
+  user.append(option("",messages.user));
+  user.options[0].disabled = true;
+  for (const u of await request("dev/users")) user.append(option(u.userId,u.displayName + " · " + u.roleTitle));
+  user.hidden = false;
+  user.onchange = () => switchUser(user.value);
+  $("sign-out").textContent = messages.signOut;
+  $("sign-out").onclick = () => switchUser("");
+  window.addEventListener("hashchange",route);
+  await route();
+}
+start().catch(() => { $("error").textContent = messages?.unavailable || "OPEN x CMS"; });

@@ -2,7 +2,7 @@
 # One-time setup on the development host: installs the development
 # databases, command processor, delivery worker, API, development server, and
 # configuration area as services, and the openxcms.org nginx site, which
-# serves the static files in ../websites/openxcms, routes /config/ to the
+# serves the static files in ../websites/openxcms, routes /config/, /data/ and /workspace/api/v1/data/ to the
 # configuration area, and routes /workspace/api/ to the API (the API
 # passes what the write path does not cover to the development server,
 # ADR 0024). Run scripts/dev-db.sh create once before this. Rerun after

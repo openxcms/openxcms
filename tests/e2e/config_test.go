@@ -55,7 +55,7 @@ func (devStaff) SignOut(w http.ResponseWriter, _ *http.Request) {
 
 // configSite serves the configuration area at /config/ over a
 // configuration database schema of the test's own.
-func configSite(t *testing.T) string {
+func configDatabase(t *testing.T) *store.Config {
 	t.Helper()
 	u := os.Getenv("OPENXCMS_TEST_CONFIG_URL")
 	if u == "" {
@@ -83,6 +83,12 @@ func configSite(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Pool.Close)
+	return db
+}
+
+func configSite(t *testing.T) string {
+	db := configDatabase(t)
+	ctx := context.Background()
 	cat, err := configarea.Load(filepath.Join(root, "ui/config/catalog.yaml"))
 	if err != nil {
 		t.Fatal(err)

@@ -49,6 +49,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0043](0043-payment-and-waiver-authority.md) | Check payment input before queuing and record the scope of a signed waiver | Accepted |
 | [0044](0044-nods-reporting.md) | Map court records to NODS and CSP with versioned reporting rules | Accepted |
 | [0045](0045-clickhouse-reporting.md) | Use a ClickHouse projection for case flow and clearance | Accepted |
+| [0046](0046-data-binder.md) | Save report layouts and sharing rules in the configuration database | Accepted |
 
 ## Template
 

@@ -75,4 +75,4 @@ if systemctl list-unit-files openxcms-api.service >/dev/null 2>&1; then
 else
   echo "The services are not installed: run scripts/install-dev-service.sh once"
 fi
-echo "Deployed to $SITE (https://openxcms.org/): the home page at /, the demo at /try/, the workspace at /workspace/, the docs at /docs/, and the configuration area at /config/"
+echo "Deployed to $SITE (https://openxcms.org/): the home page at /, the demo at /try/, the workspace at /workspace/, the docs at /docs/, the configuration area at /config/, and the data binder at /data/"
