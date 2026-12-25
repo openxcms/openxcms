@@ -15,28 +15,30 @@ import (
 
 	"openxcms/internal/binder"
 	"openxcms/internal/configarea"
+	"openxcms/internal/testenv"
 	"openxcms/ui/roles"
 )
 
 //go:embed web
 var web embed.FS
 
-const path = "/workspace/api/v1/data/"
+const path = "/data/api/v1/data/"
 
 type Server struct {
 	email   bool
+	zone    *time.Location
 	auth    configarea.Auth
 	pool    *pgxpool.Pool
 	catalog map[string]*Catalog
 }
 
-// Mount uses the workspace session for definitions and results alike.
-// The configuration service handles only the presentation metadata.
+// Mount serves the binder and its presentation metadata. MountResults adds
+// the results, which the workspace API computes for the same viewer.
 func Mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui string) error {
 	return mount(root, pool, auth, ui, nil, nil)
 }
 
-func MountScheduled(ctx context.Context, root *http.ServeMux, pool *pgxpool.Pool, auth configarea.DevAuth, ui string, email *Email) error {
+func MountScheduled(ctx context.Context, root *http.ServeMux, pool *pgxpool.Pool, auth configarea.DevAdmin, ui string, email *Email) error {
 	worker := &Scheduler{Pool: pool, Staff: auth}
 	if email != nil {
 		if err := email.Validate(); err != nil {
@@ -57,10 +59,18 @@ func mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui str
 		return err
 	}
 	s := &Server{auth: auth, pool: pool, catalog: cats}
+	s.zone, err = time.LoadLocation(cats["en"].Zone)
+	if err != nil {
+		return err
+	}
 	if worker != nil {
-		worker.Zone, err = time.LoadLocation(cats["en"].Zone)
-		if err != nil {
-			return err
+		worker.Zone = s.zone
+		// Nothing exchanges data with a partner yet: development simulates.
+		if testenv.Enabled() {
+			worker.Runs = &Runs{Pool: pool, Zone: s.zone, Run: Simulate, Simulated: true}
+			if err := Demo(ctx, pool, s.zone, time.Now()); err != nil {
+				return err
+			}
 		}
 		s.email = worker.Send != nil
 		go worker.Run(ctx)
@@ -73,26 +83,40 @@ func mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui str
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Write(binder.Styles())
 	})
-	mux.HandleFunc("GET "+path+"catalog", s.staff(s.getCatalog))
-	mux.HandleFunc("POST "+path+"{id}/clone", s.staff(s.write(true)))
-	mux.HandleFunc("POST "+path+"{id}", s.staff(s.write(false)))
+	mux.HandleFunc("GET "+path+"schema", s.admin(s.schema))
+	mux.HandleFunc("POST "+path+"designs", s.admin(s.saveDesign))
+	mux.HandleFunc("POST "+path+"attributes", s.admin(s.attribute))
+	mux.HandleFunc("GET "+path+"catalog", s.admin(s.getCatalog))
+	mux.HandleFunc("GET "+path+"integrations/{id}/{direction}", s.admin(s.getIntegration))
+	mux.HandleFunc("POST "+path+"integrations/{id}/{direction}/{part}", s.admin(s.publish))
+	mux.HandleFunc("POST "+path+"{id}/clone", s.admin(s.write(true)))
+	mux.HandleFunc("POST "+path+"{id}", s.admin(s.write(false)))
 	protected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { configarea.ServeProtected(w, r, mux) })
 	root.Handle("/data/", protected)
-	root.Handle(path, protected)
 	return nil
+}
+
+// admitted answers 401 or 403 unless the viewer is a System Admin whose
+// role opens Reports.
+func admitted(w http.ResponseWriter, r *http.Request, auth configarea.Auth) (configarea.Viewer, bool) {
+	v, ok := auth.Viewer(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return v, false
+	}
+	if !v.Admin() || !roles.AllowsView(v.Roles, "reports") {
+		w.WriteHeader(http.StatusForbidden)
+		return v, false
+	}
+	return v, true
 }
 
 type handler func(http.ResponseWriter, *http.Request, configarea.Viewer)
 
-func (s *Server) staff(h handler) http.HandlerFunc {
+func (s *Server) admin(h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		v, ok := s.auth.Viewer(r)
+		v, ok := admitted(w, r, s.auth)
 		if !ok {
-			w.WriteHeader(401)
-			return
-		}
-		if !roles.AllowsView(v.Roles, "reports") {
-			w.WriteHeader(403)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -101,8 +125,12 @@ func (s *Server) staff(h handler) http.HandlerFunc {
 }
 
 type integration struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Summary    string   `json:"summary"`
+	Directions []string `json:"directions"`
+	Source     string   `json:"source,omitempty"` // of the published outgoing query
+	SQL        string   `json:"sql,omitempty"`
 }
 
 func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea.Viewer) {
@@ -111,8 +139,12 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 		w.WriteHeader(503)
 		return
 	}
-	// Expose only the service identity, never its connection settings.
-	rows, err := s.pool.Query(r.Context(), `SELECT item_id,title FROM config_item WHERE kind='integration' AND retired_at IS NULL ORDER BY title,item_id`)
+	// Expose the service's identity and published query, never its
+	// connection settings.
+	rows, err := s.pool.Query(r.Context(), `SELECT item_id,title,summary,directions,coalesce(d.body->>'source',''),coalesce(d.body->>'sql','')
+ FROM config_item LEFT JOIN LATERAL (SELECT body FROM integration_revision WHERE integration_id=item_id AND direction='outgoing' AND part='definition'
+  ORDER BY revision DESC LIMIT 1) d ON true
+ WHERE kind='integration' AND retired_at IS NULL ORDER BY title,item_id`)
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -133,11 +165,12 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 	json.NewEncoder(w).Encode(struct {
 		Methods []string `json:"methods"`
 		*Catalog
-		Admin        bool          `json:"admin"`
 		UserID       string        `json:"userId"`
+		UserName     string        `json:"userName"`
+		UserTitle    string        `json:"userTitle"`
 		Copies       []Copy        `json:"copies"`
 		Integrations []integration `json:"integrations"`
-	}{methods, cat, v.CanChange(), v.UserID, copies, services})
+	}{methods, cat, v.UserID, v.Name, v.Title, copies, services})
 }
 
 func (s *Server) write(clone bool) handler {

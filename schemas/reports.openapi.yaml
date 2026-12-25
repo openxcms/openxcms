@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Workspace reports
-  version: 1.4.0
+  version: 1.5.0
   description: >-
     The workspace's reports (ADR 0042), served by cmd/api from the replica that plays the reporting role
     (ADR 0037), never the primary. Each report is computed from the cases, hearings, and protective orders the
@@ -36,6 +36,43 @@ paths:
         '400': { description: rows is not a number from 1 to 10000 or all }
         '403': { description: The user is not court staff, or their roles do not open the Reports view }
         '404': { description: No such report }
+  /api/v1/table-rows:
+    get:
+      operationId: getTableRows
+      description: >-
+        The rows of database tables for the query editor of the data area. Only a System Admin may read them. All tables come
+        from one snapshot of the reporting replica. Rows about a case or filing are given only when the user reads it
+        as open: confidential and sealed records are left out for everyone. The request carries no SQL.
+      parameters:
+        - name: table
+          in: query
+          required: true
+          description: A table name. Repeat it for each table.
+          schema: { type: array, items: { type: string }, minItems: 1 }
+          explode: true
+      responses:
+        '200':
+          description: Rows by table
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [asOf, tables]
+                properties:
+                  asOf: { type: string, format: date-time, description: "The court's present time, for the query" }
+                  tables:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [rows, allowed, truncated, withheld]
+                      properties:
+                        rows: { type: array, maxItems: 10000, items: { type: object } }
+                        allowed: { type: boolean, description: The user's roles give rows of this table }
+                        truncated: { type: boolean, description: The table holds more rows than one answer gives }
+                        withheld: { type: array, items: { type: string }, description: Columns left out of every row }
+        '400': { description: No table is named }
+        '403': { description: The user is not a System Admin }
+        '404': { description: No such table }
 components:
   schemas:
     report:

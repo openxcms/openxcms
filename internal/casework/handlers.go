@@ -27,9 +27,10 @@ const PublishRole = "configuration_manager"
 var reCode = regexp.MustCompile(`^[A-Z][A-Z0-9-]*$`)
 
 // publish adopts a validated case type version for a court. The version is
-// stored as its resolved definition with its digest; it never changes, and
-// two versions of one case type may not be effective on one day (check 6,
-// enforced by the table's exclusion constraint).
+// stored as its resolved definition with its digest; it never changes. An
+// open-ended version stays in effect until a later one starts, and no other
+// overlap is allowed (check 6, ADR 0054). Publications of one case type
+// share a partition, so they are checked one at a time.
 //
 // Target: {"court": "<code>", "caseType": "<code>"}. Input: {"definition": {...}}.
 func (w *worker) publish(ctx context.Context, env *processor.Env) (any, string, error) {
@@ -71,19 +72,24 @@ func (w *worker) publish(ctx context.Context, env *processor.Env) (any, string, 
 		return nil, "", err
 	}
 	effective := "[" + d.Version.Effective.From + "," + d.Version.Effective.To + ")"
+	var overlaps bool
+	if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM case_type_version WHERE court_id = $1 AND case_type_code = $2 AND version <> $3 AND effective && $4::daterange
+		AND NOT (upper_inf(effective) AND version < $3 AND lower(effective) < lower($4::daterange))
+		AND NOT (upper_inf($4::daterange) AND version > $3 AND lower(effective) > lower($4::daterange)))`,
+		c.ID, d.CaseType.Code, d.Version.Number, effective).Scan(&overlaps); err != nil {
+		return nil, "", err
+	}
+	if overlaps {
+		return reject("%s overlaps another published version of %s.", d.ID(), d.CaseType.Code)
+	}
 	id := uuid.New()
 	def, _ := json.Marshal(&d)
 	_, err = env.Tx.Exec(ctx, `INSERT INTO case_type_version (case_type_version_id, court_id, case_type_code, version, practice_area, effective, digest, definition, published_at, command_id)
 		VALUES ($1, $2, $3, $4, $5, $6::daterange, $7, $8, $9, $10)`,
 		id, c.ID, d.CaseType.Code, d.Version.Number, d.CaseType.PracticeArea, effective, v.Digest, def, env.Now, env.Command.ID)
 	var pe *pgconn.PgError
-	if errors.As(err, &pe) {
-		switch pe.Code {
-		case "23505":
-			return reject("%s is already published for %s.", d.ID(), target.Court)
-		case "23P01":
-			return reject("%s overlaps another published version of %s.", d.ID(), d.CaseType.Code)
-		}
+	if errors.As(err, &pe) && pe.Code == "23505" {
+		return reject("%s is already published for %s.", d.ID(), target.Court)
 	}
 	if err != nil {
 		return nil, "", err
@@ -157,7 +163,7 @@ func (w *worker) openCase(ctx context.Context, env *processor.Env, caseID uuid.U
 		return rejection(err)
 	}
 	var versionID uuid.UUID
-	err = env.Tx.QueryRow(ctx, `SELECT case_type_version_id FROM case_type_version WHERE court_id = $1 AND case_type_code = $2 AND effective @> $3::date`,
+	err = env.Tx.QueryRow(ctx, `SELECT case_type_version_id FROM case_type_version WHERE court_id = $1 AND case_type_code = $2 AND effective @> $3::date ORDER BY lower(effective) DESC LIMIT 1`,
 		c.ID, caseType, today.String()).Scan(&versionID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return reject("%s has no version of %s in effect on %s.", courtCode, caseType, today)

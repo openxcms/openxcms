@@ -369,9 +369,9 @@ func TestDevSwitchNeedsID(t *testing.T) {
 // TestDevSeedMatchesPreview keeps the development seed users, the preview
 // data, and the avatar images in step.
 func TestDevSeedMatchesPreview(t *testing.T) {
-	// Workspace users are seeded by 0001 (with their roles in 0004) and 0008.
+	// Workspace users are seeded by 0001 (with their roles in 0004), 0008, and 0010.
 	var seed, roleSeed []byte
-	for _, f := range []string{"0001_users.sql", "0004_roles.sql", "0008_more_users.sql"} {
+	for _, f := range []string{"0001_users.sql", "0004_roles.sql", "0008_more_users.sql", "0010_system_admin.sql"} {
 		b, err := os.ReadFile("../../migrations/dev-seed/" + f)
 		if err != nil {
 			t.Fatal(err)
@@ -383,8 +383,22 @@ func TestDevSeedMatchesPreview(t *testing.T) {
 	}
 	row := regexp.MustCompile(`\('([0-9a-f-]{36})', '[^']*', '[^']*',\s*'([^']*)', '([^']*)', '([^']*)', '[^']*', '([^']*)'\)`)
 	rows := row.FindAllStringSubmatch(string(seed), -1)
-	if len(rows) != 10 {
-		t.Fatalf("seed has %d workspace users, want 10", len(rows))
+	if len(rows) != 11 {
+		t.Fatalf("seed has %d workspace users, want 11", len(rows))
+	}
+	// 0011 renames the System Admin that 0010 added.
+	rename, err := os.ReadFile("../../migrations/dev-seed/0011_rename_system_admin.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`display_name = '([^']*)'[^;]*avatar_url = '([^']*)'\s*WHERE user_id = '([0-9a-f-]{36})'`).FindStringSubmatch(string(rename))
+	if m == nil {
+		t.Fatal("0011 renames nobody")
+	}
+	for _, r := range rows {
+		if r[1] == m[3] {
+			r[2], r[5] = m[1], m[2]
+		}
 	}
 	roles, err := LoadRoles(exampleRoles)
 	if err != nil {

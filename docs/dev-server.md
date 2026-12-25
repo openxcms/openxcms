@@ -55,7 +55,7 @@ OPENXCMS_ENV=DEV go run ./cmd/devserver -base /workspace -web web/dist/clerk
    - `openxcms-api`: the API on 127.0.0.1:8095 (metrics on 127.0.0.1:9195), in front of this server (`-fallback`);
    - `openxcms-processor`: the command processor, with its court clock shifted 103 days ahead (`-clock-shift 2472h`), into the fixture's world, where the fictional case types and calendar are in effect;
    - `openxcms-delivery`: the delivery worker, whose development senders log message IDs only;
-   - `openxcms-config` serves configuration, the data binder and its metadata API at `/workspace/api/v1/data/`. The optional [ClickHouse loader](clickhouse.md) runs as `openxcms-olap` when configured;
+   - `openxcms-config` serves configuration, the data binder and its API at `/data/api/v1/`. The optional [ClickHouse loader](clickhouse.md) runs as `openxcms-olap` when configured;
 2. installs `deploy/dev/nginx-openxcms.org.conf` as the openxcms.org nginx site. It serves the static files in `/root/websites/openxcms` and routes the rest of `/workspace/api/` (including the WebSocket) to the API. HTTP and www.openxcms.org redirect to https://openxcms.org/;
 3. publishes the fictional example case types to the development court `EXAMPLE-PROBATE` as the development configuration manager (`scripts/publish-dev-case-types.sh`), checks the nginx configuration, and reloads nginx.
 

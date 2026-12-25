@@ -14,6 +14,8 @@ The [state court legal forms collection](legal-forms/README.md) contains SVG ren
 
 The [NCSC guardianship monitoring review](guardianship-monitoring.md) maps the June 2024 guide to pilot requirements and distinguishes court follow-up from personal flags.
 
+The [survey of court case management systems](court-systems-survey.md) lists systems and documentation from the United States, other countries, and international courts, each with its source, the date found, and a suggested priority. It also proposes candidate requirements.
+
 The [NODS follow-up](nods.md) compares case-level and aggregate reporting and proposes pilot checks. The [probate worksheet](nods-probate.json) groups NCSC item numbers by the court records that could supply them.
 
 ## Reading the evidence

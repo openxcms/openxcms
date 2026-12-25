@@ -25,6 +25,7 @@ type Scheduler struct {
 	Pool  *pgxpool.Pool
 	Staff Directory
 	Zone  *time.Location
+	Runs  *Runs // nil: integrations do not run
 	Send  func(context.Context, string, string, string) error
 }
 
@@ -35,6 +36,11 @@ func (s Scheduler) Run(ctx context.Context) {
 		if err := s.Tick(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Warn("data binder schedule check failed")
 		}
+		if s.Runs != nil {
+			if err := s.Runs.Tick(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				slog.Warn("integration schedule check failed")
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -43,7 +49,36 @@ func (s Scheduler) Run(ctx context.Context) {
 	}
 }
 
+// adopt gives a System Admin the copies whose owner can no longer open the
+// binder. Grants stay. The new revision has no schedule, so delivery is off
+// until the new owner turns it on.
+func (s Scheduler) adopt(ctx context.Context, now time.Time, staff []configarea.Viewer) error {
+	var admins []string
+	for _, v := range staff {
+		if v.Admin() {
+			admins = append(admins, v.UserID)
+		}
+	}
+	if len(admins) == 0 {
+		return nil
+	}
+	_, err := s.Pool.Exec(ctx, `INSERT INTO report_copy(copy_id,revision,owner_id,template,name,initial_view,figures,charts,columns_shown,
+ view_roles,edit_roles,changed_by,changed_at,request_id,request_digest,listing_sql,backlinks,integration_id,standalone)
+ SELECT copy_id,revision+1,$1::uuid,template,name,initial_view,figures,charts,columns_shown,
+ view_roles,edit_roles,$1::uuid,$3,gen_random_uuid(),'',listing_sql,backlinks,integration_id,standalone
+ FROM (SELECT DISTINCT ON (copy_id) * FROM report_copy ORDER BY copy_id,revision DESC) c
+ WHERE owner_id<>ALL($2::text[]::uuid[]) ON CONFLICT DO NOTHING`, admins[0], admins, now)
+	return err
+}
+
 func (s Scheduler) Tick(ctx context.Context, now time.Time) error {
+	staff, err := s.Staff.Users(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.adopt(ctx, now, staff); err != nil {
+		return err
+	}
 	rows, err := s.Pool.Query(ctx, `SELECT d.copy_id::text FROM data_schedule d
  JOIN report_copy source USING(copy_id,revision)
  LEFT JOIN config_item i ON source.integration_id=i.item_id
@@ -54,10 +89,6 @@ func (s Scheduler) Tick(ctx context.Context, now time.Time) error {
 		return err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-	staff, err := s.Staff.Users(ctx)
 	if err != nil {
 		return err
 	}
@@ -93,18 +124,18 @@ func (s Scheduler) dispatch(ctx context.Context, id string, now time.Time, staff
 		return err
 	}
 	var recipients []string
-	admin := false
+	owned := false
 	for _, v := range staff {
-		if !roles.AllowsView(v.Roles, "reports") || !c.authorize(v) {
+		if !v.Admin() || !roles.AllowsView(v.Roles, "reports") || !c.authorize(v) {
 			continue
 		}
 		if c.Owner {
-			admin = v.CanChange()
+			owned = true
 		}
 		recipients = append(recipients, v.UserID)
 	}
 	var sendErr error
-	if !admin || !reports.Known(c.Template) || !c.Schedule.valid() {
+	if !owned || !reports.Known(c.Template) || !c.Schedule.valid() {
 		sendErr = errors.New("inactive data schedule")
 	} else if c.Schedule.Method == "binder" {
 		_, err = tx.Exec(ctx, `INSERT INTO data_link(copy_id,revision,due,user_id,sent_at)

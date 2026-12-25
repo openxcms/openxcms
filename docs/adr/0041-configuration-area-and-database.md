@@ -1,6 +1,6 @@
 # 0041. Keep the deployment's configuration in a configuration database, viewed and changed at /config/
 
-- Status: Accepted
+- Status: Accepted, decisions 4 and 6 superseded by [ADR 0052](0052-system-admin.md)
 - Date: 2026-12-16
 
 ## Context

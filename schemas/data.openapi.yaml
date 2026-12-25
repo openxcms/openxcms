@@ -1,14 +1,71 @@
 openapi: 3.1.0
 info:
   title: Data binder
-  version: 1.4.0
+  version: 2.1.0
   description: >-
-    Workspace staff with Reports may save layouts. Only the owner may change role grants.
-    GET /api/v1/reports/{id} in reports.openapi.yaml runs the underlying template under
+    Only a System Admin may use this API (401 without a sign-in, 403 for other roles). Only the owner may change role grants.
+    GET /data/api/v1/reports/{id}, passed to reports.openapi.yaml, runs the underlying template under
     the current viewer's own permissions. Results never enter a saved layout.
 servers:
-  - url: /workspace/api/v1/data
+  - url: /data/api/v1/data
 paths:
+  /schema:
+    get:
+      operationId: getEditorSchema
+      responses:
+        '200':
+          description: Replica table metadata and the viewer's own designs and property overrides
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [columns, links, backlinks, designs, attributes]
+                properties:
+                  columns: {type: array, items: {type: object, required: [relation_name, column_name, position, data_type, nullable, key_position]}}
+                  links: {type: array, items: {type: object, required: [relation_name, constraint_name, position, column_name, target_table, target_column, declared]}}
+                  backlinks:
+                    type: array
+                    description: Each link seen from the table it points to. A declared link has no foreign key.
+                    items: {type: object, required: [relation_name, column_name, constraint_name, position, source_table, source_column, declared]}
+                  designs: {type: array, items: {type: object, required: [service, source, sql, name, revision]}}
+                  attributes: {type: array, items: {type: array, items: {type: string}, minItems: 3, maxItems: 3}}
+  /designs:
+    post:
+      operationId: saveEditorDesign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, source, name, sql, revision]
+              properties:
+                service: {type: string}
+                source: {type: string}
+                name: {type: string, maxLength: 100}
+                sql: {type: string, maxLength: 8192, description: 'Starts with SELECT or WITH. The service stores it and never runs it.'}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: New private design revision
+          content: {application/json: {schema: {type: integer}}}
+        '409': {description: Unknown source or service, or stale revision}
+  /attributes:
+    post:
+      operationId: setEditorAttribute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [object, key, value]
+              properties:
+                object: {type: string, maxLength: 256}
+                key: {type: string, maxLength: 80}
+                value: {type: string, maxLength: 2000}
+      responses:
+        '200': {description: Private display property saved}
   /catalog:
     get:
       operationId: getDataCatalog
@@ -23,14 +80,19 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, reports, warehouse, zone, roles, userId, copies, integrations, admin, methods]
+                required: [items, reports, queries, warehouse, zone, roles, userId, userName, userTitle, copies, integrations, methods]
                 properties:
-                  admin: { type: boolean, description: Deployment manager with Reports access }
                   methods:
                     type: array
                     items: { enum: [binder, email] }
                   userId: { type: string, format: uuid }
+                  userName: { type: string }
+                  userTitle: { type: string }
                   zone: { type: string }
+                  queries:
+                    type: object
+                    description: Each report's query over the database tables, by report ID. Protective orders have none.
+                    additionalProperties: { type: string, maxLength: 8192 }
                   warehouse:
                     description: IDs of templates that support ClickHouse aggregation
                     type: array
@@ -57,18 +119,93 @@ paths:
                       $ref: 'ui-spec.v1.schema.json#/$defs/pane/oneOf/5/properties/reports/items'
                   integrations:
                     type: array
-                    description: Current integration catalog entries, without connection settings.
+                    description: Current integration catalog entries with the published outgoing query, without connection settings.
                     items:
                       type: object
-                      required: [id, title]
+                      required: [id, title, summary, directions]
                       properties:
                         id: { type: string }
                         title: { type: string }
+                        summary: { type: string }
+                        source: { type: string }
+                        sql: { type: string }
+                        directions: { type: array, minItems: 1, uniqueItems: true, items: { enum: [outgoing, incoming] } }
                   copies:
                     type: array
                     items: { $ref: '#/components/schemas/Copy' }
         '401': { description: No active staff session }
         '403': { description: Missing Reports view }
+        '503': { description: Configuration unavailable }
+  /integrations/{id}/{direction}:
+    get:
+      operationId: getIntegration
+      description: The published parts, the next run and the latest attempts of one direction.
+      parameters:
+        - { name: id, in: path, required: true, description: 'Service ID or, for outgoing, the UUID of a saved integration', schema: { type: string } }
+        - { name: direction, in: path, required: true, schema: { enum: [outgoing, incoming] } }
+      responses:
+        '200':
+          description: Revision zero means nothing is published for that part
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [parts, runs]
+                properties:
+                  parts:
+                    type: object
+                    required: [definition, party, schedule]
+                    additionalProperties:
+                      type: object
+                      required: [revision]
+                      properties:
+                        revision: { type: integer, minimum: 0 }
+                        changedAt: { type: string, format: date-time }
+                        body: { $ref: '#/components/schemas/IntegrationPart' }
+                  nextRun: { type: string, format: date-time }
+                  attempt: { type: integer, minimum: 1, description: The attempt that nextRun makes }
+                  runs:
+                    description: Up to 400 attempts, newest first
+                    type: array
+                    items:
+                      type: object
+                      required: [due, attempt, started, finished, succeeded, records, problem, simulated]
+                      properties:
+                        due: { type: string, format: date-time }
+                        attempt: { type: integer, minimum: 1 }
+                        started: { type: string, format: date-time }
+                        finished: { type: string, format: date-time }
+                        succeeded: { type: boolean }
+                        records: { type: integer, minimum: 0 }
+                        problem: { enum: ['', unreachable, timeout, refused] }
+                        simulated: { type: boolean, description: 'Development only: nothing was exchanged' }
+        '404': { description: Unknown integration or direction }
+        '503': { description: Configuration unavailable }
+  /integrations/{id}/{direction}/{part}:
+    post:
+      operationId: publishIntegrationPart
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: direction, in: path, required: true, schema: { enum: [outgoing, incoming] } }
+        - { name: part, in: path, required: true, description: A saved integration has no definition here, schema: { enum: [definition, party, schedule] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, body]
+              properties:
+                revision: { type: integer, minimum: 0, description: The revision this one replaces }
+                body: { $ref: '#/components/schemas/IntegrationPart' }
+      responses:
+        '200': { description: The new revision, content: { application/json: { schema: { type: integer } } } }
+        '400':
+          description: The first field refused, or an empty name
+          content: { application/json: { schema: { type: object, required: [field], properties: { field: { type: string } } } } }
+        '404': { description: Unknown integration, direction or part }
+        '409': { description: Someone else published first }
         '503': { description: Configuration unavailable }
   /{id}/clone:
     post:
@@ -130,11 +267,58 @@ components:
       type: array
       uniqueItems: true
       items: { type: string, minLength: 1 }
+    IntegrationPart:
+      oneOf:
+        - type: object
+          description: Outgoing definition. The service stores the SQL and never runs it.
+          additionalProperties: false
+          required: [source, sql]
+          properties:
+            source: { type: string }
+            sql: { type: string, maxLength: 8192 }
+        - type: object
+          description: Incoming definition
+          additionalProperties: false
+          required: [process]
+          properties:
+            process: { type: string, minLength: 1, maxLength: 200 }
+        - type: object
+          description: >-
+            Recipient or sender. sftp takes host, port, path, username and credential. link is outgoing only and
+            takes email and expiresHours. rest is incoming only and takes endpoint, auth and credential.
+          additionalProperties: false
+          required: [organization, mechanism]
+          properties:
+            organization: { type: string, minLength: 1, maxLength: 200 }
+            contact: { type: string, maxLength: 200 }
+            email: { type: string, maxLength: 254 }
+            mechanism: { enum: [sftp, link, rest] }
+            host: { type: string }
+            port: { type: integer, minimum: 1, maximum: 65535 }
+            path: { type: string, maxLength: 500 }
+            username: { type: string, maxLength: 100 }
+            credential: { type: string, maxLength: 200, description: 'Name in the secret store, never the secret' }
+            endpoint: { type: string, format: uri, maxLength: 500 }
+            auth: { enum: [oauth, mtls, key] }
+            expiresHours: { type: integer, minimum: 1, maximum: 720 }
+        - type: object
+          description: When it runs, in the court zone, and how a failed run repeats
+          additionalProperties: false
+          required: [frequency, at, weekday, ordinal, retry, attempts, wait, backoff]
+          properties:
+            frequency: { enum: ['off', hourly, daily, weekly, monthly] }
+            at: { type: string, description: 'HH:MM, 00:MM for hourly, empty when off' }
+            weekday: { type: integer, minimum: 0, maximum: 6 }
+            ordinal: { type: integer, minimum: -1, maximum: 5 }
+            retry: { type: boolean }
+            attempts: { type: integer, minimum: 1, maximum: 10, description: Includes the first run }
+            wait: { type: integer, minimum: 0, maximum: 1440, description: Minutes before the first repeat }
+            backoff: { type: boolean, description: Double the wait after each attempt }
     Schedule:
       type: object
       additionalProperties: false
       required: [method, frequency, at, weekday, ordinal]
-      description: Only the deployment-manager owner can schedule delivery. Omit on update to turn off. Times use the court zone.
+      description: Only the owner can schedule delivery. Omit on update to turn off. Times use the court zone.
       properties:
         method: { enum: [binder, email] }
         frequency: { enum: [now, daily, weekly, monthly] }
@@ -163,7 +347,7 @@ components:
         sql:
           type: string
           maxLength: 8192
-          description: SQLite SELECT on the authorized listing. Empty uses the layout columns. Omission inherits the prior query.
+          description: SQLite SELECT over the database tables, or over the listing named after the report. Empty uses the layout columns. Omission inherits the prior query.
         backlinks:
           type: array
           uniqueItems: true

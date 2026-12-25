@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,36 +20,33 @@ import (
 	"openxcms/internal/store"
 )
 
-// devStaff is a development switcher with two fictional staff members, so
-// the test needs no court database: a deployment manager and a clerk.
+// devStaff signs every visitor in as the System Admin, as the development
+// service does, so the test needs no court database.
 type devStaff struct{}
 
 var staff = []configarea.Viewer{
-	{UserID: "c4e9d1f2-8a3b-4e6c-a1d5-6f2b9c0e7a22", Name: "Daniel Whitfield", Title: "Probate examiner", Roles: []string{"examiner", configarea.ChangeRole}},
-	{UserID: "7b0c2a8e-4f1d-4c39-9b7e-2d1f0a6c5e11", Name: "Rosa Okafor", Title: "Probate clerk", Roles: []string{"clerk"}},
+	{UserID: "2c5e8b1f-4a7d-4e3c-8f6b-1d9a3e7c5bbb", Name: "Maren Solvik", Title: "System Admin", Roles: []string{"system_admin"}},
+	{UserID: rosaID, Name: "Rosa Okafor", Title: "Probate clerk", Roles: []string{"clerk"}},
 }
 
-func (devStaff) Viewer(r *http.Request) (configarea.Viewer, bool) {
-	c, err := r.Cookie(configarea.DevCookie)
-	if err != nil {
-		return configarea.Viewer{}, false
-	}
-	i := slices.IndexFunc(staff, func(v configarea.Viewer) bool { return v.UserID == c.Value })
-	if i < 0 {
-		return configarea.Viewer{}, false
-	}
-	return staff[i], true
-}
+func (devStaff) Viewer(*http.Request) (configarea.Viewer, bool)     { return staff[0], true }
 func (devStaff) Users(context.Context) ([]configarea.Viewer, error) { return staff, nil }
-func (devStaff) SignIn(w http.ResponseWriter, _ *http.Request, id string) bool {
-	if !slices.ContainsFunc(staff, func(v configarea.Viewer) bool { return v.UserID == id }) {
-		return false
-	}
-	http.SetCookie(w, &http.Cookie{Name: configarea.DevCookie, Value: id, Path: "/config/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-	return true
-}
-func (devStaff) SignOut(w http.ResponseWriter, _ *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: configarea.DevCookie, Value: "", Path: "/config/", MaxAge: -1})
+
+// checkAreas checks the header: the plain white name, then the same three
+// tabs in both areas, with a rectangle around the open one only.
+func checkAreas(t *testing.T, ctx context.Context, current string) {
+	t.Helper()
+	eventually(t, ctx, "area tabs", `(() => {
+		const tabs = [...document.querySelectorAll("#areas a")], open = tabs.filter(a => a.matches("[aria-current=page]"));
+		const brand = document.querySelector(".brand"), box = document.querySelector("#areas").getBoundingClientRect();
+		const outlined = a => getComputedStyle(a).borderTopColor !== "rgba(0, 0, 0, 0)";
+		return tabs.map(a => a.pathname+a.textContent).join()==="/config/Config,/data/Data,/docs/Documentation" &&
+			open.length===1 && open[0].textContent===`+fmt.Sprintf("%q", current)+` &&
+			tabs.every(a => outlined(a)===(a===open[0])) && getComputedStyle(open[0]).borderRadius==="0px" &&
+			brand.textContent.trim()==="OPEN x CMS" && getComputedStyle(brand.firstElementChild).color===getComputedStyle(document.body).color &&
+			!document.querySelector("header svg") && !document.querySelector("header a[href*=workspace]") &&
+			box.left > brand.getBoundingClientRect().right && box.right < innerWidth/2;
+	})()`, 3*time.Second)
 }
 
 // configSite serves the configuration area at /config/ over a
@@ -97,15 +93,15 @@ func configSite(t *testing.T) string {
 	if err := st.Sync(ctx); err != nil {
 		t.Fatal(err)
 	}
-	srv := &configarea.Server{Base: "/config", Store: st, Auth: devStaff{}, Dev: devStaff{}, BinderStyles: binder.Styles()}
+	srv := &configarea.Server{Base: "/config", Store: st, Auth: devStaff{}, BinderStyles: binder.Styles()}
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(hs.Close)
 	return hs.URL
 }
 
-// The configuration area: signing in with the switcher, the binder-like
+// The configuration area: opened as the System Admin without asking, the binder-like
 // tiles and search, an item's facts and settings, a keyboard-only change
-// with its reason, a refused value, the history, and a view-only user, all
+// with its reason, a refused value, and the history, all
 // with an accessibility scan.
 func TestConfigurationArea(t *testing.T) {
 	base := configSite(t)
@@ -114,18 +110,15 @@ func TestConfigurationArea(t *testing.T) {
 	var n int
 	run(t, ctx,
 		chromedp.Navigate(base+"/config/"),
-		chromedp.WaitVisible("#dev-user-list button", chromedp.ByQuery),
-	)
-	axeScan(t, ctx, "configuration sign-in", "main")
-	run(t, ctx,
-		chromedp.Click(`#dev-user-list li:first-child button`, chromedp.ByQuery),
 		chromedp.WaitVisible("#groups .frame", chromedp.ByQuery),
 		chromedp.Evaluate(`[...document.querySelectorAll("#groups h2")].map(h => h.textContent).join(",")`, &text),
 	)
 	if text != "Databases,Integrations,Configuration files" {
 		t.Fatalf("areas %q", text)
 	}
-	axeScan(t, ctx, "configuration tiles", "main")
+	checkAreas(t, ctx, "Config")
+	eventually(t, ctx, "signed in without a picker", `document.querySelector("#who").innerText.replace(/\s+/g," ")==="Maren Solvik · System Admin"`, time.Second)
+	axeScan(t, ctx, "configuration tiles", "body")
 	checkBinderLayout(t, ctx)
 	run(t, ctx,
 		chromedp.SendKeys("#search", "portal", chromedp.ByQuery),
@@ -210,7 +203,7 @@ func TestConfigurationArea(t *testing.T) {
 		chromedp.Evaluate(`document.querySelector("#history tbody").textContent`, &text),
 	)
 	if !strings.Contains(text, "WAL retention limit: Public replica") || !strings.Contains(text, "16,384 MB") || !strings.Contains(text, "4,096 MB") ||
-		!strings.Contains(text, "Daniel Whitfield") || !strings.Contains(text, "The public replica holds only the projection") {
+		!strings.Contains(text, "Maren Solvik") || !strings.Contains(text, "The public replica holds only the projection") {
 		t.Errorf("history %q", text)
 	}
 	run(t, ctx, chromedp.Evaluate(`document.querySelector("#form-status").textContent + "|" + document.querySelector("#item-facts").textContent`, &text))
@@ -218,18 +211,6 @@ func TestConfigurationArea(t *testing.T) {
 		t.Errorf("after saving: %q", text)
 	}
 	axeScan(t, ctx, "the primary after a change", "main")
-
-	// A clerk sees the change but cannot edit.
-	run(t, ctx,
-		// SetValue fires change itself and starts a navigation.
-		chromedp.SetValue("#dev-user", staff[1].UserID, chromedp.ByQuery),
-		chromedp.WaitVisible("#readonly-note", chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector("#edit").hidden + "|" + document.querySelector("#who-role").textContent + "|" + document.querySelector("#history tbody").textContent.includes("4,096 MB")`, &text),
-	)
-	if text != "true|Probate clerk · view only|true" {
-		t.Errorf("as the clerk: %q", text)
-	}
-	axeScan(t, ctx, "the primary, view only", "main")
 }
 
 func checkBinderLayout(t *testing.T, ctx context.Context) {

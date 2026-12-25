@@ -24,6 +24,7 @@ import (
 
 func (s *Server) reportRoutes(b string) {
 	s.mux.HandleFunc("GET "+b+"/reports/{id}", s.handleReport)
+	s.mux.HandleFunc("GET "+b+"/table-rows", s.handleTableRows)
 }
 
 func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {

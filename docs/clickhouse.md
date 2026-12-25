@@ -35,7 +35,7 @@ GRANT SELECT ON openxcms_analytics.case_flow_v1 TO flow_reader;
 
 Run one loader per database. With the loader environment set, run `go run ./cmd/olap` once and check the row count and replay position. After granting the reader access, start the API with its own environment. Run the loader on a schedule or use `go run ./cmd/olap -interval 5m` to wait five minutes between attempts. The interval is an example. Measure the court's update volume and refresh time before choosing it.
 
-The [configuration area](configuration-area.md) records settings for deployment managers. The deployment applies them. For the optional development systemd setup, supply separate root-only files under `/var/lib/openxcms/`. Put only the loader settings and both URLs in `olap-loader.env`. Put only the ClickHouse endpoint and reader settings in `olap-reader.env`. The development installer includes [openxcms-olap.service](../deploy/dev/openxcms-olap.service) when the loader file exists. It does not install a database server.
+The [configuration area](configuration-area.md) records settings for the System Admin. The deployment applies them. For the optional development systemd setup, supply separate root-only files under `/var/lib/openxcms/`. Put only the loader settings and both URLs in `olap-loader.env`. Put only the ClickHouse endpoint and reader settings in `olap-reader.env`. The development installer includes [openxcms-olap.service](../deploy/dev/openxcms-olap.service) when the loader file exists. It does not install a database server.
 
 ## What is stored and checked
 

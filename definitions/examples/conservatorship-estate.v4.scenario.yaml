@@ -1,0 +1,33 @@
+# FICTIONAL scenario: a discharge ends the appointment (version 4).
+name: discharge ends the appointment
+definition: conservatorship-estate.v4.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: open_on_acceptance
+    actor: clerk
+    at: "2027-05-03T09:00:00-07:00"
+    input:
+      estate_value_estimate: "125000.00 USD"
+      participants:
+        - { id: p1, role: petitioner, name: Fictional Petitioner }
+        - { id: p2, role: proposed_conservator, name: Fictional Conservator }
+        - { id: p3, role: protected_person, name: Fictional Protected Person }
+      filing: { items: [{ lead: true, review: accepted, document: dv-petition }] }
+  - event: enter_appointment_order
+    actor: clerk
+    at: "2027-06-15T14:30:00-07:00"
+    input: { order: { signed: true, entryDate: "2027-06-15", document: dv-order }, appointees: [p2], powers: [manage_bank_accounts] }
+  # Nobody can be discharged before the appointment starts.
+  - event: discharge
+    actor: clerk
+    at: "2027-06-15T15:00:00-07:00"
+    input: { order: { signed: true, entryDate: "2027-06-15", document: dv-discharge } }
+    rejected: use_case
+  - event: discharge
+    actor: clerk
+    at: "2028-05-03T09:00:00-07:00"
+    input: { order: { signed: true, entryDate: "2028-05-03", document: dv-discharge } }
+expect:
+  state: closed
+  revision: 3
+  records: { guardianship.appointment: 1 }

@@ -123,6 +123,20 @@
         "hearing": { "view": ["*"], "edit": ["*"], "create": true, "delete": true }
       }
     },
+    "system_admin": {
+      "label": "System Admin",
+      "description": "The only role that opens the configuration area and the data binder. In the workspace, reads cases, parties, hearings, payments, and reports, and messages; changes no court record.",
+      "startView": "dashboard",
+      "views": ["dashboard", "cases", "parties", "hearings", "week", "payments", "reports", "messages"],
+      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "message.*"],
+      "objects": {
+        "court_case": { "view": ["*"] },
+        "party": { "view": ["*"] },
+        "hearing": { "view": ["*"] },
+        "docket_entry": { "view": ["*"] },
+        "payment": { "view": ["*"] }
+      }
+    },
     "observer": {
       "label": "Observer",
       "description": "The default for a user without a known role: the dashboard and messages only, and no records.",

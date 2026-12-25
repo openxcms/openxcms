@@ -1,8 +1,8 @@
 # The configuration area (cmd/configsvc) behind nginx at openxcms.org/config/:
-# the deployment's databases and integrations, viewed by staff and changed
-# by deployment managers, in the configuration database (ADR 0041). It
-# never connects to the primary. Development only: sign-in is the
-# development user switcher.
+# the deployment's databases and integrations, opened only by
+# the System Admin (ADR 0052), in the configuration database (ADR 0041), and
+# the data binder. It never connects to the primary. Development only: it
+# signs every visitor in as that account.
 [Unit]
 Description=OPEN x CMS development configuration area (fictional data)
 Requires=openxcms-dev-db.service

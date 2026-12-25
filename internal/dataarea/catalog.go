@@ -24,6 +24,7 @@ type Catalog struct {
 	Reports   map[string]uigen.Report `json:"reports"`
 	Roles     map[string]string       `json:"roles"`
 	Zone      string                  `json:"zone"`
+	Queries   map[string]string       `json:"queries"` // each report's query over the database tables
 }
 
 func loadCatalog(path string, translations map[string]string) (*Catalog, error) {
@@ -72,12 +73,17 @@ func catalogs(spec, es string) (map[string]*Catalog, error) {
 	if err = json.Unmarshal(raw, &tr); err != nil {
 		return nil, err
 	}
+	queries, err := reportQueries()
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]*Catalog{}
 	for lang, labels := range map[string]map[string]string{"en": nil, "es": tr} {
 		out[lang], err = loadCatalog(spec, labels)
 		if err != nil {
 			return nil, err
 		}
+		out[lang].Queries = queries
 	}
 	return out, nil
 }
@@ -167,12 +173,18 @@ func (c *Copy) authorize(v configarea.Viewer) bool {
 	return c.CanEdit || slices.ContainsFunc(v.Roles, func(name string) bool { return slices.Contains(c.ViewRoles, name) })
 }
 
+// isQuery reports whether text starts as a query, SELECT or WITH. The
+// browser's worker checks the rest, where it runs.
+func isQuery(text string) bool {
+	words := strings.Fields(text)
+	return len(words) > 1 && (strings.EqualFold(words[0], "select") || strings.EqualFold(words[0], "with"))
+}
+
 // Backlinks describe related listing fields. They confer no data access.
 func (c *Catalog) validQuery(id string, sql *string, links []string) bool {
 	if sql != nil && *sql != "" {
 		text := strings.TrimSpace(*sql)
-		words := strings.Fields(text)
-		if len(words) < 2 || !strings.EqualFold(words[0], "select") || utf8.RuneCountInString(*sql) > 8192 || strings.ContainsRune(text, 0) {
+		if !isQuery(text) || utf8.RuneCountInString(*sql) > maxSQL || strings.ContainsRune(text, 0) {
 			return false
 		}
 	}

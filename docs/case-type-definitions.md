@@ -69,7 +69,7 @@ A definition is valid only when every check passes. CI runs the checks on every 
 3. **Expressions:** every CEL expression compiles and type-checks against the declared environment.
 4. **Reachability:** every state is reachable from the initial state, and every non-terminal state has an outgoing event.
 5. **Bindings:** every `required` field is writable by at least one role permitted to submit the event.
-6. **Effective dates:** no two adopted versions for the same court, jurisdiction, and case type overlap. `go run ./cmd/defsim -check` runs this check across the files it is given, taken as one court's versions, and the `case_type_version` exclusion constraint enforces it again at publication.
+6. **Effective dates:** no two adopted versions for the same court, jurisdiction, and case type overlap, except that an open-ended version runs until the next one starts ([ADR 0054](adr/0054-successor-versions.md)). `go run ./cmd/defsim -check` runs this check across the files it is given, taken as one court's versions, and the publication command enforces it again.
 7. **Forms:** every template exists, and every form field maps to a definition field.
 
 ## Publication and local variation

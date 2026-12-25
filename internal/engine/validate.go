@@ -265,7 +265,8 @@ func LoadVersion(path string, reg *Registry) (*Version, error) {
 }
 
 // CheckOverlaps is check 6: no two adopted versions of one case type, for
-// one court and jurisdiction, are effective on the same day.
+// one court and jurisdiction, are effective on the same day. An open-ended
+// version may have a successor (ADR 0054).
 func CheckOverlaps(versions []*Version) error {
 	var ps Problems
 	for i, a := range versions {
@@ -275,7 +276,12 @@ func CheckOverlaps(versions []*Version) error {
 			}
 			aEnd, bEnd := a.to, b.to
 			overlap := (aEnd.IsZero() || b.from.Before(aEnd)) && (bEnd.IsZero() || a.from.Before(bEnd))
-			if overlap {
+			// An open-ended version stays in effect until its successor starts.
+			older, newer := a, b
+			if b.Def.Version.Number < a.Def.Version.Number {
+				older, newer = b, a
+			}
+			if overlap && !(older.to.IsZero() && older.from.Before(newer.from) && older.Def.Version.Number < newer.Def.Version.Number) {
 				ps = append(ps, fmt.Sprintf("%s and %s are both effective on some days", a.Def.ID(), b.Def.ID()))
 			}
 		}

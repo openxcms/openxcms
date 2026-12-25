@@ -68,6 +68,7 @@ func TestGenerateExample(t *testing.T) {
 		`<span class="tile-title">Family law judge</span>`,
 		`<span class="tile-title">Criminal judge</span><span class="tile-who">Naomi Turner · Judge</span>`,
 		`src="/workspace/assets/avatars/naomi-turner.svg"`,
+		`<span class="tile-title">System Admin</span><span class="tile-who">Maren Solvik · System Admin</span>`,
 		`src="/workspace/assets/avatars/celia-moreno.svg"`,
 		`<a class="tile" href="forms/" data-id="forms">`,
 		`<a class="tile" href="/workspace/portal/" data-id="portal">`,

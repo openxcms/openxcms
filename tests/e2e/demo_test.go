@@ -21,7 +21,7 @@ func TestDemoOpensWorkspaceAsChosenUser(t *testing.T) {
 	axeScan(t, ctx, "demo start page", "body")
 	var tiles []string
 	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.tile .tile-title')].map(n => n.textContent)`, &tiles))
-	if got := strings.Join(tiles, ", "); got != "Probate clerk, Probate examiner, Probate judge, Court investigator, Family courtroom clerk, Fiscal clerk, Civil clerk, Criminal clerk, Family law judge, Criminal judge, Forms, Public portal" {
+	if got := strings.Join(tiles, ", "); got != "Probate clerk, Probate examiner, Probate judge, Court investigator, Family courtroom clerk, Fiscal clerk, Civil clerk, Criminal clerk, Family law judge, Criminal judge, System Admin, Forms, Public portal" {
 		t.Fatalf("tiles: %s", got)
 	}
 	var portal string

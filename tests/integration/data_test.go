@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -16,17 +17,49 @@ import (
 	"openxcms/internal/api"
 	"openxcms/internal/configarea"
 	"openxcms/internal/dataarea"
+	"openxcms/ui/roles"
 )
+
+// severalAdmins signs in the staff member a test names. All but the fiscal
+// clerk also hold the System Admin role, to test owners, sharing, and
+// delivery between accounts.
+type severalAdmins struct{ configarea.DevAdmin }
+
+const fiscalU = "4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66"
+
+func (a severalAdmins) Users(ctx context.Context) ([]configarea.Viewer, error) {
+	users, err := a.DevAdmin.Users(ctx)
+	for i := range users {
+		if users[i].UserID != fiscalU {
+			users[i].Roles = append(users[i].Roles, roles.SystemAdmin)
+		}
+	}
+	return users, err
+}
+
+func (a severalAdmins) Viewer(r *http.Request) (configarea.Viewer, bool) {
+	c, err := r.Cookie(api.DevCookie)
+	if err != nil {
+		return configarea.Viewer{}, false
+	}
+	users, _ := a.Users(r.Context())
+	for _, v := range users {
+		if v.UserID == c.Value {
+			return v, true
+		}
+	}
+	return configarea.Viewer{}, false
+}
 
 func TestDataBinder(t *testing.T) {
 	wp := newWritePath(t)
 	st := configStore(t, wp.ctx)
 	mux := http.NewServeMux()
-	auth := configarea.DevAuth{CookieName: api.DevCookie, Replica: wp.replica}
+	auth := severalAdmins{configarea.DevAdmin{Replica: wp.replica}}
 	if err := dataarea.Mount(mux, st.Pool, auth, "../../ui"); err != nil {
 		t.Fatal(err)
 	}
-	const path = "/workspace/api/v1/data/"
+	const path = "/data/api/v1/data/"
 	call := func(user, id string, body any, want int) []byte {
 		t.Helper()
 		b, _ := json.Marshal(body)
@@ -45,14 +78,14 @@ func TestDataBinder(t *testing.T) {
 		return rec.Body.Bytes()
 	}
 	call("", "catalog", nil, 401)
-	call("4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "catalog", nil, 403)
+	call(fiscalU, "catalog", nil, 403)
 	body := map[string]any{
 		"requestId": uuid.NewString(), "revision": 0, "name": "Weekly counts", "mode": "dashboard",
 		"columns": []string{"{caseNumber}"}, "figures": []string{"{stats.active|number}"}, "charts": []string{},
 		"viewRoles": []string{}, "editRoles": []string{},
 	}
 	call("", "caseload/clone", body, 401)
-	call("4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "caseload/clone", body, 403)
+	call(fiscalU, "caseload/clone", body, 403)
 	body["owner"] = true
 	call(rosaU, "caseload/clone", body, 400)
 	delete(body, "owner")
@@ -198,7 +231,6 @@ func TestDataBinder(t *testing.T) {
 	body["adminCreate"] = true
 	body["requestId"] = uuid.NewString()
 	body["schedule"] = dataarea.Schedule{Method: "binder", Frequency: "monthly", At: "09:00", Weekday: 1, Ordinal: 2}
-	call(rosaU, "caseload/clone", body, 403)
 	result = call(danielU, "caseload/clone", body, 200)
 	if json.Unmarshal(result, &saved) != nil {
 		t.Fatal("missing scheduled copy")
@@ -284,3 +316,61 @@ func TestDataBinder(t *testing.T) {
 		t.Fatal("incorrect mail replay")
 	}
 }
+
+// Only the System Admin's role opens the data binder and its results, which
+// the workspace API computes as that account, whoever the browser's
+// workspace session belongs to.
+func TestDataOpensForTheSystemAdminOnly(t *testing.T) {
+	wp := newWritePath(t)
+	st := configStore(t, wp.ctx)
+	workspace, err := url.Parse(startAPI(t, wp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := configarea.DevAdmin{Replica: wp.replica}
+	paths := map[string]int{"data/catalog": 200, "data/schema": 200, "reports/caseload": 200, "reports/nothing": 404, "table-rows?table=court_case&table=app_user": 200}
+	site := func(auth configarea.Auth) *http.ServeMux {
+		mux := http.NewServeMux()
+		if err := dataarea.Mount(mux, st.Pool, auth, "../../ui"); err != nil {
+			t.Fatal(err)
+		}
+		dataarea.MountResults(mux, auth, workspace)
+		return mux
+	}
+	get := func(mux *http.ServeMux, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/data/api/v1/"+path, nil)
+		req.AddCookie(&http.Cookie{Name: api.DevCookie, Value: rosaU}) // the browser's workspace user
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	mux := site(admin)
+	for path, want := range paths {
+		rec := get(mux, path)
+		if rec.Code != want || len(rec.Result().Cookies()) != 0 || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: %d %.200s", path, rec.Code, rec.Body)
+		}
+	}
+	if b := get(mux, "data/catalog").Body.String(); !strings.Contains(b, `"userId":"`+moU+`","userName":"Maren Solvik"`) {
+		t.Errorf("signed in as someone else: %.300s", b)
+	}
+	users, err := admin.Users(wp.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range users {
+		if v.UserID == moU {
+			continue
+		}
+		other := site(fixedUser{v})
+		for path := range paths {
+			if code := get(other, path).Code; code != 403 {
+				t.Errorf("%s opens %s: %d", v.Name, path, code)
+			}
+		}
+	}
+}
+
+type fixedUser struct{ v configarea.Viewer }
+
+func (f fixedUser) Viewer(*http.Request) (configarea.Viewer, bool) { return f.v, true }

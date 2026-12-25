@@ -1,0 +1,271 @@
+/* FiveQL criteria, sorting and grouping controls. */
+/* SVG views – remap the hard-coded fills/strokes produced by ui.js */
+[data-theme="dark"] :is(#datagrid, #propbox, #where, #orderby, #sqlbox) text {
+    fill: #d4d4d4;
+}
+
+[data-theme="dark"] :is(#datagrid, #propbox, #where, #orderby) rect[fill="#ffffff"] {
+    fill: #1e1e1e;
+}
+
+[data-theme="dark"] :is(#datagrid, #propbox, #where, #orderby) rect[fill="#f8f9fa"],
+[data-theme="dark"] :is(#datagrid, #propbox, #where, #orderby) rect[fill="#e9ecef"] {
+    fill: #252526;
+}
+
+/* Criteria grid's dynamic AND/OR grouping columns (consolidated `#eeeeff` cells that
+   appear once there are 2+ rows). Light mode keeps the hard-coded lavender attribute;
+   dark mode needs its own fill so the label stays readable. */
+[data-theme="dark"] #where rect[fill="#eeeeff"] {
+    fill: #2f2f4a;
+}
+
+[data-theme="dark"] :is(#datagrid, #propbox, #where, #orderby) rect[stroke="#dee2e6"] {
+    stroke: #3c3c3c;
+}
+
+[data-theme="dark"] #datagrid rect:hover,
+[data-theme="dark"] #propbox rect:hover {
+    fill: #333;
+}
+
+[data-theme="dark"] #where rect.selected {
+    fill: #2d4a6b !important;
+}
+
+/* The thin "drag to make a sub-group" column (criteria grid). */
+[data-theme="dark"] #where rect.subgroup-slot {
+    fill: #2b2c38;
+}
+
+[data-theme="dark"] #datagrid .grid-sort-tri {
+    fill: #c8c8c8;
+}
+
+[data-theme="dark"] #datagrid rect.grid-header-hit:hover {
+    fill: transparent;
+}
+
+[data-theme="dark"] #orderby rect.orderby-dir:hover {
+    fill: #333;
+}
+
+/* Inputs embedded inside the SVG views (editable cells, SQL box) */
+[data-theme="dark"] #sqlstmt,
+[data-theme="dark"] foreignObject input,
+[data-theme="dark"] foreignObject select,
+[data-theme="dark"] foreignObject textarea {
+    color: #d4d4d4 !important;
+}
+
+/* A propbox <select> (e.g. a temp table's Mode) needs an opaque dark menu so its
+   options aren't white-on-white when the dropdown opens. */
+[data-theme="dark"] foreignObject select {
+    background-color: #2a2a2b !important;
+}
+[data-theme="dark"] foreignObject select option {
+    background-color: #2a2a2b !important;
+    color: #d4d4d4 !important;
+}
+
+/* The SQL editor textarea has an opaque (default white) background, unlike the
+   transparent propbox cell inputs, so it needs an explicit dark background. */
+[data-theme="dark"] #sqlstmt {
+    background-color: #1e1e1e !important;
+}
+
+/* Criteria-grid cell editors (input / select) are appended to document.body by
+   ast.js with hard-coded light styles, so they need explicit dark overrides. */
+[data-theme="dark"] .criteria-editor {
+    color: #d4d4d4 !important;
+    background-color: #2a2a2b !important;
+    border-color: #3c3c3c !important;
+}
+[data-theme="dark"] .criteria-editor option {
+    background-color: #2a2a2b;
+    color: #d4d4d4;
+}
+
+/* Criteria field combobox (editable input + caret + dropdown list), built in ast.js
+   and appended to document.body. */
+.criteria-combo {
+    position: absolute;
+    height: 24px;
+    z-index: 10000;
+}
+.criteria-combo .criteria-editor {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    outline: none;
+    text-align: left;
+    padding: 0 18px 0 4px; /* room for the caret */
+    background-color: #fff;
+}
+.criteria-combo-caret {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 18px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #666;
+    font-size: 10px;
+    user-select: none;
+}
+.criteria-combo-list {
+    position: absolute;
+    max-height: 180px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    z-index: 10001;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+}
+.criteria-combo-item {
+    padding: 3px 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.criteria-combo-item.is-table {
+    font-weight: 600;
+}
+.criteria-combo-item:hover {
+    background: #e6f3ff;
+}
+/* A CTRL-multi-selected value (builds an IN list) — shown ticked + tinted. */
+.criteria-combo-item.picked {
+    background: #d8ecff;
+    font-weight: 600;
+}
+.criteria-combo-item.picked::before {
+    content: '\2713\00a0'; /* ✓ + nbsp */
+}
+[data-theme="dark"] .criteria-combo-caret {
+    color: #aaa;
+}
+[data-theme="dark"] .criteria-combo-list {
+    background: #2a2a2b;
+    border-color: #3c3c3c;
+}
+[data-theme="dark"] .criteria-combo-item {
+    color: #d4d4d4;
+}
+[data-theme="dark"] .criteria-combo-item:hover {
+    background: #37373d;
+}
+[data-theme="dark"] .criteria-combo-item.picked {
+    background: #2d4a6b;
+}
+
+/* ==========================================================================
+   Grouping tab (#grouping): a "Group By" combobox row + HAVING condition rows.
+   Reuses the criteria grid's .criteria-* combobox/editor styles; .grouping-combo
+   makes the wrapper flow inline (the criteria grid positions .criteria-combo
+   absolutely over the SVG).
+   ========================================================================== */
+.grouping-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    font-size: 12px;
+}
+.grouping-gb-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.grouping-gb-label {
+    min-width: 60px;
+    font-weight: bold;
+    color: #333;
+}
+.grouping-combo {
+    position: relative;   /* override .criteria-combo's absolute positioning */
+    left: auto;
+    top: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.grouping-combo .criteria-combo-list {
+    top: 24px;
+    left: 0;
+    width: 100%;
+}
+.grouping-having-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.grouping-having-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.grouping-having-op,
+.grouping-having-value {
+    box-sizing: border-box;
+    height: 24px;
+    flex: 0 0 auto;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    outline: none;
+    background: #fff;
+    padding: 0 4px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+}
+.grouping-having-op { width: 64px; }
+.grouping-having-value { width: 92px; }
+.grouping-having-delete {
+    flex: 0 0 auto;
+    width: 18px;
+    text-align: center;
+    cursor: pointer;
+    color: #c0392b;
+    font-weight: bold;
+    opacity: 0.5;
+    transition: opacity 0.1s ease;
+}
+.grouping-having-delete:hover {
+    opacity: 1;
+}
+.grouping-add-bar {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef0f2;
+    color: #0062E6;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 3px;
+    user-select: none;
+}
+.grouping-add-bar:hover {
+    background: #e2e6ea;
+}
+[data-theme="dark"] .grouping-gb-label {
+    color: #d4d4d4;
+}
+[data-theme="dark"] .grouping-add-bar {
+    background: #2a2a2b;
+    color: #0099FF;
+}
+[data-theme="dark"] .grouping-add-bar:hover {
+    background: #333333;
+}
+[data-theme="dark"] .grouping-having-delete {
+    color: #ff6b6b;
+}

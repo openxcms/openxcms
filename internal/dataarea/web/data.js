@@ -1,6 +1,6 @@
 "use strict";
 
-const api = "/workspace/api/v1/";
+const api = "/data/api/v1/";
 const lang = new URLSearchParams(location.search).get("lang") === "es" ? "es" : "en";
 const $ = id => document.getElementById(id);
 const main = $("main");
@@ -62,10 +62,12 @@ function integrationTitle(id) {
   return catalog.integrations.find(item => item.id === id)?.title || id;
 }
 
-function newDefinition(extract, signal, service, template = "", draftName = "") {
+function newDefinition(extract, signal, service, template = "", draftName = "", design = {}, page) {
   const item = catalog.items.find(i => i.id === template);
-  const report = item ? layout(item) : {template:"",name:"",columns:[],figures:[],charts:[],mode:"dashboard"};
+  const report = item ? layout(item) : {template,sql:design.sql,design,name:"",columns:[],figures:[],charts:[],mode:"dashboard"};
   report.adminCreate = !service;
+  report.page = page;
+  if (page?.published?.source === template) report.sql = page.published.sql;
   if (extract) Object.assign(report,{integration:service || "@custom",mode:"listing",figures:[],charts:[]});
   editor(report,catalog.reports[template] || {listing:{columns:[]},stats:[]},true,report.mode,signal,true,draftName);
 }
@@ -73,8 +75,8 @@ function newDefinition(extract, signal, service, template = "", draftName = "") 
 function tile(report) {
   const spec = catalog.reports[report.template];
   const a = el("a", null, "tile");
-  a.href = "#" + (report.integration && report.canEdit && !report.delivered ? "configure/" : "") + report.id;
-  const description = report.integration ? integrationTitle(report.integration) + " · SQL" : spec.description;
+  a.href = "#" + (report.integration && report.revision && !report.delivered ? "outgoing/" : "") + report.id;
+  const description = report.about || (report.integration ? integrationTitle(report.integration) : spec.description);
   a.title = report.name + " · " + description;
   const label = el("span", null, "label");
   const icon = svg("svg", {class:"tile-icon", viewBox:"0 0 24 24", "aria-hidden":true});
@@ -83,7 +85,7 @@ function tile(report) {
     report.mode === "listing" ? "M3 4h18v16H3z M3 9h18M3 14h18M9 4v16" :
     spec.charts?.[0].type === "columns" ? "M3 19h18M5 14l5-6 4 3 6-8" : "M3 20h18M6 16v-5M12 16V4M18 16V8";
   icon.append(svg("path",{d:chart}));
-  let note = report.integration ? messages.build : description;
+  let note = description;
   if (report.revision) note = status(report) + " · " + (report.integration ? description : messages[report.mode]);
   label.append(el("strong", report.name), icon, el("small", note));
   a.append(label);
@@ -107,10 +109,13 @@ function binder() {
   const delivered = catalog.copies.filter(c => c.delivered && c.schedule?.method === "binder");
   if (delivered.length) sections.set(messages.inbox,delivered.sort((a,b) => Date.parse(b.delivered)-Date.parse(a.delivered)));
   sections.set(messages.saved, catalog.copies.filter(c => !c.integration));
-  sections.set(messages.savedExtracts, catalog.copies.filter(c => c.integration));
-  sections.set(messages.integrations,catalog.integrations.map(service => ({
-    id:"integration/"+service.id, integration:service.id, name:service.title
-  })));
+  for (const direction of ["outgoing","incoming"]) {
+    sections.set(messages[direction],catalog.integrations.filter(s => s.directions.includes(direction)).map(service => ({
+      id:direction+"/"+service.id, integration:service.id, name:service.title,
+      about:lang === "es" && messages["about."+service.id] || service.summary
+    })));
+    if (direction === "outgoing") sections.get(messages.outgoing).push(...catalog.copies.filter(c => c.integration));
+  }
   sections.set(messages.olap, []);
   for (const item of catalog.items) {
     const group = warehouse(item.id) ? messages.olap : item.group;
@@ -125,7 +130,7 @@ function binder() {
       for (const r of items) {
         const source = catalog.items.find(i => i.id === r.template);
         const text = [name,r.name,source?.label,source?.group,catalog.reports[r.template]?.description,
-          r.integration ? integrationTitle(r.integration)+" SQL" : "",
+          r.integration ? integrationTitle(r.integration) : "",
           warehouse(r.template) ? "ClickHouse OLAP" : ""].join(" ").toLowerCase();
         if (words.every(w => text.includes(w))) tiles.append(tile(r));
       }
@@ -144,10 +149,8 @@ function binder() {
   }
   input.oninput = filter;
   bar.append(search);
-  if (catalog.admin) {
-    bar.append(button(messages.newReport,() => location.hash="new-report","new-report"),
-      button(messages.newIntegration,() => location.hash="new-integration","new-integration"));
-  }
+  bar.append(button(messages.newReport,() => location.hash="new-report","new-report"),
+    button(messages.newIntegration,() => location.hash="new-integration","new-integration"));
   main.append(bar,groups,empty);
   const refreshLayout = binderLayout(groups, input, "openxcms-data-layout-" + lang, lang);
   filter();
@@ -251,11 +254,10 @@ async function download(report, columns, notice, signal) {
       await route();
       return;
     }
-    let data = await request("reports/" + report.template + "?rows=all",null,signal);
-    if (report.sql) {
-      data = await runListing(catalog.reports[report.template],data,report.sql,signal);
-      columns = data.columns;
-    }
+    const spec = catalog.reports[report.template];
+    const data = report.sql ? await runQuery(spec,report.sql,tableReader(spec,signal),signal) :
+      await request("reports/" + report.template + "?rows=all",null,signal);
+    if (report.sql) columns = data.columns;
     const grid = [columns.map(c => c.label),...data.rows.map(r => columns.map(c => bind(c.value,r)))];
     const csv = grid.map(row => row.map(csvCell).join(",")).join("\r\n");
     const a = el("a");
@@ -263,42 +265,121 @@ async function download(report, columns, notice, signal) {
     a.download = report.name + ".csv";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    notice.textContent = counts(messages.downloaded,data);
+    notice.textContent = [counts(messages.downloaded,data),...(data.notes || [])].join(" ");
   } catch { if (!signal.aborted) notice.textContent = messages.unavailable; }
 }
 
+// Other reports or integrations whose queries read the same tables, best
+// first. The search runs when the list is opened, over the query as it then
+// reads. A table few queries read says more than one they all read.
+function similarTo(report, sql) {
+  const {tables} = schemaModel(catalog.schema), all = new Set([...tables.values()].flatMap(t => t.columns));
+  const reads = text => {
+    const names = statement.names(text), known = [...names].filter(n => tables.has(n));
+    for (const id in catalog.reports) if (readsListing(catalog.reports[id],text)) known.push(id);
+    return {tables:known,columns:[...names].filter(n => all.has(n))};
+  };
+  const saved = catalog.copies.filter(c => !!c.integration === !!report.integration).map(c =>
+    ({id:(c.integration ? "outgoing/" : "")+c.id,name:c.name,sql:c.sql || catalog.queries[c.template] || "SELECT * FROM "+c.template,self:c.id === report.id}));
+  const built = report.integration ?
+    catalog.integrations.filter(i => i.sql).map(i => ({id:"outgoing/"+i.id,name:i.title,sql:i.sql,self:!!report.page && i.id === report.integration})) :
+    catalog.items.map(i => ({id:i.id,name:i.label,sql:catalog.queries[i.id] || "SELECT * FROM "+i.id,self:i.id === report.id}));
+  const others = [...built,...saved].filter(o => !o.self).map(o => ({...o,...reads(o.sql)}));
+  const mine = reads(sql);
+  function overlap(key) {
+    const uses = new Map();
+    for (const q of [mine,...others]) for (const n of q[key]) uses.set(n,(uses.get(n) || 0)+1);
+    const weight = list => list.reduce((sum,n) => sum+1/uses.get(n),0);
+    return o => {
+      const both = weight(mine[key].filter(n => o[key].includes(n)));
+      return both && both/(weight(mine[key])+weight(o[key])-both);
+    };
+  }
+  const table = overlap("tables"), column = overlap("columns");
+  return others.map(o => ({...o,shared:o.tables.filter(n => mine.tables.includes(n)),score:.7*table(o)+.3*column(o)}))
+    .filter(o => o.shared.length).sort((a,b) => b.score-a.score || a.name.localeCompare(b.name)).slice(0,8);
+}
+function similarDefinitions(report, sql) {
+  const title = report.integration ? messages.similarIntegrations : messages.similarReports;
+  const box = el("span",null,"similar"), list = el("select"), link = el("a",messages.openSimilar);
+  list.id = "similar";
+  list.setAttribute("aria-label",title);
+  list.append(option("",title));
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.hidden = true;
+  let searched;
+  function fill() {
+    const text = sql();
+    if (text === searched) return;
+    searched = text;
+    const matches = similarTo(report,text);
+    list.replaceChildren(option("",title),...matches.map(m => {
+      const o = option(m.id,m.name+" · "+Math.max(1,Math.round(m.score*100))+"%");
+      o.title = m.shared.join(", ");
+      return o;
+    }));
+    if (!matches.length) {
+      const none = option("",messages.noSimilar);
+      none.disabled = true;
+      list.append(none);
+    }
+    link.hidden = true;
+  }
+  list.addEventListener("pointerdown",fill);
+  list.addEventListener("focus",fill);
+  list.onchange = () => {
+    link.hidden = !list.value;
+    link.href = "#"+list.value;
+    link.setAttribute("aria-label",messages.openSimilar+": "+list.selectedOptions[0].textContent);
+  };
+  box.append(list,link);
+  return box;
+}
+
+let activeEditor;
 function editor(report, spec, clone, mode, signal, fresh = false, draftName = "") {
-  main.replaceChildren();
+  activeEditor?.abort();
+  activeEditor = new AbortController();
+  signal = AbortSignal.any([signal,activeEditor.signal]);
+  const physical = !spec.id;
+  // On an integration's page the editor fills the Definition tab.
+  const page = report.page, host = page?.panel || main;
+  host.replaceChildren();
   const extract = report.integration;
-  heading(report.adminCreate ? (extract ? messages.newIntegration : messages.newReport) : extract ? integrationTitle(extract) + " · SQL" : clone ? messages.copyTitle : messages.editTitle);
+  if (!page) heading(report.adminCreate ? (extract ? messages.newIntegration : messages.newReport) : extract ? integrationTitle(extract) : clone ? messages.copyTitle : messages.editTitle);
   const form = el("form");
   const name = el("input");
   name.type = "text";
   name.id = "name";
-  name.required = true;
+  name.required = false;
   name.maxLength = 100;
   name.value = clone ? draftName : report.name;
   name.placeholder = report.name;
-  const nameLabel = el("label",extract ? messages.extractName : messages.name,"text-field");
+  const nameLabel = el("label",extract ? messages.queryName : messages.name,"text-field");
   nameLabel.append(name);
   form.className = "definition";
   const toolbar = el("div",null,"query-bar");
   const source = el("select");
   source.id = report.adminCreate ? "new-source" : "extract-source";
   source.append(option("",messages.pick,!report.template));
+  for (const table of new Set(catalog.schema.columns.map(c=>c.relation_name))) {
+    source.append(option(table,table,table===report.template));
+  }
   for (const item of catalog.items) source.append(option(item.id,item.label,item.id === report.template));
   source.disabled = !fresh;
-  source.onchange = () => {
+  // Choosing a source starts a new query, or opens a saved design.
+  function choose(table,design) {
     if (report.template && !confirm(messages.changeSource)) {
       source.value = report.template;
       return;
     }
-    const service = report.adminCreate ? undefined : extract;
     const choice = $("new-service")?.value;
-    newDefinition(!!extract,signal,service,source.value,name.value);
+    newDefinition(!!extract,navigation.signal,report.adminCreate ? undefined : extract,table,design?.name ?? name.value,design,page);
     if (choice) $("new-service").value = choice;
     $(source.id).focus();
-  };
+  }
+  source.onchange = () => choose(source.value);
   const sourceLabel = el("label",messages.source);
   sourceLabel.append(source);
   toolbar.append(sourceLabel);
@@ -311,21 +392,43 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
     label.append(service);
     toolbar.append(label);
   }
-  toolbar.append(nameLabel);
+  function serviceID() {
+    const id = $("new-service")?.value || extract;
+    return !id || id==="@custom" ? "" : id;
+  }
+  if (fresh && !page) {
+    const designs = el("select");
+    designs.setAttribute("aria-label",messages.designs);
+    designs.id = "saved-design";
+    function fill() {
+      designs.replaceChildren(option("",messages.designs));
+      catalog.schema.designs.forEach((d,i) => {
+        if (d.service === serviceID()) designs.append(option(String(i),d.name));
+      });
+      designs.hidden = designs.length===1;
+    }
+    designs.onchange = () => {
+      const d = catalog.schema.designs[designs.value];
+      if (d) choose(d.source,d);
+    };
+    toolbar.append(designs);
+    toolbar.querySelector("#new-service")?.addEventListener("change",fill);
+    fill();
+  }
+  toolbar.append(similarDefinitions(report,() => query.text));
   const configure = button(messages.build,() => {
     settings.hidden = !settings.hidden;
     configure.setAttribute("aria-expanded",String(!settings.hidden));
-    if (!settings.hidden) settings.scrollIntoView({block:"nearest"});
   },"build");
   const settings = el("div",null,"settings");
   settings.hidden = true;
   configure.setAttribute("aria-expanded","false");
   configure.disabled = !report.template;
-  toolbar.append(configure);
+  if (!page?.publish) toolbar.append(configure);
   form.append(toolbar);
-  settings.append(el("p",messages.noPersonal,"muted"),el("p",extract ? messages.extractQueryHelp : messages.queryHelp,"muted"));
+  settings.append(nameLabel,el("p",messages.noPersonal,"muted"),el("p",extract ? messages.extractQueryHelp : messages.queryHelp,"muted"));
   const initial = el("select");
-  if (!extract) {
+  if (!extract && !physical) {
     initial.id = "mode";
     for (const key of ["dashboard","listing"]) initial.append(option(key,messages[key],key === mode));
     const viewLabel = el("label",messages.mode,"text-field");
@@ -347,13 +450,34 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
       label.append(input,choice.title || choice.label);
       group.append(label);
     }
+    if (key==="columns") group.hidden = true;
     fields.append(group);
   }
   settings.append(fields);
   form.append(settings);
-  const query = queryEditor(form,report,spec,signal);
+  // The first ticked column, or SQL that reads another table, sets the source.
+  const query = queryEditor(form,report,spec,signal,table => {
+    if (!physical) return;
+    report.template = source.value = table;
+    submit.disabled = configure.disabled = false;
+  });
+  // An integration has something to publish once it differs from what is
+  // saved. A new one differs as soon as it has a source.
+  const settled = () => JSON.stringify([report.template,query.text,[...query.links],
+    [...settings.querySelectorAll("input,select")].map(i => i.type === "checkbox" ? i.checked : i.value)]);
+  let clean;
+  function changed() {
+    if (page?.publish) return !!report.template && (report.template !== page.published?.source || query.text !== page.published?.sql);
+    return clean === undefined ? !!report.template : settled() !== clean;
+  }
+  if (page?.publish) page.changed = changed;
+  function relabel() {
+    if (!extract) return;
+    submit.textContent = changed() ? messages.publish : messages.saveOnly;
+    if (page) submit.disabled = !changed();
+  }
   const permissions = new Map();
-  if (clone || report.owner) {
+  if (!physical && (clone || report.owner)) {
     const access = el("fieldset");
     access.id = "access";
     access.append(el("legend",messages.access),el("p",messages.accessInfo,"muted"));
@@ -369,40 +493,71 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
     }
     settings.append(access);
   }
-  const schedule = scheduleEditor(settings,report,clone);
+  const schedule = physical ? null : scheduleEditor(settings,report,clone);
   const error = el("p",null,"error");
   error.setAttribute("role","alert");
+  const notice = el("p",null,"muted");
+  notice.setAttribute("role","status");
   const actions = el("div",null,"actions");
-  const submitLabel = extract ? messages.saveExtract : report.adminCreate ? messages.saveReport : clone ? messages.create : messages.save;
+  const submitLabel = physical ? messages.save : extract ? messages.saveExtract : report.adminCreate ? messages.saveReport : clone ? messages.create : messages.save;
   const submit = el("button",submitLabel,"control primary");
   submit.type = "submit";
   submit.id = "save";
   actions.append(submit,button(messages.cancel,() => {
-    if (report.adminCreate || (extract && !report.revision)) location.hash = "";
-    else if (location.hash.startsWith("#configure/")) location.hash = report.id;
+    if (page) page.reset();
+    else if (report.adminCreate || (extract && !report.revision)) location.hash = "";
     else route();
   },"cancel"));
   submit.disabled = !report.template;
   toolbar.append(actions);
-  toolbar.after(error);
-  if (fresh && !report.adminCreate && extract) {
-    const saved = catalog.copies.filter(c => c.integration === extract);
-    if (saved.length) {
-      const tiles = el("div",null,"tiles");
-      tiles.append(...saved.map(tile));
-      form.append(el("h2",messages.savedExtracts),tiles);
-    }
-  }
-  main.append(form);
-  if (fresh) source.focus(); else name.focus();
+  toolbar.after(error,notice);
+  host.append(form);
+  if (!page) { if (fresh) source.focus(); else configure.focus(); }
+  query.start();
+  if (!fresh) clean = settled();
+  for (const type of ["input","change","edited","click"]) form.addEventListener(type,relabel);
+  relabel();
   let last, requestId;
   form.onsubmit = async event => {
     event.preventDefault();
     if (!report.template || submit.disabled) return;
+    if (page?.publish) {
+      const body = {source:report.template,sql:query.text};
+      submit.disabled = true;
+      error.textContent = "";
+      try {
+        if (!await query.check() || body.sql !== query.text) error.textContent = messages.queryError;
+        else notice.textContent = await page.publish(body,error);
+      } catch { if (!signal.aborted) error.textContent = messages.failed; }
+      relabel();
+      return;
+    }
+    if (!name.value.trim()) {
+      if (settings.hidden) configure.click();
+      name.focus();
+      return;
+    }
+    if (physical) {
+      const service = serviceID();
+      const old = report.design;
+      const design = {source:report.template,service,name:name.value.trim(),sql:query.text,
+        revision:old?.name===name.value.trim() && old.service===service ? old.revision : 0};
+      submit.disabled = true;
+      try {
+        if (!await query.check() || design.sql!==query.text) { error.textContent = messages.queryError; return; }
+        await request("data/designs",design,signal);
+        location.hash = "";
+      } catch (status) {
+        error.textContent = status===409 ? messages.conflict : messages.failed;
+      } finally { submit.disabled = false; }
+      return;
+    }
     const data = new FormData(form);
-    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:$("new-service")?.value || extract,sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
+    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:$("new-service")?.value || extract,sql:query.text,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
       figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
       viewRoles:report.viewRoles,editRoles:report.editRoles};
+    // A query of expressions alone keeps every listing column in its layout.
+    if (body.sql.trim() && !body.columns.length) body.columns = spec.listing.columns.map(c => c.value);
     if (!body.name || (clone && body.name === report.name)) {
       error.textContent = messages.newName;
       name.focus();
@@ -421,14 +576,15 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
     if (content !== last) requestId = crypto.randomUUID();
     last = content;
     submit.disabled = true;
-    if (!await query.test() || query.sql.value !== body.sql) {
+    if (!await query.check() || query.text !== body.sql) {
       submit.disabled = false;
       error.textContent = messages.queryError;
       return;
     }
     try {
       const saved = await request("data/" + report.id + (clone ? "/clone" : ""), {...body,requestId},signal);
-      if (clone || location.hash.startsWith("#configure/")) location.hash = saved.id;
+      if (page) await page.saved();
+      else if (clone) location.hash = saved.id;
       else await route();
     } catch (status) {
       error.textContent = status === 409 ? messages.conflict : status === 400 ? messages.invalid : messages.failed;
@@ -445,7 +601,7 @@ async function detail(report, signal) {
   heading(report.name);
   if (report.integration) {
     const service = el(report.integration==="@custom" ? "span" : "a",integrationTitle(report.integration));
-    service.href = "#integration/" + report.integration;
+    service.href = "#" + (report.integration==="@custom" ? "" : "outgoing/" + report.integration);
     main.append(service);
   }
   main.append(el("p",spec.description));
@@ -460,11 +616,11 @@ async function detail(report, signal) {
     }
     main.append(el("p",info.join(" · "),"muted"));
   }
-  const data = await request("reports/" + report.template + (report.sql ? "?rows=all" : ""),null,signal);
+  const data = await request("reports/" + report.template,null,signal);
   let result = data;
   if (report.sql) {
     try {
-      result = await runListing(spec,data,report.sql,signal);
+      result = await runQuery(spec,report.sql,tableReader(spec,signal),signal);
       result.rows = result.rows.slice(0,100);
       result.shown = result.rows.length;
     } catch { result = null; }
@@ -484,7 +640,10 @@ async function detail(report, signal) {
     for (const b of toolbar.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed",b.dataset.mode === mode);
     panel.replaceChildren();
     if (mode === "dashboard") dashboard(panel,report,spec,data);
-    else if (result) listing(panel,spec,result.columns || columns,result);
+    else if (result) {
+      listing(panel,spec,result.columns || columns,result);
+      if (result.notes) panel.append(...queryNotes(result));
+    }
     else panel.append(el("p",messages.queryError,"error"));
   }
   for (const value of report.integration ? ["listing"] : ["dashboard","listing"]) {
@@ -493,8 +652,8 @@ async function detail(report, signal) {
     toolbar.append(b);
   }
   toolbar.append(button(messages.download,() => download(report,columns,notice,signal),"download"));
-  if (report.integration !== "@custom" || catalog.admin) toolbar.append(button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
-  if (report.integration !== "@custom" || catalog.admin || report.canEdit) toolbar.append(button(messages.sql,() => {
+  toolbar.append(button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
+  toolbar.append(button(messages.sql,() => {
     editor(report,spec,!report.canEdit,mode,signal);
     $("sqlstmt").focus();
   },"query"));
@@ -504,31 +663,28 @@ async function detail(report, signal) {
 }
 
 async function route() {
+  const at = integrationAddress(location.hash.slice(1));
+  if (at && integrationOpen?.key === at.key && integrationOpen.root.isConnected) return integrationOpen.show(at.tab);
+  integrationOpen = null;
   navigation?.abort();
   navigation = new AbortController();
   const signal = navigation.signal;
   main.replaceChildren(el("p",messages.loading));
   $("error").textContent = "";
   try {
-    const current = await loadCatalog(signal);
+    const [current,schema] = await Promise.all([loadCatalog(signal),request("data/schema",null,signal)]);
+    current.schema = schema;
     if (signal.aborted) return;
     catalog = current;
     for (const service of catalog.integrations) {
       service.title = messages["service." + service.id] || service.title;
     }
-    $("user").value = catalog.userId;
-    $("sign-out").hidden = false;
+    $("user").textContent = catalog.userName + " · " + catalog.userTitle;
     main.replaceChildren();
     const id = location.hash.slice(1);
     if (!id) return binder();
-    if (catalog.admin && ["new-report","new-integration"].includes(id)) return newDefinition(id==="new-integration",signal);
-    const service = catalog.integrations.find(i => "integration/"+i.id === id);
-    if (service) return newDefinition(true,signal,service.id);
-    if (id.startsWith("configure/")) {
-      const saved = catalog.copies.find(c => c.id === id.slice(10) && c.integration && c.canEdit);
-      if (!saved) throw 404;
-      return editor(saved,catalog.reports[saved.template],false,saved.mode,signal);
-    }
+    if (["new-report","new-integration"].includes(id)) return newDefinition(id==="new-integration",signal);
+    if (at) return await integrationPage(at,signal);
     const item = catalog.items.find(i => i.id === id);
     const report = item ? layout(item) : catalog.copies.find(c => c.id === id);
     if (!report) throw 404;
@@ -538,14 +694,8 @@ async function route() {
     main.replaceChildren();
     heading(messages.title);
     if (status === 401 || status === 403) {
-      $("user").value = "";
-      $("sign-out").hidden = status === 401;
-      main.append(el("p",status === 403 ? messages.forbidden : messages.signIn));
-      const people = el("div",null,"people");
-      for (const o of $("user").options) {
-        if (o.value) people.append(button(o.textContent,() => switchUser(o.value)));
-      }
-      main.append(people);
+      $("user").textContent = "";
+      main.append(el("p",messages.forbidden));
     } else {
       const back = el("a",messages.back);
       back.href = "#";
@@ -555,35 +705,15 @@ async function route() {
   }
 }
 
-async function switchUser(id) {
-  const openingLink = id && $("sign-out").hidden;
-  navigation?.abort();
-  main.replaceChildren();
-  $("user").disabled = true;
-  $("sign-out").hidden = true;
-  try {
-    if (id) await request("dev/session",{userId:id});
-    else await request("auth/signout",{});
-    if (!openingLink) history.replaceState(null,"",location.pathname + location.search);
-    await route();
-  } catch { $("error").textContent = messages.unavailable; }
-  finally { $("user").disabled = false; }
-}
-
 async function start() {
   document.documentElement.lang = lang;
   messages = (await (await fetch("messages.json")).json())[lang];
-  for (const id of ["brand","docs","workspace","language"]) $(id).textContent = messages[id];
+  $("language").textContent = messages.language;
   $("language").onclick = () => { location.search = "?lang=" + (lang === "en" ? "es" : "en"); };
-  const user = $("user");
-  user.setAttribute("aria-label",messages.user);
-  user.append(option("",messages.user));
-  user.options[0].disabled = true;
-  for (const u of await request("dev/users")) user.append(option(u.userId,u.displayName + " · " + u.roleTitle));
-  user.hidden = false;
-  user.onchange = () => switchUser(user.value);
-  $("sign-out").textContent = messages.signOut;
-  $("sign-out").onclick = () => switchUser("");
+  $("areas").setAttribute("aria-label",messages.areas);
+  $("area-data").textContent = messages.brand;
+  $("area-docs").textContent = messages.docs;
+  if (lang === "es") $("area-data").href += "?lang=es";
   window.addEventListener("hashchange",route);
   await route();
 }

@@ -44,16 +44,20 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0038](0038-filing-acceptance-and-case-ordering.md) | Verify filing evidence and order follow-up work by case | Accepted |
 | [0039](0039-practice-expansion-alongside-the-pilot.md) | Practice areas deepen alongside the pilot | Accepted |
 | [0040](0040-public-replica-by-logical-replication.md) | Serve the portal from a public replica that holds only the projection | Accepted |
-| [0041](0041-configuration-area-and-database.md) | Keep the deployment's configuration in a configuration database, viewed and changed at /config/ | Accepted |
+| [0041](0041-configuration-area-and-database.md) | Keep the deployment's configuration in a configuration database, viewed and changed at /config/ | Accepted, amended by 0052 |
 | [0042](0042-reports-as-dashboard-or-listing.md) | Compute each report once, and show it as a dashboard or a listing | Accepted |
 | [0043](0043-payment-and-waiver-authority.md) | Check payment input before queuing and record the scope of a signed waiver | Accepted |
 | [0044](0044-nods-reporting.md) | Map court records to NODS and CSP with versioned reporting rules | Accepted |
 | [0045](0045-clickhouse-reporting.md) | Use a ClickHouse projection for case flow and clearance | Accepted |
-| [0046](0046-data-binder.md) | Save report layouts and sharing rules in the configuration database | Accepted, amended by 0048 |
+| [0046](0046-data-binder.md) | Save report layouts and sharing rules in the configuration database | Accepted, amended by 0048 and 0052 |
 | [0047](0047-clickhouse-hearings.md) | Include hearing settings in the ClickHouse case projection | Accepted |
-| [0048](0048-listing-sql.md) | Run listing SQL over disclosed report rows | Accepted |
-| [0049](0049-integration-extracts.md) | Define integration extracts with listing SQL | Accepted |
-| [0050](0050-data-link-schedules.md) | Schedule staff links in the Data binder | Accepted |
+| [0048](0048-listing-sql.md) | Run listing SQL over disclosed report rows | Accepted, amended by 0055 |
+| [0049](0049-integration-extracts.md) | Define integration extracts with listing SQL | Accepted, amended by 0053 and 0055 |
+| [0050](0050-data-link-schedules.md) | Schedule staff links in the Data binder | Accepted, amended by 0052 |
+| [0052](0052-system-admin.md) | Open the configuration area and the data binder to the System Admin only | Accepted |
+| [0053](0053-integration-pages.md) | Give each integration direction a page with its definition, partner, schedule and runs | Accepted |
+| [0054](0054-successor-versions.md) | Let an open-ended case type version run until its successor starts | Accepted |
+| [0055](0055-queries-over-the-database.md) | Write report and integration queries over the database tables | Accepted |
 
 ## Template
 

@@ -30,6 +30,7 @@ A role gives what a user may do in the workspace. It does not give case-level au
 | `courtroom_clerk` | Hearings | Dashboard, Hearings, Cases, Parties, Reports, Messages | Work in the courtroom: record hearing outcomes, continue hearings, and edit a hearing's courtroom, officer, interpreter, and remote link. They add minutes as docket entries, record service, and enter signed orders. They do not set or vacate hearings, have no work queues, and take no payments. |
 | `fiscal_clerk` | Payments | Dashboard, Payments, Cases, Parties, Messages | Keep the court's money for every case type: take payments, record fee waivers, and reverse payments in the ledger. They read cases and parties, flag, note, and message. They have no work queues and do not docket or set hearings. |
 | `hearing_coordinator` | Hearings | Hearings | Usually **held through a group**. Set, continue, and vacate hearings, and edit their courtroom, officer, interpreter, and remote link. |
+| `system_admin` | Dashboard | Dashboard, Hearings, Cases, Parties, Payments, Reports, Messages | The only role that opens the [configuration area](configuration-area.md) and the [data binder](data-area.md). They read the record and messages, and change no court record. |
 | `observer` | Dashboard | Dashboard, Messages | The **default role**, for a user with no known role. They see messages only, and no records. |
 
 ### Development users
@@ -48,8 +49,9 @@ The development users are all fictional. Each has a tile on the demo start page 
 | Valentina Cruz | Criminal clerk | clerk | — | clerk |
 | Samuel Osei | Family law judge | judge | — | judge |
 | Naomi Turner | Criminal judge | judge | — | judge |
+| Maren Solvik | System Admin | system_admin | — | system admin |
 
-The first three come from the dev-seed migrations `0001_users.sql` and `0004_roles.sql`, the others from `0008_more_users.sql`. The preview data (`ui/preview/clerk.preview.json`) lists the same users in the same order.
+The first three come from the dev-seed migrations `0001_users.sql` and `0004_roles.sql`, Maren Solvik from `0010_system_admin.sql` and `0011_rename_system_admin.sql`, and the others from `0008_more_users.sql`. The preview data (`ui/preview/clerk.preview.json`) lists the same users in the same order.
 
 ## The file
 

@@ -113,11 +113,13 @@ func TestCaseThroughTheWritePath(t *testing.T) {
 	ctx := wp.ctx
 	wp.courtSetup(t)
 
-	// Publish GC-CONS-ESTATE v3. Only a configuration manager may.
-	d, err := engine.Load("../../definitions/examples/conservatorship-estate.v3.yaml")
+	// Publish GC-CONS-ESTATE v4, here in effect from January. Only a
+	// configuration manager may.
+	d, err := engine.Load("../../definitions/examples/conservatorship-estate.v4.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
+	d.Version.Effective.From = "2027-01-01"
 	def, _ := json.Marshal(d)
 	pubTarget := map[string]string{"court": "EXAMPLE-PROBATE", "caseType": "GC-CONS-ESTATE"}
 	pub := map[string]any{"definition": json.RawMessage(def)}

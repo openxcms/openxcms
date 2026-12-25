@@ -39,9 +39,9 @@ func (s *Store) Sync(ctx context.Context) error {
 	var ids []string
 	for _, it := range s.Catalog.Items() {
 		ids = append(ids, it.ID)
-		if _, err := tx.Exec(ctx, `INSERT INTO config_item (item_id, area_id, kind, title, synced_at) VALUES ($1, $2, $3, $4, $5)
+		if _, err := tx.Exec(ctx, `INSERT INTO config_item (item_id, area_id, kind, title, synced_at, directions, summary) VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT (item_id) DO UPDATE SET area_id = EXCLUDED.area_id, kind = EXCLUDED.kind, title = EXCLUDED.title,
-				synced_at = EXCLUDED.synced_at, retired_at = NULL`, it.ID, it.Area(), it.Kind, it.Title, now); err != nil {
+				synced_at = EXCLUDED.synced_at, directions = EXCLUDED.directions, summary = EXCLUDED.summary, retired_at = NULL`, it.ID, it.Area(), it.Kind, it.Title, now, append([]string{}, it.Directions...), it.Summary); err != nil {
 			return err
 		}
 	}

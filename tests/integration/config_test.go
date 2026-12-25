@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -142,95 +141,77 @@ func TestConfigurationChanges(t *testing.T) {
 	}
 }
 
-// Through the service: a staff member signs in with the development
-// switcher and sees the settings, a deployment manager (a group role)
-// changes one, and a user without the role is refused.
+const moU = "2c5e8b1f-4a7d-4e3c-8f6b-1d9a3e7c5bbb" // Maren Solvik, the System Admin, fictional
+
+// Through the service: every visitor is the System Admin, without a cookie
+// or a choice, for as long as that account is active.
 func TestConfigurationService(t *testing.T) {
 	wp := newWritePath(t)
 	st := configStore(t, wp.ctx)
-	dev := configarea.DevAuth{Replica: wp.replica, Base: "/config"}
-	srv := &configarea.Server{Base: "/config", Store: st, Auth: dev, Dev: dev, BinderStyles: []byte("")}
+	srv := &configarea.Server{Base: "/config", Store: st, Auth: configarea.DevAdmin{Replica: wp.replica}, BinderStyles: []byte("")}
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(hs.Close)
-
-	as := func(user string) *http.Client {
-		jar, _ := cookiejar.New(nil)
-		c := &http.Client{Jar: jar}
-		res, err := c.Post(hs.URL+"/config/api/dev/session", "application/json", strings.NewReader(`{"userId":"`+user+`"}`))
-		if err != nil || res.StatusCode != 204 {
-			t.Fatalf("sign in as %s: %v %v", user, res.StatusCode, err)
-		}
-		return c
-	}
-	get := func(c *http.Client, path string, out any) int {
-		res, err := c.Get(hs.URL + "/config/api/" + path)
+	get := func(path string, out any) int {
+		res, err := http.Get(hs.URL + "/config/api/" + path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
+		if len(res.Cookies()) != 0 {
+			t.Errorf("%s sets a cookie", path)
+		}
 		if out != nil {
 			_ = json.NewDecoder(res.Body).Decode(out)
 		}
 		return res.StatusCode
 	}
-	post := func(c *http.Client, path, body string) int {
-		res, err := c.Post(hs.URL+"/config/api/"+path, "application/json", strings.NewReader(body))
+	post := func(path, body string) int {
+		res, err := http.Post(hs.URL+"/config/api/"+path, "application/json", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
 		res.Body.Close()
 		return res.StatusCode
 	}
-	// An outside user cannot sign in here; staff can.
-	if res, _ := http.Post(hs.URL+"/config/api/dev/session", "application/json", strings.NewReader(`{"userId":"3f6d2b8a-1c4e-4a7f-9b2d-8e5c1a7f4d44"}`)); res.StatusCode != 400 {
-		t.Errorf("an attorney signed in: %d", res.StatusCode)
-	}
-	rosa, daniel := as(rosaU), as(configManager)
 	var me struct {
-		CanChange bool
-		User      struct{ Roles []string }
+		SignedIn bool
+		User     configarea.Viewer
 	}
-	if get(daniel, "me", &me); !me.CanChange {
-		t.Errorf("Daniel, a deployment manager through a group, cannot change: %+v", me)
+	if get("me", &me); !me.SignedIn || me.User.UserID != moU || me.User.Name != "Maren Solvik" || me.User.Title != "System Admin" {
+		t.Errorf("signed in as %+v", me)
 	}
-	if get(rosa, "me", &me); me.CanChange {
-		t.Error("Rosa, a clerk, can change")
+	// Nobody else holds the role.
+	users, err := configarea.DevAdmin{Replica: wp.replica}.Users(wp.ctx)
+	if err != nil || len(users) < 2 {
+		t.Fatalf("staff: %d %v", len(users), err)
 	}
-	var item struct {
-		Sections []struct {
-			Settings []struct {
-				Key      string
-				Value    any
-				Revision int
-			}
+	for _, v := range users {
+		if v.Admin() != (v.UserID == moU) {
+			t.Errorf("%s: admin %v", v.Name, v.Admin())
 		}
-		History []struct{ Key string }
-	}
-	if code := get(rosa, "items/public-replica", &item); code != 200 || len(item.Sections) == 0 {
-		t.Fatalf("Rosa reads the public replica: %d", code)
 	}
 	body := `{"requestId":"svc-1","reason":"Verify the primary's certificate","changes":[{"key":"subscription_tls","value":"verify-full","revision":0}]}`
-	if code := post(rosa, "items/public-replica", body); code != 403 {
-		t.Errorf("Rosa saved: %d", code)
+	if code := post("items/public-replica", body); code != 200 {
+		t.Fatalf("save: %d", code)
 	}
-	if code := post(daniel, "items/public-replica", body); code != 200 {
-		t.Fatalf("Daniel saved: %d", code)
+	var item struct {
+		History []struct{ Key string }
 	}
-	if get(rosa, "items/public-replica", &item); len(item.History) != 1 || item.History[0].Key != "subscription_tls" {
+	if get("items/public-replica", &item); len(item.History) != 1 || item.History[0].Key != "subscription_tls" {
 		t.Errorf("history after the save: %+v", item.History)
 	}
-	if code := post(daniel, "items/public-replica", `{"requestId":"svc-2","reason":"Stale","changes":[{"key":"subscription_tls","value":"require","revision":0}]}`); code != 409 {
+	if code := post("items/public-replica", `{"requestId":"svc-2","reason":"Stale","changes":[{"key":"subscription_tls","value":"require","revision":0}]}`); code != 409 {
 		t.Errorf("a stale save: %d", code)
 	}
-	if code := post(daniel, "items/public-replica", `{"requestId":"svc-3","reason":"Unknown field","changes":[],"extra":1}`); code != 400 {
+	if code := post("items/public-replica", `{"requestId":"svc-3","reason":"Unknown field","changes":[],"extra":1}`); code != 400 {
 		t.Errorf("an unknown field: %d", code)
 	}
-	// Signing out ends it.
-	if code := post(daniel, "dev/sign-out", `{}`); code != 204 {
-		t.Errorf("sign out: %d", code)
+	if _, err := wp.primary.Pool.Exec(wp.ctx, `UPDATE app_user SET status = 'disabled' WHERE user_id::text = $1`, moU); err != nil {
+		t.Fatal(err)
 	}
-	if code := get(daniel, "catalog", nil); code != 401 {
-		t.Errorf("after signing out: %d", code)
+	wp.waitReplica(t, "")
+	if code := get("catalog", nil); code != 401 {
+		t.Errorf("with the account disabled: %d", code)
 	}
 }
 

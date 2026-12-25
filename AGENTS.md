@@ -39,7 +39,7 @@ Accepted [architecture decision records](docs/adr/README.md) are binding. Do not
 | Forms, accessibility, language, performance budgets | [forms-and-ux.md](docs/forms-and-ux.md) |
 | Legacy data conversion | [data-conversion.md](docs/data-conversion.md) |
 | The documentation binder: every document as a tile, a public, read-only static site at openxcms.org/docs | [binder.md](docs/binder.md) |
-| The configuration area: databases and integrations as tiles, viewed by staff and changed by deployment managers, and the court's configuration files, read-only, at openxcms.org/config | [configuration-area.md](docs/configuration-area.md) |
+| The configuration area: databases and integrations as tiles, opened only by the System Admin, and the court's configuration files, read-only, at openxcms.org/config | [configuration-area.md](docs/configuration-area.md) |
 | Backup, recovery, observability | [operations.md](docs/operations.md) |
 | Threats and security controls | [threat-model.md](docs/threat-model.md) |
 | Evidence behind the model | [reference-systems.md](docs/reference-systems.md), [research library](docs/research/README.md) |
@@ -288,7 +288,7 @@ scripts/dev-db.sh destroy --yes           # delete every development database
 - the [demo start page](docs/dev-server.md#demo-start-page) at https://openxcms.org/try/ (Try it): a tile for each development user (opening the workspace as that user), Forms (a page of form use cases), and the [public portal](docs/sealing-and-public-access.md#the-public-portal);
 - the clerk workspace at https://openxcms.org/workspace/, with the court forms page (`forms/`), the judges' order page (`orders/`), and the public portal (`portal/`);
 - the [documentation binder](docs/binder.md) at https://openxcms.org/docs/;
-- the [configuration area](docs/configuration-area.md) at https://openxcms.org/config/ (`cmd/configsvc`): the databases and integrations, viewed by staff and changed by deployment managers, and the court's configuration files (roles, form packets), read-only. The binder's Configuration tile links to it.
+- the [configuration area](docs/configuration-area.md) at https://openxcms.org/config/ (`cmd/configsvc`): the databases and integrations, opened only by the System Admin, and the court's configuration files (roles, form packets), read-only. The binder's Configuration tile links to it.
 
 The OPEN x CMS logo and title on the workspace, forms, orders, and portal pages link to the demo start page, and its logo links to the home page. Development builds (`OPENXCMS_ENV=DEV`) include the user switcher; production builds do not.
 

@@ -1,6 +1,6 @@
 # 0048. Run listing SQL over disclosed report rows
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0055](0055-queries-over-the-database.md)
 - Date: 2026-12-22
 - Supersedes the restriction on SQL in [ADR 0046](0046-data-binder.md), decision 2. All other requirements continue to apply.
 

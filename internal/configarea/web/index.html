@@ -14,30 +14,21 @@
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="bar">
-    <p class="brand"><a href="../try/" id="brand-link"><span id="brand-name">OPEN x CMS</span></a> <span id="brand-label">Configuration</span></p>
+    <p class="brand"><a href="../try/" id="brand-name">OPEN x CMS</a></p>
+    <nav class="areas" id="areas" aria-label="Binders">
+      <a href="../config/" id="area-config" aria-current="page">Config</a>
+      <a href="../data/" id="area-data">Data</a>
+      <a href="../docs/" id="area-docs">Documentation</a>
+    </nav>
     <div class="who" id="who" hidden>
       <span id="who-name"></span>
       <span class="who-role" id="who-role"></span>
-      <label class="dev-switch" id="dev-switch" hidden>
-        <span class="visually-hidden">Development user</span>
-        <select id="dev-user"></select>
-      </label>
-      <button class="control" type="button" id="sign-out">Sign out</button>
     </div>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
   <p class="notice" id="notice" hidden></p>
-
-  <section class="sign-in" id="sign-in" aria-labelledby="sign-in-title" hidden>
-    <h1 id="sign-in-title">Sign in to see the configuration</h1>
-    <p id="sign-in-text">Court staff may view the configuration. Deployment managers may change it.</p>
-    <div id="dev-users" class="dev-users" hidden>
-      <p>Development: choose a fictional user. Daniel Whitfield is a deployment manager.</p>
-      <ul id="dev-user-list"></ul>
-    </div>
-  </section>
 
   <div id="dashboard" hidden>
     <label class="search">
@@ -65,7 +56,6 @@
       <form id="item-form" novalidate>
         <div class="item-actions">
           <button class="control" type="button" id="edit" hidden>Edit</button>
-          <p class="readonly-note" id="readonly-note" hidden>You may view these settings. A deployment manager may change them.</p>
         </div>
         <div id="sections"></div>
         <div class="save-bar" id="save-bar" hidden>

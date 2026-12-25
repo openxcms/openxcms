@@ -16,6 +16,39 @@ The court selection, workflow and reliability work can start together. Use ficti
 
 Start with [engineering backlog](engineering-backlog.md) items **4–6** for the workflow, **9, 11–15 and 21** for reliability and **44** for accessibility. The first three findings are [covered by integration tests](../tests/integration/pilot_opening_test.go).
 
+## Next steps for criminal, civil and family
+
+These come from the [survey of court systems](research/court-systems-survey.md), which studied the three practices on December 25, 2026. They may proceed alongside the pilot, which keeps first priority ([ADR 0039](adr/0039-practice-expansion-alongside-the-pilot.md)). Live use still follows the order in [ADR 0008](adr/0008-pilot-scope.md): Probate, then Civil and Family, then Criminal.
+
+`CS` numbers are the survey's [proposals](research/court-systems-survey.md#candidate-requirements). None is an accepted requirement until step 1 accepts it. Take the steps in order within each group.
+
+| Step | Practice | First deliverable | How to check it |
+| --- | --- | --- | --- |
+| 1 | All three | Compare the accepted [civil](requirements/civil.md), [family](requirements/family.md) and [criminal](requirements/criminal.md) requirements with San Luis Obispo's requirements and the NODS guides. Accept, change or reject CS-106 to CS-143. | Each proposal has a recorded answer. Each accepted one has a requirement number and, for Civil, Criminal and Traffic, a [coverage](requirements/coverage.md) row. |
+| 2 | Civil and Criminal | Finish the two rows already marked "Next" in [expansion areas](#expansion-areas): open the new case types from forms, and show their records in the workspace. | A clerk opens a three-defendant complaint and a five-count information, then reads both back with the right access. |
+| 3 | All three | Add the facts that are hard to recover later: arrest and incident numbers, excluded time with its reason, when each lawyer's representation starts and ends, and other legal issues in the case (CS-108, CS-109, CS-141, CS-142). | A fictional case reports each of these NODS items. A correction keeps the earlier value. |
+| 4 | Shared engine | One list of what a partner has not confirmed: sent, accepted, rejected, or no answer. Use it for every exchange (CS-64, CS-107). | A simulated agency rejects one message and ignores another. Both stay on the list until staff resolve them, and a retry does not send twice. |
+| **Civil** | | | |
+| 5 | Civil | Service and default: keep the evidence of service, list cases with no service or no activity, and check a default request for proof, military status and required documents (CV-02, CV-04, CS-124 to CS-126). | A default request without a military status check is stopped and names what is missing. A complete one goes to the judge. |
+| 6 | Civil | Stays and grouped cases: a bankruptcy stay for one debtor, and consolidation that can be undone (CV-39, SH-64, SH-65, CS-127, CS-128). | A judgment against the stayed debtor is blocked. The other debtor's judgment goes ahead. |
+| 7 | Civil | Judgments after entry: interest that changes by date, renewal, and garnishment with the employer or bank as a party (CV-31, CV-33, CV-36, CS-129). | The balance on any date matches a hand calculation across a rate change. A released garnishment stops collecting. |
+| 8 | Civil | Small claims and landlord–tenant case types, with rent held by the court, a possession judgment and sealing on a set date (CV-10, CV-20 to CV-24, CS-130, CS-131). | The record closes to the public on the right day with no action by a clerk, on every read path. |
+| **Family** | | | |
+| 9 | Family | Protection orders: petition, same-day review, temporary order, hearing, service and expiry (FM-40 to FM-47, CS-138 to CS-140). Follow Washington's published safety rules. | The survivor's address appears on no read path the other party can use. A dismissed order reaches the simulated police register at once. |
+| 10 | Family | Divorce, custody and support: terms for each child, temporary orders that end at the decree, and a support end date with exceptions (FM-01 to FM-09, FM-20 to FM-24, CS-136). | Staff can show the terms for one child on any earlier date. Support for the oldest child ends without changing the order for the others. |
+| 11 | Family | Dependency and delinquency: separate findings for each child, court deadlines, and tribal inquiry and notice as fields (JV-01 to JV-08, CS-134, CS-135, CS-137). | One petition for three siblings makes three results. A report counts notices sent to tribes and answers received. |
+| **Criminal** | | | |
+| 12 | Criminal | Release, bail and warrants, with a daily custody list and a list of warrants on closed cases (CR-20 to CR-34, CS-111, CS-112). | Closing a case with an active warrant puts it on the list until the agency confirms the recall. A release order with no answer from the jail raises an alert. |
+| 13 | Criminal | Sentencing and the courtroom: enhancements on each count, a check that the sentence adds up, and a list of what a result leaves open (CR-50, CR-51, CR-57, CS-106, CS-110, CS-113). | A clerk who sentences one of two counts sees that the other has no disposition. A sentence whose parts do not add up cannot be entered. |
+| 14 | Criminal | Report every disposition to the state repository and the motor vehicle agency, using the list from step 4 (CR-59, TR-09, CS-107). | A test compares every disposed count with a confirmation and finds the one removed on purpose. |
+| 15 | Criminal | Restitution with interest, then automatic record clearing (CR-61 to CR-63, CR-80, CS-117, CS-118). | Payments to three victims match the ledger to the cent. A record with a missing disposition is listed for review and is not cleared. |
+
+Three things need a person before the work that depends on them:
+
+- **Ask NCSC for its 2015 civil triage requirements.** The survey could not open them. Sorting civil cases into tracks (CS-123) waits for them.
+- **Choose a clerk or judge in each practice** to answer step 1. The sources describe other courts, some of them more than ten years ago.
+- **Complete the CJIS review** before Criminal handles real criminal justice information. Fictional data can be used until then.
+
 ## From development to a live pilot
 
 | Milestone | Evidence needed to move on |

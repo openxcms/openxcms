@@ -1,24 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OPEN x CMS</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="data.css">
+<link rel="stylesheet" href="grid.css">
+<script src="statement.js" defer></script>
+<script src="query-model.js" defer></script>
+<script src="grid.js" defer></script>
+<script src="schema.js" defer></script>
 <script src="layout.js" defer></script>
 <script src="query.js" defer></script>
 <script src="schedule.js" defer></script>
+<script src="integrations.js" defer></script>
 <script src="data.js" defer></script>
 </head>
 <body>
 <header>
   <div class="bar">
-    <p class="brand"><a href="/try/">OPEN x CMS</a> <span id="brand"></span></p>
-    <a href="/docs/" id="docs"></a>
-    <a href="/workspace/#view=reports" id="workspace"></a>
-    <select id="user" hidden></select>
-    <button class="control" type="button" id="sign-out" hidden></button>
+    <p class="brand"><a href="../try/">OPEN x CMS</a></p>
+    <nav class="areas" id="areas" aria-label="Binders">
+      <a href="../config/" id="area-config">Config</a>
+      <a href="../data/" id="area-data" aria-current="page">Data</a>
+      <a href="../docs/" id="area-docs">Documentation</a>
+    </nav>
+    <span id="user"></span>
     <button class="control" type="button" id="language"></button>
   </div>
 </header>

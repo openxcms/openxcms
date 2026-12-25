@@ -1,8 +1,7 @@
 // Package configarea is the configuration area (ADR 0041): a binder-like
-// page at /config/ where staff view the deployment's configuration, its
-// databases and integrations, and deployment managers change it. It also
-// shows the court's configuration files, such as role and packet
-// definitions, read-only.
+// page at /config/ where the System Admin views and changes the
+// deployment's databases and integrations. It also shows the court's
+// configuration files, such as role and packet definitions, read-only.
 //
 // The catalog (ui/config/catalog.yaml) says what may be configured: areas,
 // their items, and each kind of item's settings with type, default, and
@@ -92,6 +91,9 @@ type Item struct {
 	Tags     []string       `yaml:"tags" json:"tags"`
 	Facts    [][]string     `yaml:"facts" json:"facts"`
 	Defaults map[string]any `yaml:"defaults" json:"-"`
+	// Directions says whether an integration sends (outgoing), receives
+	// (incoming), or both: each has its page in the data binder.
+	Directions []string `yaml:"directions" json:"-"`
 
 	area     string
 	sections []Section // the kind's sections, with per-replica settings expanded and defaults applied
@@ -216,6 +218,14 @@ func (c *Catalog) check() error {
 				it.Kind = FileKind
 			} else if _, ok := c.Kinds[it.Kind]; !ok {
 				return fmt.Errorf("item %s: unknown kind %q", it.ID, it.Kind)
+			}
+			if (it.Kind == "integration") != (len(it.Directions) > 0) {
+				return fmt.Errorf("item %s: an integration, and nothing else, has directions", it.ID)
+			}
+			for i, d := range it.Directions {
+				if d != "incoming" && d != "outgoing" || slices.Contains(it.Directions[:i], d) {
+					return fmt.Errorf("item %s: directions are incoming, outgoing, or both", it.ID)
+				}
 			}
 			for _, f := range it.Facts {
 				if len(f) != 2 || f[0] == "" || f[1] == "" {

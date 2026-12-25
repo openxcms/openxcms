@@ -22,7 +22,7 @@ func TestReportBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	en, es := cats["en"], cats["es"]
-	if len(en.Roles) != 5 || en.Roles["observer"] != "" || es.Items[0].Label == en.Items[0].Label {
+	if len(en.Roles) != 6 || en.Roles["observer"] != "" || es.Items[0].Label == en.Items[0].Label {
 		t.Fatal("role or locale mismatch")
 	}
 	for i, id := range reports.IDs {
@@ -72,7 +72,7 @@ func TestDataContract(t *testing.T) {
 	if err = yaml.Unmarshal(b, &api); err != nil {
 		t.Fatal(err)
 	}
-	if len(api["paths"].(map[string]any)) != 3 {
+	if len(api["paths"].(map[string]any)) != 8 {
 		t.Fatal("missing route")
 	}
 	ref := regexp.MustCompile("ui-spec.v1.schema.json#(/[^']+)").FindSubmatch(b)
@@ -167,5 +167,16 @@ func TestIntegrationLayout(t *testing.T) {
 	l.SQL = nil
 	if c.valid("caseload", l) {
 		t.Fatal("missing SQL")
+	}
+}
+
+func TestQueriesStartWithSelectOrWith(t *testing.T) {
+	for text, want := range map[string]bool{
+		"SELECT a FROM t": true, "select\na FROM t": true, "WITH x AS (SELECT 1) SELECT * FROM x": true,
+		"": false, "SELECT": false, "DELETE FROM t": false, "SELECTED a": false,
+	} {
+		if isQuery(text) != want {
+			t.Errorf("isQuery(%q) = %v", text, !want)
+		}
 	}
 }

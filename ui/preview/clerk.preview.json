@@ -11,7 +11,8 @@
     { "userId": "b1e5c9a7-2d4f-4e8b-b3a6-5c9f1d7e3a77", "displayName": "Kenji Nakamura", "initials": "KN", "roleTitle": "Civil clerk", "role": "clerk", "avatarUrl": "assets/avatars/kenji-nakamura.svg" },
     { "userId": "6f2a8d4c-9b3e-4c7a-8d1f-3b6e0a5c2d88", "displayName": "Valentina Cruz", "initials": "VC", "roleTitle": "Criminal clerk", "role": "clerk", "avatarUrl": "assets/avatars/valentina-cruz.svg" },
     { "userId": "0c9e3b7d-5a1f-4e2c-9b8d-6e4a2f8c1b99", "displayName": "Samuel Osei", "initials": "SO", "roleTitle": "Family law judge", "role": "judge", "avatarUrl": "assets/avatars/samuel-osei.svg" },
-    { "userId": "a8d2f6b4-1c7e-4a5d-8e3b-9f1c5a7d4eaa", "displayName": "Naomi Turner", "initials": "NT", "roleTitle": "Criminal judge", "role": "judge", "avatarUrl": "assets/avatars/naomi-turner.svg" }
+    { "userId": "a8d2f6b4-1c7e-4a5d-8e3b-9f1c5a7d4eaa", "displayName": "Naomi Turner", "initials": "NT", "roleTitle": "Criminal judge", "role": "judge", "avatarUrl": "assets/avatars/naomi-turner.svg" },
+    { "userId": "2c5e8b1f-4a7d-4e3c-8f6b-1d9a3e7c5bbb", "displayName": "Maren Solvik", "initials": "MS", "roleTitle": "System Admin", "role": "system_admin", "avatarUrl": "assets/avatars/maren-solvik.svg" }
   ],
   "/api/v1/status": { "connection": "Connected", "replicaLagMs": 42, "court": "Riverbend County Superior Court (fictional) · Probate" },
 

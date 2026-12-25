@@ -20,3 +20,18 @@ func TestReportsView(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowsField(t *testing.T) {
+	for _, c := range []struct {
+		role, object, field string
+		want                bool
+	}{
+		{"clerk", "payment", "", true}, {"examiner", "payment", "", false},
+		{"clerk", "party", "address", true}, {"judge", "party", "address", false}, {"judge", "party", "name", true},
+		{"observer", "court_case", "", false}, {"unknown", "court_case", "", false}, {"clerk", "unknown", "", false},
+	} {
+		if got := AllowsField([]string{c.role}, c.object, c.field); got != c.want {
+			t.Errorf("%v: %v", c, got)
+		}
+	}
+}

@@ -1,0 +1,47 @@
+{{define "activity"}}  SELECT substr(court_date({{template "filed"}}), 1, 7) AS month,
+    {{.Practice}} AS practice,
+    1 AS filed,
+    0 AS disposed
+  FROM court_case
+  JOIN case_type_version ON court_case.case_type_version_id = case_type_version.case_type_version_id
+  LEFT JOIN filing ON court_case.filing_id = filing.filing_id
+  WHERE julianday({{template "filed"}}) <= julianday(court_now())
+  UNION ALL
+  SELECT substr(court_date(case_event.occurred_at), 1, 7) AS month,
+    {{.Practice}} AS practice,
+    0 AS filed,
+    1 AS disposed
+  FROM court_case
+  JOIN case_type_version ON court_case.case_type_version_id = case_type_version.case_type_version_id
+  JOIN {{template "disposition"}}
+  WHERE julianday(case_event.occurred_at) <= julianday(court_now()){{end}}
+{{define "filed"}}COALESCE(filing.received_at, court_case.opened_at){{end}}
+{{define "firstMonth"}}substr(date(court_date(court_now()), 'start of month', '-11 months'), 1, 7){{end}}
+{{define "status"}}(SELECT json_extract(value, '$.name') FROM json_each(case_type_version.definition, '$.states') WHERE json_extract(value, '$.code') = court_case.state){{end}}
+{{define "terminal"}}(SELECT json_extract(value, '$.code') FROM json_each(case_type_version.definition, '$.states') WHERE json_extract(value, '$.terminal')){{end}}
+{{define "active"}}court_case.state NOT IN {{template "terminal"}}{{end}}
+{{define "disposition"}}case_event ON court_case.case_id = case_event.case_id
+  AND court_case.state = case_event.to_state
+  AND court_case.state IN {{template "terminal"}}
+  AND case_event.revision = (SELECT max(e.revision) FROM case_event AS e WHERE e.case_id = court_case.case_id AND e.to_state = court_case.state AND e.from_state IS NOT e.to_state){{end}}
+{{define "caption"}}LEFT JOIN case_caption ON court_case.case_id = case_caption.case_id
+  AND case_caption.valid_during LIKE '%,)'
+  AND case_caption.recorded_during LIKE '%,)'{{end}}
+{{define "judge"}}LEFT JOIN judicial_assignment ON court_case.case_id = judicial_assignment.case_id
+  AND judicial_assignment.until_at IS NULL
+LEFT JOIN app_user ON judicial_assignment.judge_id = app_user.user_id{{end}}
+{{define "number"}}LEFT JOIN case_number ON court_case.case_id = case_number.case_id
+  AND case_number.series = (SELECT n.series FROM case_number AS n WHERE n.case_id = court_case.case_id ORDER BY n.issued_at, n.series LIMIT 1){{end}}
+{{define "hearing"}}FROM hearing
+JOIN calendar_session ON hearing.session_id = calendar_session.session_id
+JOIN court_case ON hearing.case_id = court_case.case_id{{end}}
+{{define "firstFiled"}}COALESCE((SELECT docket_entry.filed_on FROM docket_entry WHERE docket_entry.case_id = court_case.case_id AND docket_entry.entry_number = 1), court_date({{template "filed"}})){{end}}
+{{define "changed"}}(SELECT court_date(min(e.occurred_at)) FROM case_event AS e WHERE e.case_id = court_case.case_id AND e.from_state IS NOT e.to_state
+    AND e.revision > COALESCE((SELECT max(p.revision) FROM case_event AS p WHERE p.case_id = court_case.case_id AND p.from_state IS NOT p.to_state
+      AND ({{.State "p.to_state"}}) IS NOT ({{.State "court_case.state"}})), 0)){{end}}
+{{define "national"}}FROM court_case
+JOIN court ON court_case.court_id = court.court_id
+JOIN case_type_version ON court_case.case_type_version_id = case_type_version.case_type_version_id
+LEFT JOIN filing ON court_case.filing_id = filing.filing_id
+{{template "number"}}
+WHERE julianday({{template "filed"}}) <= julianday(court_now()){{end}}

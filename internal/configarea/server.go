@@ -11,17 +11,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"openxcms/internal/binder"
+	"openxcms/ui/roles"
 )
 
 //go:embed web
 var web embed.FS
-
-// ChangeRole is the workspace role that may change settings. Every other
-// active staff member may view them.
-const ChangeRole = "deployment_manager"
 
 // Viewer is the signed-in person.
 type Viewer struct {
@@ -31,20 +27,13 @@ type Viewer struct {
 	Roles  []string `json:"roles"`
 }
 
-// CanChange says whether the viewer may change settings.
-func (v Viewer) CanChange() bool { return slices.Contains(v.Roles, ChangeRole) }
+// Admin says whether the viewer is a System Admin, the only role that opens
+// the configuration area and the data binder.
+func (v Viewer) Admin() bool { return slices.Contains(v.Roles, roles.SystemAdmin) }
 
 // Auth finds the signed-in staff member, if any.
 type Auth interface {
 	Viewer(r *http.Request) (Viewer, bool)
-}
-
-// DevUsers lists and signs in development users (OPENXCMS_ENV=DEV only).
-type DevUsers interface {
-	Auth
-	Users(ctx context.Context) ([]Viewer, error)
-	SignIn(w http.ResponseWriter, r *http.Request, userID string) bool
-	SignOut(w http.ResponseWriter, r *http.Request)
 }
 
 // Server serves the configuration area under Base (such as "/config").
@@ -52,7 +41,6 @@ type Server struct {
 	Base  string
 	Store *Store
 	Auth  Auth
-	Dev   DevUsers // nil outside development
 	// Binder styles shared with the documentation binder, so both look alike.
 	BinderStyles []byte
 	Log          *slog.Logger
@@ -76,11 +64,6 @@ func (s *Server) Handler() http.Handler {
 	s.mux.HandleFunc("GET "+b+"/api/catalog", s.viewer(s.handleCatalog))
 	s.mux.HandleFunc("GET "+b+"/api/items/{id}", s.viewer(s.handleItem))
 	s.mux.HandleFunc("POST "+b+"/api/items/{id}", s.viewer(s.handleSave))
-	if s.Dev != nil {
-		s.mux.HandleFunc("GET "+b+"/api/dev/users", s.handleDevUsers)
-		s.mux.HandleFunc("POST "+b+"/api/dev/session", s.handleDevSignIn)
-		s.mux.HandleFunc("POST "+b+"/api/dev/sign-out", s.handleDevSignOut)
-	}
 	return s
 }
 
@@ -128,7 +111,11 @@ func (s *Server) viewer(h viewerHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		v, ok := s.Auth.Viewer(r)
 		if !ok {
-			fail(w, http.StatusUnauthorized, "", "sign in as court staff to see the configuration")
+			fail(w, http.StatusUnauthorized, "", "sign in as the System Admin to see the configuration")
+			return
+		}
+		if !v.Admin() {
+			fail(w, http.StatusForbidden, "", "only the System Admin may open the configuration")
 			return
 		}
 		h(w, r, v)
@@ -137,10 +124,10 @@ func (s *Server) viewer(h viewerHandler) http.HandlerFunc {
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.Auth.Viewer(r)
-	out := map[string]any{"signedIn": ok, "dev": s.Dev != nil}
+	ok = ok && v.Admin()
+	out := map[string]any{"signedIn": ok}
 	if ok {
 		out["user"] = v
-		out["canChange"] = v.CanChange()
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -188,14 +175,13 @@ type sectionView struct {
 
 type itemView struct {
 	tile
-	Area      string         `json:"area"`
-	Kind      string         `json:"kind"`
-	File      *fileView      `json:"file,omitempty"`
-	Facts     [][]string     `json:"facts"`
-	Derived   [][]string     `json:"derived,omitempty"`
-	Sections  []sectionView  `json:"sections"`
-	History   []HistoryEntry `json:"history"`
-	CanChange bool           `json:"canChange"`
+	Area     string         `json:"area"`
+	Kind     string         `json:"kind"`
+	File     *fileView      `json:"file,omitempty"`
+	Facts    [][]string     `json:"facts"`
+	Derived  [][]string     `json:"derived,omitempty"`
+	Sections []sectionView  `json:"sections"`
+	History  []HistoryEntry `json:"history"`
 }
 
 // fileView is a file item's file, shown read-only.
@@ -205,7 +191,7 @@ type fileView struct {
 	Text   string `json:"text"`
 }
 
-func (s *Server) itemView(ctx context.Context, it *Item, v Viewer) (itemView, error) {
+func (s *Server) itemView(ctx context.Context, it *Item) (itemView, error) {
 	if it.IsFile() {
 		// A file has no settings and no history here: it is changed by
 		// review where it is kept, never on the page.
@@ -223,7 +209,7 @@ func (s *Server) itemView(ctx context.Context, it *Item, v Viewer) (itemView, er
 		return itemView{}, err
 	}
 	out := itemView{tile: tile{it.ID, it.Title, it.Icon, it.Summary, it.Tags}, Area: it.Area(), Kind: it.Kind,
-		Facts: it.Facts, History: hist, CanChange: v.CanChange()}
+		Facts: it.Facts, History: hist}
 	if out.Facts == nil {
 		out.Facts = [][]string{}
 	}
@@ -260,13 +246,13 @@ func derived(it *Item, vals map[string]Value) [][]string {
 	return [][]string{{"max_slot_wal_keep_size to apply", strconv.FormatFloat(largest, 'f', -1, 64) + " MB (the largest replica limit, " + from + ")"}}
 }
 
-func (s *Server) handleItem(w http.ResponseWriter, r *http.Request, v Viewer) {
+func (s *Server) handleItem(w http.ResponseWriter, r *http.Request, _ Viewer) {
 	it := s.Store.Catalog.Item(r.PathValue("id"))
 	if it == nil {
 		fail(w, http.StatusNotFound, "", "no such item")
 		return
 	}
-	view, err := s.itemView(r.Context(), it, v)
+	view, err := s.itemView(r.Context(), it)
 	if err != nil {
 		s.failed(w, err)
 		return
@@ -275,10 +261,6 @@ func (s *Server) handleItem(w http.ResponseWriter, r *http.Request, v Viewer) {
 }
 
 func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, v Viewer) {
-	if !v.CanChange() {
-		fail(w, http.StatusForbidden, "", "only a deployment manager may change the configuration")
-		return
-	}
 	it := s.Store.Catalog.Item(r.PathValue("id"))
 	if it == nil {
 		fail(w, http.StatusNotFound, "", "no such item")
@@ -312,37 +294,12 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, v Viewer) {
 		s.failed(w, err)
 		return
 	}
-	view, err := s.itemView(r.Context(), it, v)
+	view, err := s.itemView(r.Context(), it)
 	if err != nil {
 		s.failed(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"changeSet": set, "item": view})
-}
-
-func (s *Server) handleDevUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := s.Dev.Users(r.Context())
-	if err != nil {
-		s.failed(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, users)
-}
-
-func (s *Server) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		UserID string `json:"userId"`
-	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in) != nil || !s.Dev.SignIn(w, r, in.UserID) {
-		fail(w, http.StatusBadRequest, "", "no such development user")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) handleDevSignOut(w http.ResponseWriter, r *http.Request) {
-	s.Dev.SignOut(w, r)
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) failed(w http.ResponseWriter, err error) {
@@ -365,6 +322,3 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
-
-// SessionTTL is how long a development sign-in lasts.
-const SessionTTL = 8 * time.Hour

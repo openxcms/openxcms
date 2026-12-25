@@ -411,6 +411,12 @@ header {
 }
 .brand span { color: var(--blue); }
 .bar .brand { flex-shrink: 0; }
+/* The Config, Data and Documentation tabs; a rectangle marks the open one. */
+.bar:has(.areas) { min-height: 3.4rem; }
+.areas { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .82rem; font-weight: 700; }
+.areas a { padding: .45rem .9rem; border: 1px solid transparent; color: var(--blue); text-decoration: none; }
+.areas a:hover { text-decoration: underline; }
+.areas a[aria-current] { border-color: var(--blue); background: #89b8ff26; color: var(--ink); }
 .project-meta {
   display: flex;
   flex-wrap: wrap;

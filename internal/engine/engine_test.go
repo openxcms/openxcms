@@ -116,10 +116,23 @@ func TestOverlappingVersions(t *testing.T) {
 	bd := *a.Def
 	bd.Version.Number = 4
 	b.Def, b.from = &bd, calendar.MustDate("2028-01-01")
-	if err := CheckOverlaps([]*Version{a, &b}); err == nil {
-		t.Error("open-ended v3 and v4 overlap")
+	if err := CheckOverlaps([]*Version{&b, a}); err != nil {
+		t.Errorf("v4 succeeds the open-ended v3: %v", err)
 	}
+	b.from = a.from
+	if CheckOverlaps([]*Version{a, &b}) == nil {
+		t.Error("v3 and v4 start on the same day")
+	}
+	b.from = calendar.MustDate("2026-06-01")
+	if CheckOverlaps([]*Version{a, &b}) == nil {
+		t.Error("v4 starts before v3")
+	}
+	b.from = calendar.MustDate("2028-01-01")
 	a2 := *a
+	a2.to = calendar.MustDate("2028-01-02")
+	if CheckOverlaps([]*Version{&a2, &b}) == nil {
+		t.Error("v3 ends after v4 starts")
+	}
 	a2.to = calendar.MustDate("2028-01-01")
 	if err := CheckOverlaps([]*Version{&a2, &b}); err != nil {
 		t.Error(err)

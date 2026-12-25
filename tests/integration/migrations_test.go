@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,12 +71,46 @@ func apply(t *testing.T, ctx context.Context, conn *pgx.Conn, dir string) {
 	}
 }
 
+// The Deployment managers group can be removed after someone messaged it.
+func TestSeedRemovesAMessagedGroup(t *testing.T) {
+	conn, ctx := connect(t)
+	apply(t, ctx, conn, "primary")
+	files, err := filepath.Glob("../../migrations/dev-seed/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const group, daniel, rosa = "44444444-5555-4666-8777-888888888888", "c4e9d1f2-8a3b-4e6c-a1d5-6f2b9c0e7a22", "7b0c2a8e-4f1d-4c39-9b7e-2d1f0a6c5e11"
+	for _, f := range files {
+		if strings.HasPrefix(filepath.Base(f), "0009a") {
+			for _, sender := range []string{daniel, rosa} {
+				if _, err := conn.Exec(ctx, `INSERT INTO message (message_id, sender_id, recipient_group_id, body, request_id) VALUES (gen_random_uuid(), $1, $2, 'Fictional note', gen_random_uuid())`, sender, group); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := conn.Exec(ctx, `INSERT INTO message_read (user_id, group_id, read_through) VALUES ($1, $2, now())`, daniel, group); err != nil {
+				t.Fatal(err)
+			}
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Exec(ctx, string(b)); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+	}
+	var kept int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM message WHERE body = 'Fictional note' AND (sender_id, recipient_user_id) IN (($1, $2), ($2, $1))`, daniel, rosa).Scan(&kept); err != nil || kept != 2 {
+		t.Fatalf("%d messages kept, %v", kept, err)
+	}
+}
+
 func TestMigrationsAndDevSeed(t *testing.T) {
 	conn, ctx := connect(t)
 	apply(t, ctx, conn, "primary")
 	apply(t, ctx, conn, "dev-seed")
 
-	for table, want := range map[string]int{"app_user": 11, "app_group": 6, "user_group": 7, "group_role": 5, "court": 1, "message": 2, "user_permission": 2, "user_role": 10} {
+	for table, want := range map[string]int{"app_user": 12, "app_group": 5, "user_group": 6, "group_role": 4, "court": 1, "message": 2, "user_permission": 2, "user_role": 11} {
 		var n int
 		if err := conn.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -118,8 +153,8 @@ func TestMigrationsAndDevSeed(t *testing.T) {
 			UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id = $1) r`, daniel).Scan(&held); err != nil {
 		t.Fatal(err)
 	}
-	if held != "configuration_manager,deployment_manager,examiner,hearing_coordinator" {
-		t.Errorf("Daniel holds %q, want configuration_manager,deployment_manager,examiner,hearing_coordinator", held)
+	if held != "configuration_manager,examiner,hearing_coordinator" {
+		t.Errorf("Daniel holds %q, want configuration_manager,examiner,hearing_coordinator", held)
 	}
 }
 

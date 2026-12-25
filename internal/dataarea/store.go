@@ -55,7 +55,7 @@ func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) 
 			return nil, err
 		}
 		if c.authorize(v) && reports.Known(c.Template) {
-			if c.Schedule != nil && (!v.CanChange() || !c.Owner) {
+			if c.Schedule != nil && !c.Owner {
 				c.CanEdit = false
 			}
 			out = append(out, c)
@@ -75,9 +75,6 @@ type save struct {
 func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, clone bool, in save) (string, int) {
 	if in.Revision == nil || *in.Revision < 0 || uuid.Validate(in.RequestID) != nil {
 		return "", http.StatusBadRequest
-	}
-	if (in.AdminCreate || in.Schedule != nil || (clone && in.Integration == "@custom")) && !v.CanChange() {
-		return "", http.StatusForbidden
 	}
 	if in.AdminCreate && (!clone || !reports.Known(source)) {
 		return "", http.StatusBadRequest
@@ -158,7 +155,7 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 	if !reports.Known(source) && c.Integration != in.Integration {
 		return "", http.StatusBadRequest
 	}
-	if !clone && (c.Schedule != nil || in.Schedule != nil) && (!v.CanChange() || !c.Owner) {
+	if !clone && (c.Schedule != nil || in.Schedule != nil) && !c.Owner {
 		return "", http.StatusForbidden
 	}
 	if in.Integration != "" && in.Integration != "@custom" {

@@ -1,6 +1,6 @@
 // The configuration area (ADR 0041): tiles of the deployment's databases
 // and integrations, like the documentation binder, and each item's
-// settings, which a deployment manager may change with a reason; and the
+// settings, which the System Admin may change with a reason; and the
 // court's configuration files, shown read-only. Every
 // text the server sends is set as text, never as markup.
 "use strict";
@@ -83,62 +83,19 @@ async function start() {
   const r = await api("me");
   if (!r.ok) { showStatus("The configuration service could not be reached."); return; }
   me = r.data;
-  if (!me.signedIn) { await showSignIn(); return; }
+  if (!me.signedIn) { showStatus("Only the System Admin can open the configuration."); return; }
   $("who").hidden = false;
   $("who-name").textContent = me.user.name;
-  $("who-role").textContent = me.canChange ? "Deployment manager" : me.user.title + " · view only";
-  if (me.dev) await fillSwitcher();
+  $("who-role").textContent = "· " + me.user.title;
   const c = await api("catalog");
   if (!c.ok) { showStatus((c.data && c.data.error) || "The configuration could not be loaded."); return; }
   catalog = c.data;
   $("brand-name").textContent = catalog.brand.name;
-  $("brand-label").textContent = catalog.brand.label;
   if (catalog.notice) { $("notice").textContent = catalog.notice; $("notice").hidden = false; }
   renderGroups("");
   window.addEventListener("hashchange", route);
   route();
 }
-
-async function showSignIn() {
-  $("sign-in").hidden = false;
-  if (!me.dev) {
-    $("sign-in-text").textContent = "Sign in through the court's sign-in to see the configuration.";
-    return;
-  }
-  const r = await api("dev/users");
-  if (!r.ok) return;
-  $("dev-users").hidden = false;
-  const list = $("dev-user-list");
-  for (const u of r.data) {
-    const b = el("button", { type: "button", class: "control", text: "Sign in as " + u.name + " (" + u.title + ")" });
-    b.addEventListener("click", () => signInAs(u.userId));
-    list.append(el("li", {}, b));
-  }
-}
-
-async function signInAs(id) {
-  const r = await api("dev/session", { body: { userId: id } });
-  if (r.ok) location.reload();
-}
-
-async function fillSwitcher() {
-  const r = await api("dev/users");
-  if (!r.ok) return;
-  const sel = $("dev-user");
-  for (const u of r.data) {
-    const o = el("option", { value: u.userId, text: u.name + " · " + u.title });
-    if (u.userId === me.user.userId) o.selected = true;
-    sel.append(o);
-  }
-  $("dev-switch").hidden = false;
-  sel.addEventListener("change", () => signInAs(sel.value));
-}
-
-$("sign-out").addEventListener("click", async () => {
-  if (me && me.dev) await api("dev/sign-out", { body: {} });
-  location.hash = "";
-  location.reload();
-});
 
 function matches(item, q) {
   if (!q) return true;
@@ -240,8 +197,7 @@ function renderItem(view) {
     $("file-text").setAttribute("aria-label", file.format + " text of " + file.path);
     return;
   }
-  $("edit").hidden = !view.canChange || editing;
-  $("readonly-note").hidden = view.canChange;
+  $("edit").hidden = editing;
   $("save-bar").hidden = !editing;
   $("form-status").hidden = true;
   renderSections();

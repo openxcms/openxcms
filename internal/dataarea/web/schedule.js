@@ -1,7 +1,7 @@
 "use strict";
 
 function scheduleEditor(form, report, clone) {
-  if (!catalog.admin || (!clone && !report.owner)) return () => undefined;
+  if (!clone && !report.owner) return () => undefined;
   const plan = clone ? null : report.schedule;
   const box = el("fieldset");
   box.id = "schedule";

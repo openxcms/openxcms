@@ -236,6 +236,7 @@ func TestServerWithoutADatabase(t *testing.T) {
 		return w
 	}
 	clerk := &Viewer{UserID: "7b0c2a8e-4f1d-4c39-9b7e-2d1f0a6c5e11", Name: "Rosa Okafor", Roles: []string{"clerk"}}
+	manager := &Viewer{UserID: "2c5e8b1f-4a7d-4e3c-8f6b-1d9a3e7c5bbb", Name: "Maren Solvik", Roles: []string{"system_admin"}}
 
 	// Signed out: the page loads, the configuration does not.
 	if w := serve(nil, "GET", "/config/", "", "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `src="config.js"`) {
@@ -247,8 +248,19 @@ func TestServerWithoutADatabase(t *testing.T) {
 	if w := serve(nil, "GET", "/config/api/me", "", "", ""); !strings.Contains(w.Body.String(), `"signedIn":false`) {
 		t.Errorf("me %s", w.Body)
 	}
-	// Staff see the catalog; it carries no setting values.
-	w := serve(clerk, "GET", "/config/api/catalog", "", "", "")
+	// Other staff, a former deployment manager included, open nothing.
+	for _, v := range []*Viewer{clerk, {UserID: clerk.UserID, Roles: []string{"examiner", "deployment_manager"}}} {
+		for _, path := range []string{"catalog", "items/primary", "items/clerk-roles"} {
+			if w := serve(v, "GET", "/config/api/"+path, "", "", ""); w.Code != 403 {
+				t.Errorf("%v reads %s: %d", v.Roles, path, w.Code)
+			}
+		}
+		if w := serve(v, "GET", "/config/api/me", "", "", ""); !strings.Contains(w.Body.String(), `"signedIn":false`) {
+			t.Errorf("%v me %s", v.Roles, w.Body)
+		}
+	}
+	// The System Admin sees the catalog; it carries no setting values.
+	w := serve(manager, "GET", "/config/api/catalog", "", "", "")
 	var out struct {
 		Areas []struct {
 			Items []map[string]any
@@ -260,12 +272,11 @@ func TestServerWithoutADatabase(t *testing.T) {
 	if strings.Contains(w.Body.String(), "16384") {
 		t.Error("the catalog listing includes values")
 	}
-	// Only a deployment manager saves, and only from the page.
+	// Only the System Admin saves, and only from the page.
 	save := `{"requestId":"r","reason":"because","changes":[]}`
 	if w := serve(clerk, "POST", "/config/api/items/primary", "application/json", "", save); w.Code != 403 {
 		t.Errorf("clerk save %d", w.Code)
 	}
-	manager := &Viewer{UserID: clerk.UserID, Name: "M", Roles: []string{ChangeRole}}
 	if w := serve(manager, "POST", "/config/api/items/primary", "text/plain", "", save); w.Code != 403 {
 		t.Errorf("save as text/plain %d", w.Code)
 	}
@@ -277,7 +288,7 @@ func TestServerWithoutADatabase(t *testing.T) {
 	}
 	// A configuration file is shown read-only, without the database, and
 	// never saved here.
-	w = serve(clerk, "GET", "/config/api/items/clerk-roles", "", "", "")
+	w = serve(manager, "GET", "/config/api/items/clerk-roles", "", "", "")
 	var file struct {
 		Kind string
 		File struct{ Path, Format, Text string }
@@ -290,7 +301,7 @@ func TestServerWithoutADatabase(t *testing.T) {
 		t.Errorf("save to a file %d", w.Code)
 	}
 	// Headers: a strict content security policy, nothing cached from the API.
-	w = serve(clerk, "GET", "/config/api/catalog", "", "", "")
+	w = serve(manager, "GET", "/config/api/catalog", "", "", "")
 	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") || strings.Contains(csp, "unsafe") {
 		t.Errorf("csp %q", csp)
 	}
@@ -300,9 +311,9 @@ func TestServerWithoutADatabase(t *testing.T) {
 	if w := serve(nil, "GET", "/config/styles.css", "", "", ""); w.Body.String() != "/* binder */" {
 		t.Errorf("styles %q", w.Body)
 	}
-	// Without a development switcher there are no development routes.
+	// There is no user picker.
 	if w := serve(nil, "GET", "/config/api/dev/users", "", "", ""); w.Code == 200 {
-		t.Error("development users outside development")
+		t.Error("development users are listed")
 	}
 }
 

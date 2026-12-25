@@ -1,6 +1,6 @@
 # 0049. Define integration extracts with listing SQL
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0053](0053-integration-pages.md) and [ADR 0055](0055-queries-over-the-database.md)
 - Date: 2026-12-23
 - Extends [ADR 0048](0048-listing-sql.md), [ADR 0046](0046-data-binder.md) and [ADR 0041](0041-configuration-area-and-database.md).
 

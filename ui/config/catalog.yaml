@@ -659,6 +659,7 @@ areas:
     items:
       - id: efiling
         kind: integration
+        directions: [incoming, outgoing]
         title: E-filing
         icon: inbox
         summary: Filings from e-filing service providers, by OASIS ECF.
@@ -668,6 +669,7 @@ areas:
           - [Direction, Inbound filings; outbound notices of acceptance]
       - id: criminal-history
         kind: integration
+        directions: [outgoing]
         title: Criminal history repository
         icon: shield
         summary: Dispositions reported to the state repository, once each.
@@ -677,6 +679,7 @@ areas:
           - [Data shared, 'Dispositions of reportable counts']
       - id: motor-vehicles
         kind: integration
+        directions: [outgoing]
         title: Motor vehicle agency
         icon: car
         summary: Convictions and failures to appear reported for licenses.
@@ -685,6 +688,7 @@ areas:
           - [Direction, 'Outbound, from the outbox']
       - id: jail
         kind: integration
+        directions: [incoming, outgoing]
         title: Jail management
         icon: lock
         summary: Bookings in, release orders and commitments out.
@@ -693,6 +697,7 @@ areas:
           - [Direction, Both]
       - id: mail
         kind: integration
+        directions: [outgoing]
         title: Mail and notices
         icon: mail
         summary: Notices printed and mailed; the mail service confirms service.
@@ -706,6 +711,7 @@ areas:
           max_attempts: 8
       - id: email
         kind: integration
+        directions: [outgoing]
         title: Email
         icon: at
         summary: Electronic notices to parties who agreed to them.
@@ -714,6 +720,7 @@ areas:
           - [Sender, cmd/delivery]
       - id: payments
         kind: integration
+        directions: [incoming, outgoing]
         title: Payment processor
         icon: card
         summary: Fees and fines paid by card. Card data never reaches the system.
@@ -722,6 +729,7 @@ areas:
           - [Ledger, internal/ledger (ADR 0031)]
       - id: staff-sign-in
         kind: integration
+        directions: [incoming]
         title: Staff sign-in
         icon: key
         summary: The identity provider for court staff, by OpenID Connect, with MFA.
@@ -731,6 +739,7 @@ areas:
           - [Still to choose, 'The identity provider (AGENTS.md, open decisions)']
       - id: attorney-sign-in
         kind: integration
+        directions: [incoming]
         title: Attorney sign-in
         icon: key
         summary: The identity provider for the reader service, by OpenID Connect.
@@ -739,6 +748,7 @@ areas:
           - [Protocol, OpenID Connect (ADR 0030)]
       - id: object-storage
         kind: integration
+        directions: [outgoing]
         title: Document storage
         icon: archive
         summary: Write-once storage for document bytes, by SHA-256.
@@ -750,6 +760,7 @@ areas:
           environment: Sandbox
       - id: form-finder
         kind: integration
+        directions: [outgoing]
         title: Form finder
         icon: search
         summary: Matches a demo visitor's request to a court form, through OpenRouter (demo only).
@@ -765,6 +776,7 @@ areas:
           endpoint: https://openrouter.ai/api/v1
       - id: telemetry
         kind: integration
+        directions: [outgoing]
         title: Telemetry
         icon: pulse
         summary: Traces and metrics to an OpenTelemetry collector. No case data.

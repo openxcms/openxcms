@@ -18,6 +18,7 @@
   "types": [
     {"practice":"guardianship_conservatorship","code":"GC-GUARD-PERSON","version":1,"states":"petition","category":"probate","element":"1.7","type":"Guardianship-Adult","csp":"Guardianship–Adult","decision":"enter_appointment_order"},
     {"practice":"guardianship_conservatorship","code":"GC-CONS-ESTATE","version":3,"states":"petition","category":"probate","element":"1.7","type":"Conservatorship-Adult","csp":"Conservatorship/Trusteeship","decision":"enter_appointment_order"},
+    {"practice":"guardianship_conservatorship","code":"GC-CONS-ESTATE","version":4,"states":"petition","category":"probate","element":"1.7","type":"Conservatorship-Adult","csp":"Conservatorship/Trusteeship","decision":"enter_appointment_order"},
     {"practice":"guardianship_conservatorship","code":"GC-PERSON-ESTATE","version":1,"states":"petition","category":"probate","element":"1.7","type":"Both (G&C)-Adult","csp":"Guardianship–Adult","decision":"enter_appointment_order"},
     {"practice":"civil","code":"CV-GENERAL","version":1,"states":"general","category":"civil","element":"1.5","type":"Other Civil","csp":"Civil–Other"},
     {"practice":"civil","code":"CV-MULTI","version":1,"states":"multiple","category":"civil","element":"1.5","type":"Other Civil","csp":"Civil–Other"},

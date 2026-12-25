@@ -1,6 +1,6 @@
 # 0050. Schedule staff links in the Data binder
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0052](0052-system-admin.md)
 - Date: 2026-12-23
 - Extends [ADR 0046](0046-data-binder.md) and [ADR 0049](0049-integration-extracts.md).
 
