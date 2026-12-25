@@ -57,6 +57,10 @@ func TestDataBinder(t *testing.T) {
 	call(rosaU, "caseload/clone", body, 400)
 	body["name"] = "Weekly counts"
 	call(rosaU, "caseload", body, 403)
+	const query = "SELECT caseNumber FROM caseload LIMIT 3"
+	const link = "caseNumber=filings.caseNumber"
+	body["sql"] = query
+	body["backlinks"] = []string{link}
 	result := call(rosaU, "caseload/clone", body, 200)
 	if !bytes.Equal(result, call(rosaU, "caseload/clone", body, 200)) {
 		t.Fatal("duplicate clone")
@@ -78,6 +82,10 @@ func TestDataBinder(t *testing.T) {
 		if len(cat.Copies) != 1 || cat.Copies[0].ID != id || cat.Copies[0].CanEdit != (want == "edit") || want == "" {
 			t.Fatalf("expected access %q", want)
 		}
+		copy := cat.Copies[0]
+		if copy.SQL == nil || *copy.SQL != query || len(copy.Backlinks) != 1 || copy.Backlinks[0] != link {
+			t.Fatal("query metadata lost")
+		}
 	}
 	check(rosaU, "edit")
 	check(danielU, "")
@@ -90,6 +98,8 @@ func TestDataBinder(t *testing.T) {
 	}
 	call(danielU, id+"/clone", body, 404)
 	save(danielU, 404)
+	delete(body, "sql")
+	delete(body, "backlinks")
 	body["viewRoles"] = []string{"observer"}
 	save(rosaU, 400)
 	body["viewRoles"] = []string{"examiner"}

@@ -11,7 +11,26 @@ Search for a report by name, group, or description. The binder includes all the 
 3. Leave every role at **No access** for a private copy. To share, choose **View** or **Edit** for each role. A person with multiple roles receives their highest grant. Select **Save copy**. The new tile appears under **Saved reports**.
 4. Open **Edit** to rename a copy or change its layout. Only the owner may change access. If someone saves first, reopen the report before making changes. Cloning a shared copy starts with private permissions and does not change the source.
 
-Sharing applies to the **layout**. Every user still needs the Reports view and sees only the records they may read. Removing a column does not restrict access to the original report. A shared copy contains no saved results. For example, two clerks can open the same layout and see different counts.
+Sharing includes the layout, listing SQL and backlinks. Every user still needs the Reports view and sees only the records they may read. Removing a column does not restrict access to the original report. A shared copy contains no saved results. For example, two clerks can open the same layout and see different counts.
+
+## Edit listing SQL
+
+Choose **SQL** on any report. A template or view-only report opens as a new copy. Give it a name. On a copy you can edit, **SQL** opens the current revision. Use **Clone** for an independent version.
+
+Choose listing columns, pick a field and operator, enter a value and choose **Add filter**. Choose a direction and **Add sort** to order rows. Use **Summarize** to group by the selected field and aggregate another column. You can also type one SQLite SELECT directly. **Reset to selected columns** rebuilds the query and clears custom clauses. **Preview rows** shows up to ten results. Save to use the query for the listing and CSV. The dashboard keeps the original figures.
+
+For example, open **Case flow by practice** and enter
+
+```sql
+SELECT practice, SUM(filed) AS filings
+FROM caseFlow
+GROUP BY practice
+ORDER BY filings DESC;
+```
+
+The table name and available fields come from the report. The query sees up to 10,000 authorized input rows. Counts and sums apply to those rows. The listing displays up to 100 results and the CSV exports up to 10,000. Use **Backlinks** to record a relationship from the selected field to a field on another report. These links document relationships without loading other reports. Keep case data and personal details out of SQL, including aliases and literals, because everyone with access to a copy can inspect its definition.
+
+The visual query builder and SQL editor were adapted from [fiveql.com](https://fiveql.com/). The FiveQL project retains all rights it holds in the original editor. This adaptation uses FiveQL’s local [sql.js runtime](../internal/dataarea/web/sql-js.LICENSE) in a temporary browser worker. See [ADR 0048](adr/0048-listing-sql.md).
 
 ## Development
 

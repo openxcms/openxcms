@@ -20,12 +20,12 @@ import (
 // Apply permissions AFTER selecting the newest revision. Filtering the
 // history first would resurrect grants the owner has revoked.
 const latest = `SELECT DISTINCT ON(copy_id) copy_id::text AS id, revision, template, owner_id::text,
- name, initial_view, figures, charts, columns_shown, view_roles, edit_roles
+ name, initial_view, figures, charts, columns_shown, view_roles, edit_roles, listing_sql, backlinks
  FROM report_copy ORDER BY copy_id,revision DESC`
 
 func scan(row pgx.Row) (Copy, error) {
 	var c Copy
-	err := row.Scan(&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles)
+	err := row.Scan(&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles, &c.SQL, &c.Backlinks)
 	return c, err
 }
 
@@ -61,7 +61,13 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 		return "", http.StatusBadRequest
 	}
 	in.Name = strings.TrimSpace(in.Name)
-	raw, _ := json.Marshal([]any{source, clone, in})
+	// Preserve earlier request digests. An explicit empty list clears links,
+	// whereas omitting the field inherits them.
+	payload := []any{source, clone, in}
+	if in.Backlinks != nil && len(in.Backlinks) == 0 {
+		payload = append(payload, "clearBacklinks")
+	}
+	raw, _ := json.Marshal(payload)
 	digest := sha256.Sum256(raw)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -124,6 +130,15 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 	if *in.Revision != c.Revision {
 		return "", http.StatusConflict
 	}
+	if in.SQL == nil {
+		in.SQL = c.SQL
+	}
+	if in.Backlinks == nil {
+		in.Backlinks = c.Backlinks
+	}
+	if in.Backlinks == nil {
+		in.Backlinks = []string{}
+	}
 	if !s.catalog["en"].valid(c.Template, in.Layout) {
 		return "", http.StatusBadRequest
 	}
@@ -133,9 +148,9 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 		c.Revision = 0
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO report_copy(copy_id,revision,owner_id,template,name,initial_view,
- figures,charts,columns_shown,view_roles,edit_roles,changed_by,request_id,request_digest)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING`,
-		c.ID, c.Revision+1, c.ownerID, c.Template, in.Name, in.Mode, in.Figures, in.Charts, in.Columns, in.ViewRoles, in.EditRoles, v.UserID, in.RequestID, digest[:])
+ figures,charts,columns_shown,view_roles,edit_roles,changed_by,request_id,request_digest,listing_sql,backlinks)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15::text,''),$16) ON CONFLICT DO NOTHING`,
+		c.ID, c.Revision+1, c.ownerID, c.Template, in.Name, in.Mode, in.Figures, in.Charts, in.Columns, in.ViewRoles, in.EditRoles, v.UserID, in.RequestID, digest[:], in.SQL, in.Backlinks)
 	if err != nil {
 		return "", http.StatusServiceUnavailable
 	}

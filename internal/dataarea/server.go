@@ -87,7 +87,7 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 
 func (s *Server) write(clone bool) handler {
 	return func(w http.ResponseWriter, r *http.Request, v configarea.Viewer) {
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536))
 		dec.DisallowUnknownFields()
 		var in save
 		if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {

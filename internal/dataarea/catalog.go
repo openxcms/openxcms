@@ -82,8 +82,10 @@ func catalogs(spec, es string) (map[string]*Catalog, error) {
 }
 
 // The keys are stable bindings from the spec, independent of language and
-// position. The browser can select bindings but cannot supply expressions.
+// position. Listing SQL runs only over the viewer's disclosed rows.
 type Layout struct {
+	SQL       *string  `json:"sql,omitempty"`
+	Backlinks []string `json:"backlinks,omitempty"`
 	Name      string   `json:"name"`
 	Mode      string   `json:"mode"`
 	Figures   []string `json:"figures"`
@@ -127,6 +129,9 @@ func (c *Catalog) valid(id string, l Layout) bool {
 		l.ViewRoles == nil || l.EditRoles == nil {
 		return false
 	}
+	if !c.validQuery(id, l.SQL, l.Backlinks) {
+		return false
+	}
 	seen := map[string]bool{}
 	for _, list := range [][]string{l.ViewRoles, l.EditRoles} {
 		for _, role := range list {
@@ -145,4 +150,37 @@ func (c *Copy) authorize(v configarea.Viewer) bool {
 	c.Owner = c.ownerID == v.UserID
 	c.CanEdit = c.Owner || slices.ContainsFunc(v.Roles, func(name string) bool { return slices.Contains(c.EditRoles, name) })
 	return c.CanEdit || slices.ContainsFunc(v.Roles, func(name string) bool { return slices.Contains(c.ViewRoles, name) })
+}
+
+// Backlinks describe related listing fields. They confer no data access.
+func (c *Catalog) validQuery(id string, sql *string, links []string) bool {
+	if sql != nil && *sql != "" {
+		text := strings.TrimSpace(*sql)
+		words := strings.Fields(text)
+		if len(words) < 2 || !strings.EqualFold(words[0], "select") || utf8.RuneCountInString(*sql) > 8192 || strings.ContainsRune(text, 0) {
+			return false
+		}
+	}
+	if len(links) > 64 {
+		return false
+	}
+	hasField := func(template, field string) bool {
+		for _, col := range c.Reports[template].Listing.Columns {
+			key, _, _ := strings.Cut(strings.Trim(col.Value, "{}"), "|")
+			if key == field {
+				return true
+			}
+		}
+		return false
+	}
+	seen := map[string]bool{}
+	for _, link := range links {
+		field, target, _ := strings.Cut(link, "=")
+		template, other, _ := strings.Cut(target, ".")
+		if seen[link] || !hasField(id, field) || !hasField(template, other) {
+			return false
+		}
+		seen[link] = true
+	}
+	return true
 }

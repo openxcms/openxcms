@@ -124,3 +124,26 @@ func TestCatalogMessages(t *testing.T) {
 		}
 	}
 }
+
+func TestListingQuery(t *testing.T) {
+	cats, err := catalogs("../../ui/specs/clerk.ui.yaml", "../../ui/i18n/es.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := cats["en"]
+	sql := "SELECT caseNumber FROM caseload"
+	link := "caseNumber=filings.caseNumber"
+	if !c.validQuery("caseload", &sql, []string{link}) {
+		t.Fatal("valid listing")
+	}
+	for _, links := range [][]string{{link, link}, {"missing=filings.caseNumber"}, {"caseNumber=filings.missing"}, {"caseNumber=private.caseNumber"}} {
+		if c.validQuery("caseload", &sql, links) {
+			t.Errorf("accepted %v", links)
+		}
+	}
+	for _, bad := range []string{"DELETE FROM caseload", "SELECT", "SELECT " + strings.Repeat("a", 8192)} {
+		if c.validQuery("caseload", &bad, nil) {
+			t.Error("invalid statement")
+		}
+	}
+}

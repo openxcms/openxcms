@@ -50,22 +50,40 @@ func TestDataArea(t *testing.T) {
 	run(t, ctx, chromedp.SetValue("#user", rosaID, q), chromedp.WaitVisible("#search", q))
 	eventually(t, ctx, "all reports", `document.querySelectorAll(".tile").length===18`, 3*time.Second)
 	axeScan(t, ctx, "data binder", "body")
+	run(t, ctx, chromedp.Evaluate(`void (async () => {
+    for (const spec of Object.values(catalog.reports)) {
+      const source = await request("reports/" + spec.id + "?rows=all", null, navigation.signal);
+      const query = "SELECT " + spec.listing.columns.map(fieldName).join(", ") + " FROM " + spec.id;
+      const result = await runListing(spec,source,query,navigation.signal);
+      if (result.rows.length !== source.rows.length || result.columns.length !== spec.listing.columns.length) throw Error(spec.id);
+    }
+    window.checkedListings = true;
+  })()`, nil))
+	eventually(t, ctx, "every listing query", `window.checkedListings === true`, 25*time.Second)
 	run(t, ctx, chromedp.SendKeys("#search", "clickhouse", q))
 	eventually(t, ctx, "warehouse reports", `document.querySelectorAll(".tile").length===5`, 3*time.Second)
 	run(t, ctx, chromedp.Focus(`a[href="#caseFlow"]`, q), chromedp.KeyEvent("\r"), chromedp.WaitVisible(".metric svg", q))
 	axeScan(t, ctx, "data dashboard", "body")
 	run(t, ctx, chromedp.Focus("[data-mode=listing]", q), chromedp.KeyEvent("\r"), chromedp.WaitVisible("tbody td", q),
-		chromedp.Click("#clone", q), chromedp.WaitVisible("#name", q))
+		chromedp.Focus("#query", q), chromedp.KeyEvent("\r"), chromedp.WaitVisible("#sqlstmt", q))
 	eventually(t, ctx, "chart titles", `document.querySelector('input[name=charts]').parentElement.textContent==="Filings and dispositions by practice"`, 3*time.Second)
 	axeScan(t, ctx, "clone report", "body")
+	run(t, ctx, chromedp.SetValue(".query select[aria-label=Operator]", "LIKE", q), chromedp.SetValue(".query input", "%", q), chromedp.Click("#add-filter", q), chromedp.Click("#add-group", q), chromedp.Click("#preview-query", q))
+	eventually(t, ctx, "filter and group preview", `document.querySelector(".query th:last-child")?.textContent==="result" && document.querySelector("#sqlstmt").value.includes("WHERE month")`, 5*time.Second)
+	run(t, ctx, chromedp.SetValue("#sqlstmt", "SELECT * FROM caseFlow; SELECT 2", q), chromedp.Click("#preview-query", q))
+	eventually(t, ctx, "reject multiple statements", `document.querySelector(".query [aria-live]").textContent.includes("Check the SELECT")`, 5*time.Second)
+	run(t, ctx, chromedp.SetValue("#sqlstmt", "SELECT month, practice, filed, disposed, net, rate FROM caseFlow LIMIT 2", q),
+		chromedp.Click("#add-sort", q), chromedp.Click(".query summary", q), chromedp.Click("#add-link", q))
 	run(t, ctx, chromedp.SendKeys("#name", "Monthly series", q),
 		chromedp.Click("input[name=columns]", q), chromedp.Click("input[name=charts]", q),
 		chromedp.SetValue("#role-examiner", "view", q), chromedp.Focus("#save", q), chromedp.KeyEvent("\r"))
-	eventually(t, ctx, "saved listing", `document.querySelector("h1")?.textContent==="Monthly series" && document.querySelectorAll("th").length===5`, 5*time.Second)
+	eventually(t, ctx, "saved listing", `document.querySelector("h1")?.textContent==="Monthly series" && document.querySelectorAll("th").length===5 && document.querySelectorAll("tbody tr").length===2`, 5*time.Second)
 	axeScan(t, ctx, "saved listing", "body")
 	run(t, ctx, chromedp.Click("#download", q))
-	eventually(t, ctx, "download", `document.querySelector('[role=status]').textContent.includes("Downloaded")`, 4*time.Second)
-	run(t, ctx, chromedp.Click("#edit", q), chromedp.SetValue("#name", "Monthly counts", q), chromedp.SetValue("#mode", "dashboard", q), chromedp.Click("#save", q))
+	eventually(t, ctx, "download", `document.querySelector('[role=status]').textContent.includes("Downloaded 2")`, 4*time.Second)
+	run(t, ctx, chromedp.Click("#edit", q), chromedp.WaitVisible("#sqlstmt", q))
+	eventually(t, ctx, "SQL and backlinks", `document.querySelector("#sqlstmt").value.includes("ORDER BY month ASC LIMIT 2") && document.querySelector(".query li") !== null`, 3*time.Second)
+	run(t, ctx, chromedp.SetValue("#name", "Monthly counts", q), chromedp.SetValue("#mode", "dashboard", q), chromedp.Click("#save", q))
 	eventually(t, ctx, "edited copy", `document.querySelector("h1")?.textContent==="Monthly counts" && document.querySelectorAll(".charts section").length===1`, 5*time.Second)
 	run(t, ctx, chromedp.SetValue("#user", danielID, q))
 	eventually(t, ctx, "shared report", `document.querySelectorAll(".tile").length===19`, 5*time.Second)

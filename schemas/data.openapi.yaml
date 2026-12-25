@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Data binder
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Workspace staff with Reports may save layouts. Only the owner may change role grants.
     GET /api/v1/reports/{id} in reports.openapi.yaml runs the underlying template under
@@ -127,6 +127,16 @@ components:
           minimum: 0
           description: Current source revision, zero for a built-in
         name: { type: string, minLength: 1, maxLength: 100 }
+        sql:
+          type: string
+          maxLength: 8192
+          description: SQLite SELECT on the authorized listing. Empty uses the layout columns. Omission inherits the prior query.
+        backlinks:
+          type: array
+          uniqueItems: true
+          maxItems: 64
+          description: Field relationships in field=template.field form. Omission inherits existing links.
+          items: { type: string }
         mode: { enum: [dashboard, listing] }
         figures: { $ref: '#/components/schemas/Keys' }
         charts: { $ref: '#/components/schemas/Keys' }

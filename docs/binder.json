@@ -1255,6 +1255,13 @@
           ]
         },
         {
+          "title": "0048. Run listing SQL over disclosed report rows",
+          "type": "Markdown",
+          "filename": "docs/adr/0048-listing-sql.md",
+          "description": "Edit report listings and CSV exports within the viewer’s access.",
+          "tags": ["ADR", "reports", "SQL"]
+        },
+        {
           "title": "0047. Include hearing settings in the ClickHouse case projection",
           "type": "Markdown",
           "filename": "docs/adr/0047-clickhouse-hearings.md",

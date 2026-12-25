@@ -221,7 +221,11 @@ async function download(report, columns, notice, signal) {
       await route();
       return;
     }
-    const data = await request("reports/" + report.template + "?rows=all",null,signal);
+    let data = await request("reports/" + report.template + "?rows=all",null,signal);
+    if (report.sql) {
+      data = await runListing(catalog.reports[report.template],data,report.sql,signal);
+      columns = data.columns;
+    }
     const grid = [columns.map(c => c.label),...data.rows.map(r => columns.map(c => bind(c.value,r)))];
     const csv = grid.map(row => row.map(csvCell).join(",")).join("\r\n");
     const a = el("a");
@@ -269,6 +273,7 @@ function editor(report, spec, clone, mode, signal) {
     fields.append(group);
   }
   form.append(fields);
+  const query = queryEditor(form,report,spec,signal);
   const permissions = new Map();
   if (clone || report.owner) {
     const access = el("fieldset");
@@ -300,7 +305,7 @@ function editor(report, spec, clone, mode, signal) {
   form.onsubmit = async event => {
     event.preventDefault();
     const data = new FormData(form);
-    const body = {name:name.value.trim(),mode:initial.value,revision:report.revision,
+    const body = {sql:query.sql.value,backlinks:[...query.links],name:name.value.trim(),mode:initial.value,revision:report.revision,
       figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
       viewRoles:report.viewRoles,editRoles:report.editRoles};
     if (!body.name || (clone && body.name === report.name)) {
@@ -321,6 +326,11 @@ function editor(report, spec, clone, mode, signal) {
     if (content !== last) requestId = crypto.randomUUID();
     last = content;
     submit.disabled = true;
+    if (!await query.test() || query.sql.value !== body.sql) {
+      submit.disabled = false;
+      error.textContent = messages.queryError;
+      return;
+    }
     try {
       const saved = await request("data/" + report.id + (clone ? "/clone" : ""), {...body,requestId},signal);
       if (clone) location.hash = saved.id;
@@ -343,7 +353,15 @@ async function detail(report, signal) {
     const title = catalog.items.find(i => i.id === report.template).label;
     main.append(el("p",[title,status(report),messages.rev + " " + report.revision].join(" · "),"muted"));
   }
-  const data = await request("reports/" + report.template,null,signal);
+  const data = await request("reports/" + report.template + (report.sql ? "?rows=all" : ""),null,signal);
+  let result = data;
+  if (report.sql) {
+    try {
+      result = await runListing(spec,data,report.sql,signal);
+      result.rows = result.rows.slice(0,100);
+      result.shown = result.rows.length;
+    } catch { result = null; }
+  }
   if (signal.aborted) return;
   const meta = [messages.asOf + " " + format(data.asOf,"datetime")];
   if (data.engine) meta.push(messages.engine + " · " + (data.engine === "clickhouse" ? "ClickHouse" : "PostgreSQL"));
@@ -359,7 +377,8 @@ async function detail(report, signal) {
     for (const b of toolbar.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed",b.dataset.mode === mode);
     panel.replaceChildren();
     if (mode === "dashboard") dashboard(panel,report,spec,data);
-    else listing(panel,spec,columns,data);
+    else if (result) listing(panel,spec,result.columns || columns,result);
+    else panel.append(el("p",messages.queryError,"error"));
   }
   for (const value of ["dashboard","listing"]) {
     const b = button(messages[value],() => show(value));
@@ -368,6 +387,10 @@ async function detail(report, signal) {
   }
   toolbar.append(button(messages.download,() => download(report,columns,notice,signal),"download"),
     button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
+  toolbar.append(button(messages.sql,() => {
+    editor(report,spec,!report.canEdit,mode,signal);
+    $("sqlstmt").focus();
+  },"query"));
   if (report.canEdit) toolbar.append(button(messages.edit,() => editor(report,spec,false,report.mode,signal),"edit"));
   main.append(el("p",meta.join(" · "),"muted"),toolbar,notice,panel);
   show(mode);
