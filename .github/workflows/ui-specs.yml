@@ -62,7 +62,9 @@ jobs:
       - name: Test the write path, browser and accessibility without skips
         shell: bash
         run: |
-          source <(sudo scripts/dev-db.sh env | grep '^export OPENXCMS_TEST_')
+          # The schema and report query tests read the migrated database, read-only.
+          source <(sudo scripts/dev-db.sh env | grep -E '^export OPENXCMS_(TEST_|REPLICA_URL=)')
+          test -n "${OPENXCMS_REPLICA_URL:?missing replica setting}"
           for setting in DATABASE_URL REPLICA_URL QUEUE_URL ANNOTATION_URL CONFIG_URL PUBLIC_URL PUBLICATION_SOURCE; do
             key="OPENXCMS_TEST_$setting"
             test -n "${!key:?missing test database setting}"
