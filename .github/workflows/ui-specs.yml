@@ -75,6 +75,8 @@ jobs:
           done
           export OPENXCMS_CHROME="$(command -v google-chrome)"
           test -x "$OPENXCMS_CHROME"
+          export OPENXCMS_FIREFOX="$(command -v firefox)"
+          test -x "$OPENXCMS_FIREFOX"
           export OPENXCMS_AXE="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
           test -s "$OPENXCMS_AXE"
           scripts/test-integration.sh -v | tee "$RUNNER_TEMP/tests.log"

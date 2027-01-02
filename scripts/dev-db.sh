@@ -437,9 +437,11 @@ create() {
   ensure_config
   ensure_offices
   ensure_judges
-  # Extensions the primary's migrations use, installed once in public.
+  # Extensions the primary's migrations use, installed once in public. Tests
+  # that migrate schemas at the same time would collide on installing one.
   for db in openxcms_primary openxcms_test; do
     psql_su primary -d "$db" -c "CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public"
+    psql_su primary -d "$db" -c "CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public"
   done
   write_env
   run_migrations
