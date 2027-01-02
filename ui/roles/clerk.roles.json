@@ -6,7 +6,7 @@
   "objects": {
     "court_case": {
       "label": "Case",
-      "fields": ["caption", "caseNumber", "caseType", "definitionVersion", "stateLabel", "opened", "filed", "judge", "county", "confidential", "sealed", "parties", "hearings", "deadlines", "openDeadlines", "docket", "orders", "pendingOrders", "fees", "balanceDue", "notices", "notes"],
+      "fields": ["caption", "caseNumber", "caseType", "definitionVersion", "stateLabel", "opened", "filed", "judge", "county", "confidential", "sealed", "parties", "hearings", "deadlines", "openDeadlines", "docket", "orders", "pendingOrders", "fees", "balanceDue", "notices", "notes", "charges", "sentences", "excludedTime", "service", "judgments", "writs", "appointments", "relatedCases", "beforeClosing", "sameName", "unservedOrders", "standingOrders", "warrants", "hasWarrant", "hasBond", "hasProtectionOrder", "overdueDeadlines", "hearingsWithoutOutcome", "nextHearing", "flags"],
       "editable": ["opened", "judge", "caseType", "stateLabel", "deadlines"]
     },
     "party": {
@@ -16,7 +16,7 @@
     },
     "hearing": {
       "label": "Hearing",
-      "fields": ["caseCaption", "hearingType", "start", "statusLabel", "interpreterNeeded", "courtroom", "officer", "interpreter", "remote", "matters"],
+      "fields": ["caseCaption", "hearingType", "start", "statusLabel", "interpreterNeeded", "courtroom", "officer", "interpreter", "remote", "matters", "case"],
       "editable": ["start", "statusLabel", "courtroom", "officer", "interpreter", "remote"],
       "deletable": true
     },
@@ -34,9 +34,9 @@
       "label": "Clerk",
       "description": "Processes the work queues: reviews, accepts, and returns filings, issues the court's documents, sets and vacates hearings, dockets, takes payments, waives fees on an order, enters signed orders, and records service.",
       "startView": "dashboard",
-      "views": ["dashboard", "queues", "cases", "parties", "hearings", "week", "payments", "reports", "messages"],
-      "commands": ["access.*", "app.*", "case.*", "deadline.*", "docket.*", "fee.*", "filing.*", "flag.*", "go.*", "report.binder", "hearing.*", "ledger.*", "message.*", "note.*", "order.enter", "payment.*", "record.*", "review.*", "service.*", "start.*", "task.*"],
-      "permissions": ["annotate"],
+      "views": ["dashboard", "queues", "cases", "parties", "hearings", "week", "payments", "reports", "messages", "deadlines"],
+      "commands": ["access.*", "app.*", "case.*", "deadline.*", "docket.*", "fee.*", "filing.*", "flag.*", "go.*", "report.binder", "bench.*", "hearing.*", "ledger.*", "message.*", "note.*", "order.enter", "payment.*", "record.*", "review.*", "service.*", "start.*", "task.*", "concern.*"],
+      "permissions": ["annotate", "search_addresses"],
       "objects": {
         "court_case": { "view": ["*"], "edit": ["*"], "create": true },
         "party": { "view": ["*"], "edit": ["*"] },
@@ -49,8 +49,8 @@
       "label": "Probate examiner",
       "description": "Reviews filings in the work queues, recommends approval of accounts or asks the filer questions, and notes what filings need; may correct a case's judge or state and a party's contact details; does not accept filings, issue documents, set hearings, or take payments.",
       "startView": "dashboard",
-      "views": ["dashboard", "queues", "cases", "parties", "hearings", "week", "reports", "messages"],
-      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.review", "start.calendar", "record.*", "flag.*", "note.*", "message.*", "task.*", "review.*", "access.breakGlass"],
+      "views": ["dashboard", "queues", "cases", "parties", "hearings", "week", "reports", "messages", "deadlines"],
+      "commands": ["go.*", "report.binder", "bench.*", "app.*", "case.open", "start.review", "start.calendar", "record.*", "flag.*", "note.*", "message.*", "task.*", "concern.*", "review.*", "access.breakGlass"],
       "permissions": ["annotate"],
       "objects": {
         "court_case": { "view": ["*"], "edit": ["judge", "stateLabel"] },
@@ -63,8 +63,8 @@
       "label": "Judge",
       "description": "Works from the hearing calendar and the case record; has no work queues. Continues hearings and signs orders; does not see parties' addresses or phone numbers.",
       "startView": "hearings",
-      "views": ["dashboard", "hearings", "week", "cases", "parties", "reports", "messages"],
-      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "flag.*", "note.*", "message.*", "hearing.continue", "hearing.outcome", "order.sign", "case.seal", "case.unseal", "access.breakGlass"],
+      "views": ["dashboard", "hearings", "week", "cases", "parties", "reports", "messages", "deadlines"],
+      "commands": ["go.*", "report.binder", "bench.*", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "flag.*", "note.*", "message.*", "hearing.continue", "hearing.continueAll", "hearing.outcomeAll", "hearing.outcome", "order.sign", "order.signHearing", "case.seal", "case.unseal", "access.breakGlass"],
       "tiles": ["actions", "messages", "flags", "bookmarks", "changes"],
       "objects": {
         "court_case": { "view": ["*"] },
@@ -77,8 +77,8 @@
       "label": "Court investigator",
       "description": "Visits proposed conservatees and wards, checks the facts in guardianship and conservatorship petitions, and reports to the court. Reads the case record and the hearing calendar, may correct a party's address and phone, and flags, notes, and messages; does not work the queues, docket, or take payments.",
       "startView": "cases",
-      "views": ["dashboard", "cases", "parties", "hearings", "week", "reports", "messages"],
-      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.calendar", "record.*", "flag.*", "note.*", "message.*", "access.breakGlass"],
+      "views": ["dashboard", "cases", "parties", "hearings", "week", "reports", "messages", "deadlines"],
+      "commands": ["go.*", "report.binder", "bench.*", "app.*", "case.open", "start.calendar", "record.*", "flag.*", "note.*", "message.*", "access.breakGlass"],
       "permissions": ["annotate"],
       "objects": {
         "court_case": { "view": ["*"] },
@@ -91,8 +91,8 @@
       "label": "Courtroom clerk",
       "description": "Works in the courtroom from the hearing calendar: records each hearing's outcome, continues hearings, enters the minutes as docket entries, records service, and enters the orders the judge signs. Has no work queues and takes no payments.",
       "startView": "hearings",
-      "views": ["dashboard", "hearings", "week", "cases", "parties", "reports", "messages"],
-      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "flag.*", "note.*", "message.*", "hearing.continue", "hearing.outcome", "docket.addEntry", "order.enter", "service.record"],
+      "views": ["dashboard", "hearings", "week", "cases", "parties", "reports", "messages", "deadlines"],
+      "commands": ["go.*", "report.binder", "bench.*", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "flag.*", "note.*", "message.*", "hearing.continue", "hearing.continueAll", "hearing.outcomeAll", "hearing.outcome", "docket.addEntry", "order.enter", "service.record"],
       "objects": {
         "court_case": { "view": ["*"] },
         "party": { "view": ["*"] },
@@ -125,10 +125,10 @@
     },
     "system_admin": {
       "label": "System Admin",
-      "description": "The only role that opens the configuration area and the data binder. In the workspace, reads cases, parties, hearings, payments, and reports, and messages; changes no court record.",
+      "description": "The only role that opens the configuration area and the data binder. In the workspace, reads cases, parties, hearings, payments, and reports, and messages; changes no court record. Manages users, groups, and roles in User Admin.",
       "startView": "dashboard",
-      "views": ["dashboard", "cases", "parties", "hearings", "week", "payments", "reports", "messages"],
-      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "message.*"],
+      "views": ["dashboard", "cases", "parties", "hearings", "week", "payments", "reports", "messages", "users", "userGroups", "userRoles"],
+      "commands": ["go.*", "report.binder", "app.*", "case.open", "start.calendar", "record.history", "record.bookmark", "message.*", "user.*", "group.*", "role.*"],
       "objects": {
         "court_case": { "view": ["*"] },
         "party": { "view": ["*"] },

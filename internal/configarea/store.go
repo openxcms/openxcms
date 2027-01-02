@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -136,10 +137,10 @@ type Who struct {
 // current, or nothing is saved (ErrConflict). The same user repeating a
 // request ID gets the original change set back, without a second change.
 func (s *Store) Apply(ctx context.Context, it *Item, who Who, save Save) (uuid.UUID, error) {
-	if len(save.Reason) < 3 || len(save.Reason) > 500 {
+	if n := utf8.RuneCountInString(save.Reason); n < 3 || n > 500 {
 		return uuid.Nil, &FieldError{Key: "reason", Err: errors.New("give a reason of 3 to 500 characters")}
 	}
-	if save.RequestID == "" || len(save.RequestID) > 100 {
+	if save.RequestID == "" || utf8.RuneCountInString(save.RequestID) > 100 {
 		return uuid.Nil, &FieldError{Key: "requestId", Err: errors.New("a request ID of 1 to 100 characters is needed")}
 	}
 	if _, err := uuid.Parse(who.UserID); err != nil {

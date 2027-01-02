@@ -36,6 +36,34 @@ func (c *Copy) destinations() []any {
 	return []any{&c.ID, &c.Revision, &c.Template, &c.ownerID, &c.Name, &c.Mode, &c.Figures, &c.Charts, &c.Columns, &c.ViewRoles, &c.EditRoles, &c.SQL, &c.Backlinks, &c.Integration, &c.Schedule, &c.NextRun, &c.LastSent, &c.RetryAt}
 }
 
+// originalID is where the published changes to a built-in report are kept: in
+// report_copy, under an ID made from the report's own.
+func originalID(template string) string {
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte("openxcms:report:"+template)).String()
+}
+
+func originalIDs() []string {
+	ids := []string{}
+	for _, id := range reports.IDs {
+		ids = append(ids, originalID(id))
+	}
+	return ids
+}
+
+// originals are the built-in reports a System Admin has changed, which every
+// viewer of the binder opens in place of the standard ones.
+func (s *Server) originals(ctx context.Context) ([]Copy, error) {
+	rows, err := s.pool.Query(ctx, "SELECT * FROM ("+latest+") current_copies WHERE id=ANY($1) ORDER BY template", originalIDs())
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Copy, error) { return scan(row) })
+	for i := range out {
+		out[i].ID, out[i].CanEdit = out[i].Template, true
+	}
+	return out, err
+}
+
 func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) {
 	rows, err := s.pool.Query(ctx, `SELECT current_copies.*,
   (SELECT max(sent_at) FROM data_link WHERE copy_id=current_copies.id::uuid AND revision=current_copies.revision AND user_id=$1::text::uuid)
@@ -54,7 +82,7 @@ func (s *Server) list(ctx context.Context, v configarea.Viewer) ([]Copy, error) 
 		if err != nil {
 			return nil, err
 		}
-		if c.authorize(v) && reports.Known(c.Template) {
+		if c.authorize(v) && reports.Known(c.Template) && c.ID != originalID(c.Template) {
 			if c.Schedule != nil && !c.Owner {
 				c.CanEdit = false
 			}
@@ -115,12 +143,30 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 	}
 	c := Copy{Template: source}
 	if reports.Known(source) {
+		// A new report starts from the standard one, at revision 0.
+		if !clone || *in.Revision > 0 {
+			c, err = scan(tx.QueryRow(ctx, "SELECT * FROM ("+latest+") current_copies WHERE id=$1", originalID(source)))
+			if errors.Is(err, pgx.ErrNoRows) {
+				c, err = Copy{ID: originalID(source), Template: source, ownerID: v.UserID}, nil
+			}
+			if err != nil {
+				return "", http.StatusServiceUnavailable
+			}
+		}
 		if !clone {
-			return "", http.StatusForbidden
+			// The original keeps its name and is open to every admin.
+			if in.Schedule != nil || in.Integration != "" || len(in.ViewRoles)+len(in.EditRoles) > 0 {
+				return "", http.StatusBadRequest
+			}
+			for _, item := range s.catalog["en"].Items {
+				if item.ID == source {
+					in.Name = item.Label
+				}
+			}
 		}
 		for _, cat := range s.catalog {
 			for _, item := range cat.Items {
-				if item.ID == source && strings.EqualFold(item.Label, in.Name) {
+				if clone && item.ID == source && strings.EqualFold(item.Label, in.Name) {
 					return "", http.StatusBadRequest
 				}
 			}
@@ -136,7 +182,7 @@ func (s *Server) save(ctx context.Context, v configarea.Viewer, source string, c
 		if err != nil {
 			return "", http.StatusServiceUnavailable
 		}
-		if !c.authorize(v) {
+		if !c.authorize(v) || c.ID == originalID(c.Template) {
 			return "", http.StatusNotFound
 		}
 		if !clone {

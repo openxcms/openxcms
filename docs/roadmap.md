@@ -14,7 +14,7 @@ The court selection, workflow and reliability work can start together. Use ficti
 | Workflow team | Record each appointee's powers and term. Use those records to track an accounting by appointment and period, then carry the examiner's review through settlement and discharge. | Two co-appointees have different powers. Changing one preserves the other's authority and both histories. A missing final account prevents discharge. |
 | Platform team | Run the PostgreSQL integration suite on pull requests. Exercise a primary outage, a queue restart and two clerks editing the same revision. | CI fails if the databases are missing. Accepted commands survive recovery in order, the workspace receives their outcomes, and a stale edit produces a conflict. |
 
-Start with [engineering backlog](engineering-backlog.md) items **4–6** for the workflow, **9, 11–15 and 21** for reliability and **44** for accessibility. The first three findings are [covered by integration tests](../tests/integration/pilot_opening_test.go).
+Start with [engineering backlog](engineering-backlog.md) items **4–6** for the workflow, and **9, 11–15 and 21** for reliability. The first three findings are [covered by integration tests](../tests/integration/pilot_opening_test.go).
 
 ## Next steps for criminal, civil and family
 
@@ -56,6 +56,49 @@ Three things need a person before the work that depends on them:
 - **Ask NCSC for its 2015 civil triage requirements.** The survey could not open them. Sorting civil cases into tracks (CS-123) waits for them.
 - **Choose a clerk or judge in each practice** to answer step 1. The sources describe other courts, some of them more than ten years ago.
 - **Complete the CJIS review** before Criminal handles real criminal justice information. Fictional data can be used until then.
+
+## Next steps for attorney offices
+
+The [attorney office service](attorney-offices.md) is built and tested ([requirements](requirements/attorney-offices.md)). In order of value to an office:
+
+1. File documents and charges with the court from a matter. The external service needs a command endpoint first.
+2. Send notices of deadlines, assignments, and hearings by email or text message.
+3. Give clients, victims, and opposing counsel a portal, starting with discovery.
+4. Search the text inside files, stamp page numbers, and redact.
+5. Receive referrals and custody status from police and jails.
+6. Accept files over 50 MiB, such as body camera video, in parts.
+
+## Next steps for supervision agencies
+
+The [supervision agency service](supervision-agencies.md) is built and tested ([requirements](requirements/supervision.md)). In order of value to an agency:
+
+1. Have an officer and a supervisor try the sample agency, and correct the list.
+2. Review CJIS and health privacy (42 CFR part 2) before any real data.
+3. Send appointment reminders by text or email.
+4. Receive a new case when the court enters a sentence, and file a violation report with the court.
+5. Receive results from laboratories and alerts from monitoring devices.
+6. Exchange cases with the interstate compact's system.
+
+## Next steps for the judges' bench
+
+The [judges' bench](judges-bench.md) is built and tested ([requirements](requirements/judges.md)). In order of value to a judge:
+
+1. Watch two or three judges use it for a morning's calendar, and correct the list.
+2. Find hearings that were held and have no order, and offer them as work.
+3. Highlight inside PDFs, and search the text of documents. Both need the same text reader.
+4. Put phrases, and Spanish, on the order page.
+5. Make a judge's blocks of time stop a hearing from being set, through the court's scheduling.
+6. Decide whether a copy may be kept for work without a connection.
+
+## Next steps for the screens
+
+A [review of other courts' screens](research/ui-examples.md) gave a [ranked list](requirements/ui.md). All of it is built. Next:
+
+1. Ask the pilot court which roles may search by address (UI-48). The example gives it to clerks.
+2. Watch a session in court, and decide whether staff need to enter several outcomes or warrants together (UI-29).
+3. Record custody and support orders, inventories, and creditors' claims, and show them on the case.
+4. Finish the workspace's Spanish catalog.
+5. Have a clerk and a judge review the ranking.
 
 ## From development to a live pilot
 
@@ -158,7 +201,7 @@ A review on December 13, 2026 asked whether Civil and Criminal were complete eno
 | Small claims and landlord–tenant | Case types on `CV-MULTI` with a hearing set at filing, rent paid into court, a writ of possession and sealing when the tenant prevails (CV-10, CV-20 to CV-24). | The hearing is set within the state's days. Rent held by the court is released only by order. | Planned |
 | Release, bail and warrants | A bond on the ledger, forfeiture on failure to appear, a warrant and its recall (CR-20 to CR-34), with time on warrant excluded from speedy trial (CR-11). | A forfeited bond becomes a judgment. A recalled warrant reaches the agency at once. | Planned |
 | Person index | Links between `Party` records across cases, never merging them, as [person index](person-index.md) designs, which has no code yet. Begin with fiduciaries: one professional fiduciary's appointments across every case. | A clerk sees all of one fiduciary's active appointments. Removing a link restores both records. A link never reveals a sealed case. | New |
-| Probation and restitution | Supervision from a sentence, violations, and restitution prorated among victims (CR-61 to CR-63, CR-70 to CR-76). | Payments split among victims reconcile with the ledger. A revoked probation executes the stayed term. | Planned |
+| Probation and restitution | Supervision from a sentence, violations, and restitution prorated among victims (CR-61 to CR-63, CR-70 to CR-76). | Payments split among victims reconcile with the ledger. A revoked probation executes the stayed term. | Planned. The agency's own working files are [built](supervision-agencies.md); the court's record is not |
 | Litigant access | Guided interviews and a status page for people with no lawyer, using the public portal and Spanish catalog (SH-requirements on self-represented litigants). | A self-represented plaintiff completes a complaint and sees the next date without an account. | Planned |
 | Court performance | Case age, clearance rate and time standards from the reporting replica, not the primary ([ADR 0037](adr/0037-specialized-read-replicas.md)). | A court manager's report matches a hand count on the pilot's converted data. | Started. The workspace's [Reports](reports.md) view has eighteen reports, each a dashboard or a listing ([ADR 0042](adr/0042-reports-as-dashboard-or-listing.md)), including clearance rate, time to disposition, pending age and hearing date certainty. Time standards, filters and the check against converted data remain. |
 | State configuration pack starter | A template repository with CI for a state's pack ([ADR 0010](adr/0010-state-configuration-packs.md)): schema and simulator checks, the overlap check in `defsim -check`, form validation, a definition diff for reviewers and a publish dry run. | A fictional state's pack builds, tests and publishes to the development system from its own repository. | New |

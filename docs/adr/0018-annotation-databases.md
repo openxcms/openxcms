@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-03
 - Amends: [ADR 0003](0003-postgresql-command-queue.md) (the queue insert is no longer the API's only database write)
+- Amended by: [ADR 0065](0065-judges-bench.md) (judges have a database of their own), [ADR 0059](0059-attorney-offices.md) (attorney offices may share an annotation database, and `cmd/counsel` writes it)
 
 ## Context
 
@@ -17,6 +18,7 @@ The court's staff are not the only users who annotate. Lawyers, prosecutors, pub
 - **An annotation database** holds an organization's own material about court records:
   - `user_note`: notes, flags, annotations, and bookmarks;
   - `user_note_seen`: who has seen which notes;
+  - `user_task_pause`: a task a user set aside, until which day, with their note ([ADR 0063](0063-practice-facts-and-personal-work-tools.md));
   - `user_note_recipient`: the users and groups a flag is flagged to.
 
   Its schema is the migration set `migrations/annotation/`. It is a database of its own, separate from the primary, the replicas, and the queue database.

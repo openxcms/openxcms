@@ -1,0 +1,46 @@
+name: A bond, a missed hearing, a warrant, and its recall
+definition: criminal-felony-counts.v3.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_charges
+    actor: clerk
+    at: "2027-10-05T09:00:00-07:00"
+    input:
+      filing: { items: [{ lead: true, review: accepted, document: dv-info }] }
+      participants:
+        - { id: state, role: prosecution, name: State of Riverbend }
+        - { id: vale, role: defendant, name: Rowan Vale }
+      counts:
+        - { defendant: vale, number: 1, statute: "RC 12.04", level: felony, offenseDate: "2027-10-01", noArrestReason: Summons }
+  - event: post_bond
+    actor: clerk
+    at: "2027-10-06T09:00:00-07:00"
+    input: { participant: vale, detail: Surety }
+    rejected: use_case
+  - event: post_bond
+    actor: clerk
+    at: "2027-10-06T09:05:00-07:00"
+    input: { participant: vale, detail: Surety, amount: "5000.00 USD" }
+  - event: issue_warrant
+    actor: clerk
+    at: "2027-10-20T14:00:00-07:00"
+    input: { participant: state, detail: Failure to appear, order: { signed: true } }
+    rejected: use_case
+  - event: issue_warrant
+    actor: clerk
+    at: "2027-10-20T14:05:00-07:00"
+    input: { participant: vale, detail: Failure to appear, order: { signed: true } }
+  - event: end_warrant
+    actor: clerk
+    at: "2027-10-22T09:00:00-07:00"
+    input: { id: warrant-1, reason: recalled }
+  - event: end_warrant
+    actor: clerk
+    at: "2027-10-22T09:05:00-07:00"
+    input: { id: warrant-1, reason: recalled }
+    rejected: use_case
+  - event: end_bond
+    actor: clerk
+    at: "2027-10-25T09:00:00-07:00"
+    input: { id: bond-1, reason: exonerated, order: { signed: true, document: dv-order } }
+    expect: { state: charged }

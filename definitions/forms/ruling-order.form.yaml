@@ -1,0 +1,25 @@
+# Fictional court form: a proposed order on a motion, stamped with the ruling.
+formSpec: 4
+code: RULING-ORDER
+edition: 1
+revised: 2026-12-01
+issuer: court
+title: Order on a Motion
+court: Superior Court of Riverbend County (fictional)
+notice: Fictional test form for OPEN x CMS development. Not an official form; it has no legal effect.
+caption:
+  style: matter
+  matter: Order on the motion of
+  parties:
+    - { id: moving_party, label: Moving party, type: text, required: true, help: "Name the party who made the motion." }
+  caseNumber: court
+sections:
+  - heading: Motion
+    fields:
+      - { id: motion_title, label: Title of the motion, type: text, required: true, shared: motion.title, help: "Copy the title from the motion the court is deciding." }
+      - { id: proposed_order, label: The court orders, type: textarea, lines: 6, required: true, help: "State the order as proposed. The ruling is stamped below it when the judicial officer signs." }
+      - { id: changes, label: Changes or reasons, type: textarea, lines: 3, help: "Say what the court changes or why, such as the part that is not granted." }
+  - heading: Judicial officer
+    fields:
+      - { id: judge, label: Judicial officer, type: text, required: true, width: half, shared: court.judge, help: "Identify the judicial officer who decides the motion." }
+      - { id: ordered_on, label: Date, type: date, required: true, width: half, shared: court.today, help: "Enter the date the judicial officer makes the order." }

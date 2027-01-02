@@ -5,6 +5,9 @@
 // line tspans, styled by attributes and by class rules in one style
 // element. Fonts are embedded and subsetted, colors are sRGB with an sRGB
 // output intent, and the XMP metadata names the PDF/A part and conformance.
+// The file is tagged for assistive technology from the SVG's own roles:
+// headings, paragraphs, and images with their text alternative, in reading
+// order; lines and boxes are artifacts.
 // The output depends only on the SVG, the fonts, and the metadata given,
 // so the same document always gives the same bytes.
 package pdfa
@@ -20,6 +23,7 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,6 +190,37 @@ var translate = regexp.MustCompile(`^\s*translate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.
 type page struct {
 	w, h    float64
 	content bytes.Buffer
+	marks   []mark // marked content, by its ID on the page
+}
+
+// mark is one tagged run of a page's content: a structure element with its
+// standard type and, for an image, its text alternative.
+type mark struct{ tag, alt string }
+
+// tagged writes what draw writes as one structure element. Content inside
+// an image belongs to the image.
+func (w *writer) tagged(p *page, m mark, draw func() error) error {
+	if w.inFigure {
+		return draw()
+	}
+	fmt.Fprintf(&p.content, "/%s << /MCID %d >> BDC\n", m.tag, len(p.marks))
+	p.marks = append(p.marks, m)
+	w.inFigure = m.tag == "Figure"
+	err := draw()
+	w.inFigure = false
+	p.content.WriteString("EMC\n")
+	return err
+}
+
+// textTag is a text element's standard structure type.
+func textTag(n *node) string {
+	if n.attr["role"] == "heading" {
+		if l, err := strconv.Atoi(n.attr["aria-level"]); err == nil && l >= 1 && l <= 6 {
+			return "H" + strconv.Itoa(l)
+		}
+		return "H1"
+	}
+	return "P"
 }
 
 type writer struct {
@@ -194,6 +229,8 @@ type writer struct {
 	used  map[*Font]map[uint16]bool
 	pages []*page
 	title string
+	// inFigure is set while an image's content is drawn.
+	inFigure bool
 }
 
 func f2(v float64) string {
@@ -245,6 +282,27 @@ func paint(b *bytes.Buffer, s style, defaultFill bool) string {
 }
 
 func (w *writer) draw(p *page, n *node, inherited style, dx, dy float64) error {
+	switch n.name {
+	case "g":
+		if alt := n.attr["aria-label"]; n.attr["role"] == "img" && alt != "" {
+			return w.tagged(p, mark{"Figure", alt}, func() error { return w.drawNode(p, n, inherited, dx, dy) })
+		}
+	case "text":
+		if slices.ContainsFunc(n.children, func(c *node) bool { return strings.TrimSpace(c.text) != "" }) {
+			return w.tagged(p, mark{tag: textTag(n)}, func() error { return w.drawNode(p, n, inherited, dx, dy) })
+		}
+	case "rect", "line", "circle", "path":
+		if !w.inFigure {
+			p.content.WriteString("/Artifact BMC\n")
+			err := w.drawNode(p, n, inherited, dx, dy)
+			p.content.WriteString("EMC\n")
+			return err
+		}
+	}
+	return w.drawNode(p, n, inherited, dx, dy)
+}
+
+func (w *writer) drawNode(p *page, n *node, inherited style, dx, dy float64) error {
 	s := computed(n, inherited, w.rules)
 	if s["display"] == "none" || s["visibility"] == "hidden" {
 		return nil
@@ -312,8 +370,8 @@ func (w *writer) draw(p *page, n *node, inherited style, dx, dy float64) error {
 			w.title = strings.TrimSpace(n.text)
 		}
 	case "style", "desc", "metadata", "defs":
-	default:
-		// foreignObject and the like belong to fillable forms, not documents.
+	default: // an archival copy never leaves out part of the document unsaid
+		return fmt.Errorf("pdfa: element %q is not supported", n.name)
 	}
 	return nil
 }
@@ -335,27 +393,20 @@ func pathOps(d string, dx, dy float64) (string, error) {
 			if cmd == 'Z' || cmd == 'z' {
 				b.WriteString("h\n")
 				x, y = sx, sy
+			} else if i >= len(toks) || toks[i][0] >= 'A' {
+				return "", fmt.Errorf("pdfa: path %q is cut short", d)
 			}
 			continue
 		}
-		arg := func() (float64, error) {
-			if i >= len(toks) || toks[i][0] >= 'A' {
-				return 0, fmt.Errorf("pdfa: path %q is cut short", d)
-			}
-			v := number(toks[i])
-			i++
-			return v, nil
-		}
+		first := number(toks[i])
+		i++
 		switch cmd {
 		case 'M', 'm', 'L', 'l':
-			nx, err := arg()
-			if err != nil {
-				return "", err
+			if i >= len(toks) || toks[i][0] >= 'A' {
+				return "", fmt.Errorf("pdfa: path %q is cut short", d)
 			}
-			ny, err := arg()
-			if err != nil {
-				return "", err
-			}
+			nx, ny := first, number(toks[i])
+			i++
 			if cmd == 'm' || cmd == 'l' {
 				nx, ny = x+nx, y+ny
 			}
@@ -373,24 +424,16 @@ func pathOps(d string, dx, dy float64) (string, error) {
 			}
 			fmt.Fprintf(&b, "%s %s %s\n", f2(dx+x), f2(dy+y), op)
 		case 'H', 'h':
-			v, err := arg()
-			if err != nil {
-				return "", err
-			}
 			if cmd == 'h' {
-				v += x
+				first += x
 			}
-			x = v
+			x = first
 			fmt.Fprintf(&b, "%s %s l\n", f2(dx+x), f2(dy+y))
 		case 'V', 'v':
-			v, err := arg()
-			if err != nil {
-				return "", err
-			}
 			if cmd == 'v' {
-				v += y
+				first += y
 			}
-			y = v
+			y = first
 			fmt.Fprintf(&b, "%s %s l\n", f2(dx+x), f2(dy+y))
 		default:
 			return "", fmt.Errorf("pdfa: path command %q is not supported", t)
@@ -405,7 +448,7 @@ func (w *writer) text(p *page, n *node, s style, dx, dy float64) error {
 	x, y := number(n.attr["x"]), number(n.attr["y"])
 	runs := n.children
 	b := &p.content
-	for _, r := range runs {
+	for i, r := range runs {
 		rs := s
 		content := r.text
 		if r.name == "tspan" {
@@ -417,8 +460,10 @@ func (w *writer) text(p *page, n *node, s style, dx, dy float64) error {
 				y = number(v)
 			}
 			y += number(r.attr["dy"])
-		} else if r.name != "#run" {
+		} else if r.name == "title" || r.name == "desc" {
 			continue
+		} else if r.name != "#run" {
+			return fmt.Errorf("pdfa: element %q inside text is not supported", r.name)
 		}
 		content = strings.Join(strings.Fields(content), " ")
 		if content == "" {
@@ -448,6 +493,11 @@ func (w *writer) text(p *page, n *node, s style, dx, dy float64) error {
 		}
 		if w.used[ft] == nil {
 			w.used[ft] = map[uint16]bool{}
+		}
+		// Keep the space that ends a line, so the words on either side of the
+		// break stay apart when the text is read aloud or copied.
+		if i < len(runs)-1 && strings.TrimRight(r.text, " \n\t") != r.text {
+			content += " "
 		}
 		var hexText strings.Builder
 		for _, ch := range content {
@@ -620,8 +670,9 @@ func (w *writer) file(meta Meta) ([]byte, error) {
 		pageIDs[i], contentIDs[i] = d.reserve(), d.reserve()
 		kids = append(kids, fmt.Sprintf("%d 0 R", pageIDs[i]))
 	}
-	d.object(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R /Metadata %d 0 R /OutputIntents [%d 0 R] /Lang %s /ViewerPreferences << /DisplayDocTitle true >> >>",
-		pagesID, metaID, intentID, pdfString(meta.Language)))
+	tree := w.structure(d, pageIDs)
+	d.object(catalog, fmt.Sprintf("<< /Type /Catalog /MarkInfo << /Marked true >> /StructTreeRoot %d 0 R /Pages %d 0 R /Metadata %d 0 R /OutputIntents [%d 0 R] /Lang %s /ViewerPreferences << /DisplayDocTitle true >> >>",
+		tree, pagesID, metaID, intentID, pdfString(meta.Language)))
 	d.object(pagesID, fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(w.pages)))
 	d.stream(metaID, "/Type /Metadata /Subtype /XML", []byte(xmp(meta)), false)
 	d.object(intentID, fmt.Sprintf("<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB IEC61966-2.1) /Info (sRGB IEC61966-2.1) /RegistryName (http://www.color.org) /DestOutputProfile %d 0 R >>", iccID))
@@ -634,8 +685,8 @@ func (w *writer) file(meta Meta) ([]byte, error) {
 		}
 	}
 	for i, p := range w.pages {
-		d.object(pageIDs[i], fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /Font << %s >> >> /Contents %d 0 R >>",
-			pagesID, f2(p.w), f2(p.h), strings.Join(fontRes, " "), contentIDs[i]))
+		d.object(pageIDs[i], fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /Font << %s >> >> /Contents %d 0 R /StructParents %d /Tabs /S >>",
+			pagesID, f2(p.w), f2(p.h), strings.Join(fontRes, " "), contentIDs[i], i))
 		d.stream(contentIDs[i], "", p.content.Bytes(), true)
 	}
 	xref := d.buf.Len()
@@ -647,6 +698,32 @@ func (w *writer) file(meta Meta) ([]byte, error) {
 	id := hex.EncodeToString(sum[:16])
 	fmt.Fprintf(&d.buf, "trailer\n<< /Size %d /Root %d 0 R /ID [<%s> <%s>] >>\nstartxref\n%d\n%%%%EOF\n", len(d.offsets)+1, catalog, id, id, xref)
 	return d.buf.Bytes(), nil
+}
+
+// structure writes the structure tree, one element for each mark in reading
+// order, and returns the tree root's object number. The parent tree leads
+// from a page's marked content back to its elements.
+func (w *writer) structure(d *pdf, pageIDs []int) int {
+	root, doc, parents := d.reserve(), d.reserve(), d.reserve()
+	var all, nums []string
+	for i, p := range w.pages {
+		var refs []string
+		for id, m := range p.marks {
+			alt := ""
+			if m.alt != "" {
+				alt = " /Alt " + pdfString(m.alt)
+			}
+			e := d.reserve()
+			d.object(e, fmt.Sprintf("<< /Type /StructElem /S /%s /P %d 0 R /Pg %d 0 R /K %d%s >>", m.tag, doc, pageIDs[i], id, alt))
+			refs = append(refs, fmt.Sprintf("%d 0 R", e))
+		}
+		all = append(all, refs...)
+		nums = append(nums, fmt.Sprintf("%d [%s]", i, strings.Join(refs, " ")))
+	}
+	d.object(root, fmt.Sprintf("<< /Type /StructTreeRoot /K %d 0 R /ParentTree %d 0 R /ParentTreeNextKey %d >>", doc, parents, len(w.pages)))
+	d.object(doc, fmt.Sprintf("<< /Type /StructElem /S /Document /P %d 0 R /K [%s] >>", root, strings.Join(all, " ")))
+	d.object(parents, fmt.Sprintf("<< /Nums [%s] >>", strings.Join(nums, " ")))
+	return root
 }
 
 // embed writes a font as a Type 0 font over a CIDFontType2 with Identity

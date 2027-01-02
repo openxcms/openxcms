@@ -73,6 +73,7 @@ var tableRules = func() map[string]tableRule {
 		"case_type_version":  {where: allRows},
 		"app_group":          {where: allRows},
 		"group_role":         {where: allRows},
+		"workspace_role":     {where: allRows},
 		"app_user":           {where: allRows, withheld: []string{"oidc_issuer", "oidc_subject", "email"}},
 		"user_role":          {where: mine},
 		"user_group":         {where: mine},
@@ -125,7 +126,7 @@ var tableRules = func() map[string]tableRule {
 	for _, name := range []string{"court_case", "case_caption", "case_number", "case_participation", "appearance", "judicial_assignment",
 		"deadline", "task", "disclosure_restriction", "service_record", "gc_appointment",
 		"civil_judgment", "civil_judgment_debtor", "civil_judgment_payment", "civil_service", "civil_writ",
-		"criminal_count", "criminal_count_change", "criminal_plea", "criminal_sentence", "criminal_arrest", "criminal_excluded_time"} {
+		"criminal_count", "criminal_count_change", "criminal_plea", "criminal_sentence", "criminal_arrest", "criminal_excluded_time", "case_standing"} {
 		m[name] = tableRule{object: "court_case", where: ofOpenCase}
 	}
 	m["court_case"] = tableRule{object: "court_case", where: ofOpenCase, withheld: []string{"fields"}} // the same answers as an event's outcome
@@ -134,7 +135,7 @@ var tableRules = func() map[string]tableRule {
 		m[name] = tableRule{where: allRows}
 	}
 	// The engine's own records and the audit trail give no rows to anyone.
-	for _, name := range []string{"audit_entry", "command_receipt", "outbox", "partition_fence", "public_projection_state", "schema_migration"} {
+	for _, name := range []string{"audit_entry", "command_receipt", "outbox", "partition_fence", "public_projection_state", "schema_migration", "access_change"} {
 		m[name] = tableRule{}
 	}
 	return m

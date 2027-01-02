@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -142,7 +143,7 @@ func (w *worker) open(ctx context.Context, env *processor.Env) (any, string, err
 // openCase opens a case with a creating event under the version of the
 // case type in effect on the court's today.
 func (w *worker) openCase(ctx context.Context, env *processor.Env, caseID uuid.UUID, courtCode, caseType string, in eventInput, number string) (any, string, error) {
-	if in.Caption == "" || len(in.Caption) > 500 {
+	if in.Caption == "" || utf8.RuneCountInString(in.Caption) > 500 {
 		return reject("The case needs a caption of at most 500 characters.")
 	}
 	var exists bool
@@ -305,7 +306,7 @@ func (w *worker) apply(ctx context.Context, env *processor.Env, a applyArgs) (an
 		return nil, "", err
 	}
 	if err := w.participants(ctx, env, a, out); err != nil {
-		return nil, "", err
+		return rejection(err) // a person who is not on record is the caller's to correct, not a failure to retry
 	}
 	for _, d := range out.Docket {
 		var n int
@@ -385,7 +386,7 @@ func (w *worker) apply(ctx context.Context, env *processor.Env, a applyArgs) (an
 		if len(out.Docket) > 0 {
 			text = out.Docket[0].Text
 		}
-		if err := sendNotices(ctx, env, a.caseID, eventID, n.Purpose, n.Audience, doc, text, a.today); err != nil {
+		if err := sendNotices(ctx, env, a.caseID, eventID, n.Purpose, n.Audience, nil, doc, text, a.today); err != nil {
 			return nil, "", err
 		}
 	}
@@ -458,6 +459,13 @@ func (w *worker) participants(ctx context.Context, env *processor.Env, a applyAr
 		case partyOf[p.ID] != "":
 			if party, err = uuid.Parse(partyOf[p.ID]); err != nil {
 				return &engine.Rejection{Code: "invalid_input", Message: "A participant's partyId is not valid."}
+			}
+			var known bool
+			if err := env.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM party WHERE party_id = $1)`, party).Scan(&known); err != nil {
+				return err
+			}
+			if !known {
+				return &engine.Rejection{Code: "invalid_input", Message: "A participant's partyId names no person on record."}
 			}
 		default:
 			party = uuid.New()

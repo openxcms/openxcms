@@ -42,13 +42,17 @@ async function request(path, body, signal) {
 const loadCatalog = signal => request("data/catalog?lang=" + lang, null, signal);
 const warehouse = id => catalog.warehouse.includes(id);
 
-function layout(item) {
-  const spec = catalog.reports[item.id];
-  return {id: item.id, template: item.id, name: item.label, mode: "dashboard", revision: 0,
+// A built-in report as last published, or as it was delivered.
+function layout(item, standard = false) {
+  const spec = catalog.reports[item.id], changed = !standard && catalog.originals.find(o => o.id === item.id);
+  if (changed) return {...changed,name:item.label};
+  return {canEdit:true, id: item.id, template: item.id, name: item.label, mode: "dashboard", revision: 0,
     figures: spec.stats.map(f => f.value), charts: (spec.charts || []).map(c => c.items),
     columns: spec.listing.columns.map(c => c.value), viewRoles: [], editRoles: []};
 }
+const builtIn = report => report.id === report.template;
 function status(copy) {
+  if (builtIn(copy)) return messages.modified;
   if (!copy.owner) return copy.canEdit ? messages.editor : messages.readOnly;
   return copy.viewRoles.length + copy.editRoles.length ? messages.mine + " · " + messages.shared : messages.private;
 }
@@ -64,12 +68,13 @@ function integrationTitle(id) {
 
 function newDefinition(extract, signal, service, template = "", draftName = "", design = {}, page) {
   const item = catalog.items.find(i => i.id === template);
-  const report = item ? layout(item) : {template,sql:design.sql,design,name:"",columns:[],figures:[],charts:[],mode:"dashboard"};
+  const report = item ? layout(item,true) : {template,sql:design.sql,design:design.name ? design : undefined,name:"",columns:[],figures:[],charts:[],mode:"dashboard"};
   report.adminCreate = !service;
   report.page = page;
+  report.chosen = design.chosen;
   if (page?.published?.source === template) report.sql = page.published.sql;
   if (extract) Object.assign(report,{integration:service || "@custom",mode:"listing",figures:[],charts:[]});
-  editor(report,catalog.reports[template] || {listing:{columns:[]},stats:[]},true,report.mode,signal,true,draftName);
+  return editor(report,catalog.reports[template] || {listing:{columns:[]},stats:[]},true,report.mode,signal,true,draftName);
 }
 
 function tile(report) {
@@ -202,7 +207,7 @@ function dashboard(panel, report, spec, data) {
       series.forEach((s,i) => {
         const metric = el("div",null,"metric");
         const bar = svg("svg", {viewBox:"0 0 100 1",preserveAspectRatio:"none","aria-hidden":true});
-        bar.append(svg("rect",{width:100*(p[s.value] || 0)/max,height:1,fill:["#89b8ff","#67d8bb","#ffcd80"][i]}));
+        bar.append(svg("rect",{width:100*(p[s.value] || 0)/max,height:1,class:"bar-"+i}));
         const value = format(p[s.value], chart.format || "number") || "—";
         metric.append(bar,el("span",s.label ? s.label + " " + value : value));
         plot.append(metric);
@@ -250,7 +255,7 @@ async function download(report, columns, notice, signal) {
   try {
     const fresh = await loadCatalog(signal);
     if (fresh.userId !== catalog.userId || (report.revision &&
-        !fresh.copies.some(c => c.id === report.id && c.revision === report.revision))) {
+        ![...fresh.copies,...fresh.originals].some(c => c.id === report.id && c.revision === report.revision))) {
       await route();
       return;
     }
@@ -283,7 +288,7 @@ function similarTo(report, sql) {
     ({id:(c.integration ? "outgoing/" : "")+c.id,name:c.name,sql:c.sql || catalog.queries[c.template] || "SELECT * FROM "+c.template,self:c.id === report.id}));
   const built = report.integration ?
     catalog.integrations.filter(i => i.sql).map(i => ({id:"outgoing/"+i.id,name:i.title,sql:i.sql,self:!!report.page && i.id === report.integration})) :
-    catalog.items.map(i => ({id:i.id,name:i.label,sql:catalog.queries[i.id] || "SELECT * FROM "+i.id,self:i.id === report.id}));
+    catalog.items.map(i => ({id:i.id,name:i.label,sql:layout(i).sql || catalog.queries[i.id] || "SELECT * FROM "+i.id,self:i.id === report.id}));
   const others = [...built,...saved].filter(o => !o.self).map(o => ({...o,...reads(o.sql)}));
   const mine = reads(sql);
   function overlap(key) {
@@ -347,7 +352,7 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
   const page = report.page, host = page?.panel || main;
   host.replaceChildren();
   const extract = report.integration;
-  if (!page) heading(report.adminCreate ? (extract ? messages.newIntegration : messages.newReport) : extract ? integrationTitle(extract) : clone ? messages.copyTitle : messages.editTitle);
+  if (!page) heading(report.adminCreate ? (extract ? messages.newIntegration : messages.newReport) : report.name);
   const form = el("form");
   const name = el("input");
   name.type = "text";
@@ -369,13 +374,13 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
   for (const item of catalog.items) source.append(option(item.id,item.label,item.id === report.template));
   source.disabled = !fresh;
   // Choosing a source starts a new query, or opens a saved design.
-  function choose(table,design) {
+  function choose(table,design = {}) {
     if (report.template && !confirm(messages.changeSource)) {
       source.value = report.template;
       return;
     }
     const choice = $("new-service")?.value;
-    newDefinition(!!extract,navigation.signal,report.adminCreate ? undefined : extract,table,design?.name ?? name.value,design,page);
+    newDefinition(!!extract,navigation.signal,report.adminCreate ? undefined : extract,table,design.name ?? name.value,{...design,chosen:true},page);
     if (choice) $("new-service").value = choice;
     $(source.id).focus();
   }
@@ -426,7 +431,10 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
   configure.disabled = !report.template;
   if (!page?.publish) toolbar.append(configure);
   form.append(toolbar);
-  settings.append(nameLabel,el("p",messages.noPersonal,"muted"),el("p",extract ? messages.extractQueryHelp : messages.queryHelp,"muted"));
+  // Publishing a built-in report changes it for everyone, under its own name.
+  const original = !clone && builtIn(report);
+  if (!original) settings.append(nameLabel,el("p",messages.noPersonal,"muted"));
+  settings.append(el("p",extract ? messages.extractQueryHelp : messages.queryHelp,"muted"));
   const initial = el("select");
   if (!extract && !physical) {
     initial.id = "mode";
@@ -456,6 +464,8 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
   settings.append(fields);
   form.append(settings);
   // The first ticked column, or SQL that reads another table, sets the source.
+  // A clone's unsaved work never turns up in the report it was cloned from.
+  if (clone && !fresh) report = {...report,draft:"clone/"+report.id};
   const query = queryEditor(form,report,spec,signal,table => {
     if (!physical) return;
     report.template = source.value = table;
@@ -499,7 +509,7 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
   const notice = el("p",null,"muted");
   notice.setAttribute("role","status");
   const actions = el("div",null,"actions");
-  const submitLabel = physical ? messages.save : extract ? messages.saveExtract : report.adminCreate ? messages.saveReport : clone ? messages.create : messages.save;
+  const submitLabel = physical ? messages.save : extract ? messages.saveExtract : report.adminCreate ? messages.saveReport : clone ? messages.create : messages.publishReport;
   const submit = el("button",submitLabel,"control primary");
   submit.type = "submit";
   submit.id = "save";
@@ -515,6 +525,14 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
   if (!page) { if (fresh) source.focus(); else configure.focus(); }
   query.start();
   if (!fresh) clean = settled();
+  if (!report.chosen) request("data/drafts?"+new URLSearchParams({key:query.draftKey}),null,signal).then(body => {
+    if (!body || changed()) return;
+    // A new definition's draft also knows which source it began from.
+    if (fresh && body.template && body.template !== report.template) {
+      if (![...source.options].some(o => o.value === body.template)) return;
+      newDefinition(!!extract,navigation.signal,report.adminCreate ? undefined : extract,body.template,"",{chosen:true},page).restore(body);
+    } else query.restore(body);
+  }).catch(() => {}); // no draft to bring back
   for (const type of ["input","change","edited","click"]) form.addEventListener(type,relabel);
   relabel();
   let last, requestId;
@@ -527,7 +545,10 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
       error.textContent = "";
       try {
         if (!await query.check() || body.sql !== query.text) error.textContent = messages.queryError;
-        else notice.textContent = await page.publish(body,error);
+        else {
+          notice.textContent = await page.publish(body,error);
+          if (page.published?.sql === body.sql) await query.clearDraft();
+        }
       } catch { if (!signal.aborted) error.textContent = messages.failed; }
       relabel();
       return;
@@ -546,16 +567,19 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
       try {
         if (!await query.check() || design.sql!==query.text) { error.textContent = messages.queryError; return; }
         await request("data/designs",design,signal);
+        await query.clearDraft();
         location.hash = "";
       } catch (status) {
         error.textContent = status===409 ? messages.conflict : messages.failed;
       } finally { submit.disabled = false; }
       return;
     }
-    const data = new FormData(form);
-    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:$("new-service")?.value || extract,sql:query.text,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
+    const data = new FormData(form), text = query.text;
+    const body = {schedule:schedule(),adminCreate:report.adminCreate,integration:$("new-service")?.value || extract,sql:text,backlinks:[...query.links],name:name.value.trim(),mode:extract ? "listing" : initial.value,revision:report.revision,
       figures:data.getAll("figures"),charts:data.getAll("charts"),columns:data.getAll("columns"),
       viewRoles:report.viewRoles,editRoles:report.editRoles};
+    // The standard query is kept by not storing one.
+    if (original && body.sql === catalog.queries[report.template]) body.sql = "";
     // A query of expressions alone keeps every listing column in its layout.
     if (body.sql.trim() && !body.columns.length) body.columns = spec.listing.columns.map(c => c.value);
     if (!body.name || (clone && body.name === report.name)) {
@@ -576,13 +600,14 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
     if (content !== last) requestId = crypto.randomUUID();
     last = content;
     submit.disabled = true;
-    if (!await query.check() || query.text !== body.sql) {
+    if (!await query.check() || query.text !== text) {
       submit.disabled = false;
       error.textContent = messages.queryError;
       return;
     }
     try {
       const saved = await request("data/" + report.id + (clone ? "/clone" : ""), {...body,requestId},signal);
+      await query.clearDraft();
       if (page) await page.saved();
       else if (clone) location.hash = saved.id;
       else await route();
@@ -591,6 +616,7 @@ function editor(report, spec, clone, mode, signal, fresh = false, draftName = ""
       submit.disabled = false;
     }
   };
+  return query;
 }
 
 async function detail(report, signal) {
@@ -607,7 +633,7 @@ async function detail(report, signal) {
   main.append(el("p",spec.description));
   if (report.revision) {
     const title = catalog.items.find(i => i.id === report.template).label;
-    main.append(el("p",[title,status(report),messages.rev + " " + report.revision].join(" · "),"muted"));
+    main.append(el("p",[...(builtIn(report) ? [] : [title]),status(report),messages.rev + " " + report.revision].join(" · "),"muted"));
   }
   if (report.schedule) {
     const info = [messages[report.schedule.method],messages[report.schedule.frequency]];
@@ -653,18 +679,18 @@ async function detail(report, signal) {
   }
   toolbar.append(button(messages.download,() => download(report,columns,notice,signal),"download"));
   toolbar.append(button(messages.clone,() => editor(report,spec,true,mode,signal),"clone"));
-  toolbar.append(button(messages.sql,() => {
-    editor(report,spec,!report.canEdit,mode,signal);
+  if (report.canEdit) toolbar.append(button(messages.modify,() => {
+    editor(report,spec,false,report.mode,signal);
     $("sqlstmt").focus();
   },"query"));
-  if (report.canEdit) toolbar.append(button(messages.edit,() => editor(report,spec,false,report.mode,signal),"edit"));
+  if (report.canEdit && !builtIn(report)) toolbar.append(button(messages.edit,() => editor(report,spec,false,report.mode,signal),"edit"));
   main.append(el("p",meta.join(" · "),"muted"),toolbar,notice,panel);
   show(mode);
 }
 
-async function route() {
+async function route(again) {
   const at = integrationAddress(location.hash.slice(1));
-  if (at && integrationOpen?.key === at.key && integrationOpen.root.isConnected) return integrationOpen.show(at.tab);
+  if (again !== true && at && integrationOpen?.key === at.key && integrationOpen.root.isConnected) return integrationOpen.show(at.tab);
   integrationOpen = null;
   navigation?.abort();
   navigation = new AbortController();
@@ -710,6 +736,11 @@ async function start() {
   messages = (await (await fetch("messages.json")).json())[lang];
   $("language").textContent = messages.language;
   $("language").onclick = () => { location.search = "?lang=" + (lang === "en" ? "es" : "en"); };
+  const theme = $("theme"), dark = () => document.documentElement.dataset.theme !== "light";
+  const name = () => { theme.textContent = dark() ? messages.lightTheme : messages.darkTheme; };
+  theme.onclick = () => setTheme(dark() ? "light" : "dark");
+  document.addEventListener("openxcms:theme",name);
+  name();
   $("areas").setAttribute("aria-label",messages.areas);
   $("area-data").textContent = messages.brand;
   $("area-docs").textContent = messages.docs;

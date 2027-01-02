@@ -18,7 +18,7 @@ import (
 	"openxcms/internal/testenv"
 )
 
-func TestMain(m *testing.M) { testenv.Main(m) }
+func TestMain(m *testing.M) { testenv.MainThen(m, reportLost) }
 
 func connect(t *testing.T) (*pgx.Conn, context.Context) {
 	t.Helper()
@@ -110,7 +110,7 @@ func TestMigrationsAndDevSeed(t *testing.T) {
 	apply(t, ctx, conn, "primary")
 	apply(t, ctx, conn, "dev-seed")
 
-	for table, want := range map[string]int{"app_user": 12, "app_group": 5, "user_group": 6, "group_role": 4, "court": 1, "message": 2, "user_permission": 2, "user_role": 11} {
+	for table, want := range map[string]int{"app_user": 23, "app_group": 5, "user_group": 6, "group_role": 4, "court": 1, "message": 2, "user_permission": 2, "user_role": 11} {
 		var n int
 		if err := conn.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
 			t.Fatal(err)

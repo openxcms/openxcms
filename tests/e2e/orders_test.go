@@ -45,6 +45,13 @@ func TestSignOrderPageAndPaymentDialog(t *testing.T) {
 	eventually(t, judge, "the draft message", `document.querySelector('#packet-GC-ORDER-PACKET').textContent.includes('draft could not be loaded')`, 3*time.Second)
 	axeScan(t, judge, "order page", "#packet-GC-ORDER-PACKET")
 
+	// An order on a motion is stamped with the ruling, which is required.
+	run(t, judge, chromedp.Navigate("about:blank"), chromedp.Navigate(base+"/workspace/orders/#packet=RULING-ORDER-PACKET&case.id="+caseID+"&case.number=GC-2027-000001"),
+		chromedp.WaitVisible(`#stamp-RULING-ORDER-PACKET`, chromedp.ByQuery))
+	run(t, judge, chromedp.Evaluate(`document.querySelector('#packet-RULING-ORDER-PACKET button.submit').click()`, nil))
+	eventually(t, judge, "a ruling is asked for", `document.querySelector('#packet-RULING-ORDER-PACKET .errors').textContent.includes('Choose the ruling')`, 3*time.Second)
+	axeScan(t, judge, "ruling order page", "#packet-RULING-ORDER-PACKET")
+
 	// The clerk's payment dialog, including its field labels, on an account with a balance.
 	openView(t, clerk, "payments")
 	eventually(t, clerk, "accounts listed", `!!document.querySelector('#pane-payments-list .row[data-id="a-3"]')`, 3*time.Second)

@@ -329,14 +329,14 @@ func TestConservatorsAccountIsReviewedThenAccepted(t *testing.T) {
 		chromedp.SendKeys(field("case_number"), number, chromedp.ByQuery),
 		chromedp.SendKeys(field("protected_person"), respondee, chromedp.ByQuery),
 		chromedp.SendKeys(field("beginning_balance"), "10000", chromedp.ByQuery),
-		chromedp.SendKeys(field("receipts"), "2500.50", chromedp.ByQuery),
+		chromedp.SendKeys(field("receipts"), "200.50", chromedp.ByQuery),
 		chromedp.SendKeys(field("disbursements"), "1200.25", chromedp.ByQuery),
-		chromedp.SendKeys(field("ending_balance"), "11300.00", chromedp.ByQuery),
+		chromedp.SendKeys(field("ending_balance"), "9000.00", chromedp.ByQuery),
 		chromedp.Evaluate(fmt.Sprintf(fillPacket, packet), nil),
 		chromedp.Click(`#packet-`+packet+` .submit`, chromedp.ByQuery),
 	)
 	eventually(t, filer, "imbalance explained", fmt.Sprintf(`document.querySelector('#packet-%s .errors').textContent.includes('must equal the beginning balance')`, packet), 5*time.Second)
-	run(t, filer, chromedp.Evaluate(`document.querySelector('`+field("ending_balance")+`').select()`, nil), chromedp.SendKeys(field("ending_balance"), "11300.25", chromedp.ByQuery))
+	run(t, filer, chromedp.Evaluate(`document.querySelector('`+field("ending_balance")+`').select()`, nil), chromedp.SendKeys(field("ending_balance"), "9000.25", chromedp.ByQuery))
 	receipt := submitPacket(t, filer, packet)
 
 	// The clerk cannot accept it before the examiner's review.
@@ -348,6 +348,15 @@ func TestConservatorsAccountIsReviewedThenAccepted(t *testing.T) {
 	// The examiner asks the filer a question, then recommends approval.
 	examiner := browser(t, base, danielID)
 	openQueueTask(t, examiner, "accountings", "w-2")
+	// The figures raise a concern, which the examiner clears with a reason.
+	eventually(t, examiner, "a concern", paneHas(taskPane, "Payments ($1200.25) are more than receipts ($200.50)"), 3*time.Second)
+	run(t, examiner, clickCommand(queueBar+`[data-command="concern.clear"]`), chromedp.WaitVisible(`.dialog-form [name="concern"]`, chromedp.ByQuery))
+	axeScan(t, examiner, "clear a concern", ".dialog")
+	run(t, examiner,
+		chromedp.Evaluate(`(() => { const s = document.querySelector('.dialog-form [name="concern"]'); if (!s.value) s.value = [...s.options].find(o => o.value).value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`, nil),
+		chromedp.SendKeys(`.dialog-form [name="reason"]`, "Fictional: explained in the attachment.", chromedp.ByQuery),
+		chromedp.SendKeys(`.dialog .btn.primary`, "\r", chromedp.ByQuery))
+	eventually(t, clerk, "cleared, for the clerk too", paneHas(taskPane, "Fictional: explained in the attachment."), 8*time.Second)
 	if cmds := barCommands(t, examiner, queueBar); !strings.Contains(cmds, "review.recommend") || strings.Contains(cmds, "filing.accept") {
 		t.Fatalf("examiner queue bar %s", cmds)
 	}

@@ -157,6 +157,9 @@ func TestFilingIntakeFamily(t *testing.T) {
 		account.Forms[i].Values["case_number"] = forms.Value{Text: "gc-cons-estate-2027-000001"}
 		account.Forms[i].Values["period_start"] = forms.Value{Text: "2027-03-15"}
 		account.Forms[i].Values["period_end"] = forms.Value{Text: "2027-10-31"}
+		for k, v := range map[string]string{"beginning_balance": "10000", "receipts": "100", "disbursements": "300", "ending_balance": "9800", "assets": "Savings"} {
+			account.Forms[i].Values[k] = forms.Value{Text: v}
+		}
 	}
 	bad := wp.packet(t, "GC-ACCOUNT-PACKET")
 	for i := range bad.Forms {
@@ -196,6 +199,37 @@ func TestFilingIntakeFamily(t *testing.T) {
 		t.Fatalf("account %v", ev)
 	}
 	acct := "filing-" + ev["filingId"].(string)
+	// The figures show the examiner a concern, cleared with a reason that
+	// everyone who may see the filing can read.
+	concerns := func(c *apiClient, key string) map[string]string {
+		t.Helper()
+		var d map[string]any
+		c.do("GET", "/tasks/"+acct, "", nil, &d)
+		out := map[string]string{}
+		list, _ := d[key].([]any)
+		for _, x := range list {
+			m := x.(map[string]any)
+			out[m["code"].(string)], _ = m["reason"].(string)
+		}
+		return out
+	}
+	if got := concerns(examiner, "concerns"); len(got) != 1 {
+		t.Fatalf("concerns %v", got)
+	} else if _, ok := got["paid_over_received"]; !ok {
+		t.Fatalf("concerns %v", got)
+	}
+	if ev := run(examiner, on("concern.clear", "cc0", acct, map[string]any{"concern": "paid_over_received"})); ev["outcome"] != "rejected" {
+		t.Errorf("cleared without a reason: %v", ev)
+	}
+	if ev := run(filer, on("concern.clear", "cc-filer", acct, map[string]any{"concern": "paid_over_received", "reason": "Fictional."})); ev["outcome"] != "rejected" {
+		t.Errorf("the filer cleared a concern: %v", ev)
+	}
+	if ev := run(examiner, on("concern.clear", "cc1", acct, map[string]any{"concern": "paid_over_received", "reason": "Fictional: planned roof repair."})); ev["outcome"] != "committed" {
+		t.Fatalf("clear: %v", ev)
+	}
+	if got := concerns(clerk, "clearedConcerns"); got["paid_over_received"] != "Fictional: planned roof repair." || len(concerns(clerk, "concerns")) != 0 {
+		t.Errorf("cleared %v", got)
+	}
 	if ev := run(clerk, on("filing.accept", "acct-a0", acct, nil)); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), "examiner") {
 		t.Errorf("accept before review: %v", ev)
 	}

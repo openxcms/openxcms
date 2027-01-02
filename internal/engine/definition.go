@@ -85,6 +85,9 @@ type Field struct {
 	Items      string `yaml:"items,omitempty" json:"items,omitempty"`
 	Label      string `yaml:"label" json:"label"`
 	Validation string `yaml:"validation,omitempty" json:"validation,omitempty"`
+	// PublicSearch lets the public find a public case by this value, such as
+	// a citation number. The value itself is not published.
+	PublicSearch bool `yaml:"publicSearch,omitempty" json:"publicSearch,omitempty"`
 }
 
 type State struct {

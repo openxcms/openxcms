@@ -78,12 +78,14 @@ type signInput struct {
 	Packet string             `json:"packet"`
 	Lang   string             `json:"lang"`
 	Forms  []forms.FormValues `json:"forms"`
+	Stamp  string             `json:"stamp"`
 }
 
 // signOrder (order.sign, target { caseId }, input { packet, lang, forms })
 // signs an order for a case. Only a judicial officer of the case type may
 // sign. The case number, the judicial officer, and the date are the
-// court's, whatever the form said.
+// court's, whatever the form said. A packet whose court allows a stamp also
+// takes stamp, the ruling drawn above the signature.
 func (w *worker) signOrder(ctx context.Context, env *processor.Env) (any, string, error) {
 	var in signInput
 	if err := decode(env.Command.Body.Input, &in); err != nil {
@@ -113,6 +115,11 @@ func (w *worker) signOrder(ctx context.Context, env *processor.Env) (any, string
 	p, ok := w.cfg.Forms.Packet(in.Packet)
 	if !ok || p.Order == nil {
 		return reject("Choose an order to sign.")
+	}
+	if len(p.Order.Stamps) > 0 && !contains(p.Order.Stamps, in.Stamp) {
+		return reject("Choose the ruling to stamp on the order.")
+	} else if len(p.Order.Stamps) == 0 && in.Stamp != "" {
+		return reject("This order takes no stamp.")
 	}
 	sub := forms.Submission{Packet: in.Packet, Forms: in.Forms}
 	if _, errs := w.cfg.Forms.Check(sub); len(errs) > 0 {
@@ -182,12 +189,15 @@ func (w *worker) signOrder(ctx context.Context, env *processor.Env) (any, string
 	}
 	local := env.Now.In(loc)
 	doc := forms.NewCompleted(f, values, env.Command.ID.String())
-	doc.Signature = &forms.Signature{UserID: env.Command.Authority, Name: signer, Date: day.String(), Time: local.Format("3:04 PM MST"), At: env.Now.UTC().Format("2006-01-02T15:04:05Z07:00")}
+	doc.Signature = &forms.Signature{UserID: env.Command.Authority, Name: signer, Date: day.String(), Time: local.Format("3:04 PM MST"), At: env.Now.UTC().Format("2006-01-02T15:04:05Z07:00"), Stamp: in.Stamp}
 	dv, err := storeDocument(ctx, env, doc.Bytes(), forms.FormMediaType, doc.FileName(), nil, "")
 	if err != nil {
 		return nil, "", err
 	}
 	title := f.Title
+	if in.Stamp != "" {
+		title += ": " + forms.StampLabels[in.Stamp]
+	}
 	archival, err := w.archive(ctx, env, doc, dv, title+" ("+number+")")
 	if err != nil {
 		return nil, "", err

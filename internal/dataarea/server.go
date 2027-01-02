@@ -32,6 +32,23 @@ type Server struct {
 	catalog map[string]*Catalog
 }
 
+// MountPage serves the data area's page and its files.
+func MountPage(mux *http.ServeMux) {
+	files, _ := fs.Sub(web, "web")
+	mux.Handle("GET /data/", http.StripPrefix("/data", http.FileServerFS(files)))
+	// SQLite is WebAssembly, which only its own worker may compile. (As
+	// asm.js it overflowed the stack Firefox gives a worker.)
+	mux.HandleFunc("GET /data/query-worker.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'")
+		http.ServeFileFS(w, r, files, "query-worker.js")
+	})
+	mux.HandleFunc("GET /data/layout.js", binder.ServeLayout)
+	mux.HandleFunc("GET /data/styles.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write(binder.Styles())
+	})
+}
+
 // Mount serves the binder and its presentation metadata. MountResults adds
 // the results, which the workspace API computes for the same viewer.
 func Mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui string) error {
@@ -76,16 +93,12 @@ func mount(root *http.ServeMux, pool *pgxpool.Pool, auth configarea.Auth, ui str
 		go worker.Run(ctx)
 	}
 	mux := http.NewServeMux()
-	files, _ := fs.Sub(web, "web")
-	mux.Handle("GET /data/", http.StripPrefix("/data", http.FileServerFS(files)))
-	mux.HandleFunc("GET /data/layout.js", binder.ServeLayout)
-	mux.HandleFunc("GET /data/styles.css", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		w.Write(binder.Styles())
-	})
+	MountPage(mux)
 	mux.HandleFunc("GET "+path+"schema", s.admin(s.schema))
 	mux.HandleFunc("POST "+path+"designs", s.admin(s.saveDesign))
 	mux.HandleFunc("POST "+path+"attributes", s.admin(s.attribute))
+	mux.HandleFunc("GET "+path+"drafts", s.admin(s.draft))
+	mux.HandleFunc("POST "+path+"drafts", s.admin(s.saveDraft))
 	mux.HandleFunc("GET "+path+"catalog", s.admin(s.getCatalog))
 	mux.HandleFunc("GET "+path+"integrations/{id}/{direction}", s.admin(s.getIntegration))
 	mux.HandleFunc("POST "+path+"integrations/{id}/{direction}/{part}", s.admin(s.publish))
@@ -139,6 +152,11 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 		w.WriteHeader(503)
 		return
 	}
+	originals, err := s.originals(r.Context())
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
 	// Expose the service's identity and published query, never its
 	// connection settings.
 	rows, err := s.pool.Query(r.Context(), `SELECT item_id,title,summary,directions,coalesce(d.body->>'source',''),coalesce(d.body->>'sql','')
@@ -169,8 +187,9 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, v configarea
 		UserName     string        `json:"userName"`
 		UserTitle    string        `json:"userTitle"`
 		Copies       []Copy        `json:"copies"`
+		Originals    []Copy        `json:"originals"`
 		Integrations []integration `json:"integrations"`
-	}{methods, cat, v.UserID, v.Name, v.Title, copies, services})
+	}{methods, cat, v.UserID, v.Name, v.Title, copies, originals, services})
 }
 
 func (s *Server) write(clone bool) handler {

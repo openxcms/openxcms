@@ -18,12 +18,14 @@ import (
 	"syscall"
 	"time"
 
+	"openxcms/internal/access"
 	"openxcms/internal/accounts"
 	"openxcms/internal/casework"
 	"openxcms/internal/domain"
 	"openxcms/internal/domain/civil"
 	"openxcms/internal/domain/criminal"
 	"openxcms/internal/domain/guardianship"
+	"openxcms/internal/domain/standing"
 	"openxcms/internal/forms"
 	"openxcms/internal/intake"
 	"openxcms/internal/ledger"
@@ -109,10 +111,13 @@ func run(formsDir, calendarsDir, court string, retention time.Duration, log *slo
 	if err != nil {
 		return fmt.Errorf("archival PDF/A fonts: %w", err)
 	}
-	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}, civil.ServiceStore{}, civil.JudgmentStore{}, civil.WritStore{}, criminal.Store{}, criminal.ExcludedStore{}}, Calendars: casework.CalendarDir(calendarsDir), Forms: lib, Court: court,
+	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}, civil.ServiceStore{}, civil.JudgmentStore{}, civil.WritStore{}, criminal.Store{}, criminal.ExcludedStore{}, standing.Store{}}, Calendars: casework.CalendarDir(calendarsDir), Forms: lib, Court: court,
 		BreakGlassFor: breakGlassFor, Fees: fees, Fonts: fonts}) {
 		handlers[k] = h
 	}
+	// The senders' roles decide which of the workspace's commands commit
+	// (ADR 0014). User Admin's handlers check their own.
+	handlers = access.Enforce(handlers)
 	for k, h := range accounts.Handlers() {
 		handlers[k] = h
 	}

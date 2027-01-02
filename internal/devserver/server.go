@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"openxcms/internal/plaintext"
 	"openxcms/ui/caselists"
 	"regexp"
 	"slices"
@@ -74,6 +75,10 @@ type user struct {
 	// Permissions are the user's rights, such as "annotate": their own and
 	// those their role grants.
 	Permissions []string `json:"permissions,omitempty"`
+	// RoleDefinitions are the roles held that the court made in User Admin,
+	// as the API passes them on (devUserHeader).
+	RoleDefinitions map[string]uigen.Role `json:"roleDefinitions,omitempty"`
+	fromAPI         bool
 }
 
 type group struct {
@@ -133,6 +138,9 @@ type Server struct {
 	filings      []*filing
 	access       *accessCache // combined roles; nil without Config.Roles
 	filingByTask map[string]*filing
+	reminded     map[string]time.Time       // case → when its overdue deadline was last reminded of
+	cleared      map[string]clearedConcern  // "task/concern" → why it was cleared
+	pauses       map[string]taskPause       // "user/task" → until when that user set it aside
 	opened       map[string]map[string]bool // viewer → task ids they have opened: no longer new to them
 	filingSeq    int
 	uploads      *uploadSet // attachments staged before their filing (ADR 0020)
@@ -185,7 +193,7 @@ func New(cfg Config) (*Server, error) {
 		cfg: cfg, groups: seedGroups(), messages: seedMessages(),
 		requests: map[string]receipt{}, outcomes: map[string]commandResult{},
 		read: map[string]time.Time{}, noteSeen: map[string]bool{}, conns: map[string]map[*client]struct{}{},
-		filingByTask: map[string]*filing{}, opened: map[string]map[string]bool{}, caseSeq: map[string]int{}, cases: newCaseSet(), uploads: newUploadSet(),
+		filingByTask: map[string]*filing{}, opened: map[string]map[string]bool{}, pauses: map[string]taskPause{}, cleared: map[string]clearedConcern{}, reminded: map[string]time.Time{}, caseSeq: map[string]int{}, cases: newCaseSet(), uploads: newUploadSet(),
 		allRecords: newRecords(cfg.Data), sharedRecords: newRecords(cfg.Data.WithoutConfidential()),
 		public: cfg.Data.Public(devdata.DefaultPublicPolicy),
 	}
@@ -210,6 +218,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+api+"dev/users", s.handleUsers)
 	mux.HandleFunc("POST "+api+"dev/session", s.handleSession)
 	mux.HandleFunc("POST "+api+"auth/signout", s.handleSignOut)
+	// A development session does not end by itself, so there is no warning to give.
+	noEnd := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }
+	mux.HandleFunc("GET "+api+"auth/session", noEnd)
+	mux.HandleFunc("POST "+api+"auth/session", noEnd)
 	mux.HandleFunc("GET "+api+"conversations", s.handleConversations)
 	mux.HandleFunc("GET "+api+"conversations/{id}", s.handleConversation)
 	mux.HandleFunc("GET "+api+"search", s.handleSearch)
@@ -218,6 +230,9 @@ func (s *Server) Handler() http.Handler {
 	// Record reads leave out the fields the caller's roles cannot view.
 	mux.HandleFunc("GET "+api+"case-lists/{id}/cases", s.redacted("court_case", s.handleCaseList))
 	mux.HandleFunc("GET "+api+"cases/{id}", s.redacted("court_case", s.handleCase))
+	mux.HandleFunc("GET "+api+"cases/{id}/documents", s.handleCaseDocuments)
+	mux.HandleFunc("GET "+api+"deadline-lists", s.handleDeadlineLists)
+	mux.HandleFunc("GET "+api+"deadline-lists/{id}/cases", s.redacted("court_case", s.handleDeadlineList))
 	mux.HandleFunc("GET "+api+"party-lists", s.handlePartyLists)
 	mux.HandleFunc("GET "+api+"party-lists/{id}/parties", s.redacted("party", s.handlePartyList))
 	mux.HandleFunc("GET "+api+"parties/{id}", s.redacted("party", s.handleParty))
@@ -226,7 +241,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+api+"cases/{id}/history", s.handleHistory("court_case"))
 	mux.HandleFunc("GET "+api+"parties/{id}/history", s.handleHistory("party"))
 	mux.HandleFunc("GET "+api+"hearings/{id}", s.redacted("hearing", s.handleHearing))
-	mux.HandleFunc("GET "+api+"calendars/{id}/settings", s.redacted("hearing", s.handlePreview))
+	mux.HandleFunc("GET "+api+"calendars", s.handleCalendars)
+	mux.HandleFunc("GET "+api+"calendar-filter-options", s.handleCalendarFilterOptions)
+	mux.HandleFunc("GET "+api+"calendars/{id}/settings", s.redacted("hearing", s.handleCalendarSettings))
 	mux.HandleFunc("GET "+api+"hearings/{id}/history", s.handleHistory("hearing"))
 	mux.HandleFunc("GET "+api+"hearing-week", s.handleHearingWeek)
 	mux.HandleFunc("GET "+api+"reports/{id}", s.handleReport)
@@ -275,8 +292,22 @@ func fail(w http.ResponseWriter, status int, reason string) {
 	writeJSON(w, status, map[string]string{"error": reason})
 }
 
-// current returns a development identity only for a recognized session cookie.
+// devUserHeader carries the user as the API reads them from the database
+// (api.DevUserHeader), so changes in User Admin apply here too. The API drops
+// a caller's own. Like the session cookie, it proves nothing by itself: this
+// server is for development and listens only on the loopback address.
+const devUserHeader = "X-Openxcms-Dev-User"
+
+// current returns a development identity only for a user the API names or a
+// recognized session cookie.
 func (s *Server) current(r *http.Request) user {
+	if h := r.Header.Get(devUserHeader); h != "" {
+		u := user{}
+		if json.Unmarshal([]byte(h), &u) == nil && u.UserID != "" {
+			u.fromAPI = true
+			return u
+		}
+	}
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		for _, u := range s.users {
 			if u.UserID == c.Value {
@@ -627,6 +658,10 @@ func (s *Server) applyCommand(actor user, cmd command) commandResult {
 				result.Reason = s.addNote(actor, cmd, result.CommandID, true)
 			case "annotation.set":
 				result.Reason = s.annotate(actor, cmd)
+			case "task.pause", "task.resume":
+				result.Reason = s.pauseTask(actor, cmd)
+			case "concern.clear":
+				result.Reason = s.clearConcern(actor, cmd)
 			case "bookmark.set":
 				result.Reason = s.setBookmark(actor, cmd, result.CommandID)
 			case "filing.submit":
@@ -668,6 +703,10 @@ func (s *Server) applyCommand(actor user, cmd command) commandResult {
 			case "review.recommend", "review.question":
 				if result.Reason = s.reviewFiling(actor, cmd, cmd.Type == "review.recommend"); result.Reason == "" {
 					s.pushQueueChange(s.filingFromTask(cmd.Target["list"]), true)
+				}
+			case "deadline.remind":
+				if result.Reason = s.remindExample(actor, cmd); result.Reason == "" {
+					s.pushCaseChange(cmd.Target["list"], false)
 				}
 			case "docket.addEntry":
 				var caseID string
@@ -980,10 +1019,7 @@ type searchResult struct {
 // parties (the menu bar). With kind it searches only that kind of record,
 // for a view's own search box: case, party, hearing, task, or account.
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query().Get("q")
-	if len(q) > 200 {
-		q = q[:200]
-	}
+	q := plaintext.Cut(r.URL.Query().Get("q"), 200)
 	kind := r.URL.Query().Get("kind")
 	switch kind {
 	case "", "case", "party":
@@ -1017,6 +1053,9 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			res.KindLabel, res.Icon = "Party", "person"
 		}
 		out = append(out, res)
+	}
+	if kind != "case" && len(out) < searchLimit {
+		out = append(out, s.searchAddresses(s.current(r), q)...)
 	}
 	writeJSON(w, 200, out)
 }
@@ -1118,6 +1157,7 @@ func (s *Server) handleCaseList(w http.ResponseWriter, r *http.Request) {
 			if l.Includes(c.Practice, c.Confidential) && f.matches(c, filed) {
 				row := map[string]any{"id": c.ID, "caption": c.Caption, "caseNumber": c.Number, "stateLabel": c.State,
 					"opened": c.Opened.Format(time.DateOnly), "confidential": c.Confidential}
+				markStanding(c, row)
 				if _, ok := s.cases.get(c.ID, me(s, r)); ok {
 					row["assignmentState"] = "ready"
 				}
@@ -1188,6 +1228,9 @@ func (s *Server) handleCase(w http.ResponseWriter, r *http.Request) {
 		"confidential": c.Confidential, "parties": parties, "docket": docket, "notes": notes,
 		"hearings": s.cases.hearingRows(c.ID, t),
 	}
+	if !sliced {
+		s.overview(records, c, out)
+	}
 	s.mu.Lock()
 	out = s.hist.valuesAt("court_case", c.ID, out, t)
 	out["annotations"] = s.hist.annotationsAt("court_case", c.ID, t)
@@ -1196,6 +1239,72 @@ func (s *Server) handleCase(w http.ResponseWriter, r *http.Request) {
 }
 
 // handlePreview serves any other API path from the preview data.
+// handleCaseDocuments lists what a case holds to read, as the API does for
+// cases on the write path: the documents filed in this session that the
+// viewer may see. Generated and preview cases have a docket only.
+func (s *Server) handleCaseDocuments(w http.ResponseWriter, r *http.Request) {
+	id, viewer := r.PathValue("id"), me(s, r)
+	out := map[string]any{"caseId": id}
+	docket := []map[string]any{}
+	if c, ok := s.recordsFor(viewer).cases[id]; ok {
+		out["caseNumber"], out["caption"] = c.Number, c.Caption
+		for _, d := range c.Docket {
+			docket = append(docket, map[string]any{"number": d.Number, "entered": d.Entered.Format(time.DateOnly)})
+		}
+		docket = append(docket, s.cases.docketRows(id, viewer, s.generatedDocketLen(id), current)...)
+	} else if c, ok := s.cases.get(id, viewer); ok {
+		out["caseNumber"], out["caption"] = c.Number, c.Caption
+		docket = s.cases.docketRows(id, viewer, 0, current)
+	} else if raw, ok := s.cfg.Preview["/api/v1/cases/"+id]; ok {
+		var p struct {
+			CaseNumber, Caption string
+			Docket              []map[string]any
+		}
+		if err := json.Unmarshal(raw, &p); err != nil {
+			fail(w, 500, "the preview case cannot be read")
+			return
+		}
+		out["caseNumber"], out["caption"], docket = p.CaseNumber, p.Caption, p.Docket
+	} else {
+		fail(w, 404, "no such case")
+		return
+	}
+	last, entered := 0, ""
+	for _, d := range docket {
+		n, _ := d["number"].(int)
+		if f, ok := d["number"].(float64); ok {
+			n = int(f)
+		}
+		if n >= last {
+			last = n
+			entered, _ = d["entered"].(string)
+		}
+	}
+	out["lastEntry"], out["lastEntered"] = last, entered
+	documents := []map[string]any{}
+	s.mu.Lock()
+	for _, fl := range s.filings {
+		if fl.CaseID != id || fl.State != "accepted" || !fl.access.permits(viewer) {
+			continue
+		}
+		for _, item := range fl.Items {
+			if item.Confidential && !fl.seesRestricted(viewer) {
+				continue
+			}
+			kind := "filing"
+			if item.mediaType == forms.FormMediaType {
+				kind = "form"
+			}
+			documents = append(documents, map[string]any{"id": fmt.Sprintf("%s-%d", fl.ID, item.Position), "title": item.Title, "kind": kind,
+				"date": fl.Received.Format(time.DateOnly), "mediaType": item.mediaType, "confidential": item.Confidential, "href": item.Document})
+		}
+	}
+	s.mu.Unlock()
+	slices.Reverse(documents)
+	out["documents"] = documents
+	writeJSON(w, 200, out)
+}
+
 func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, s.cfg.Base)
 	if data, ok := s.cfg.Preview[path]; ok {

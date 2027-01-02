@@ -80,9 +80,9 @@ func TestGenerateExample(t *testing.T) {
 		`class="menu-title"`:         len(s.Shell.MenuBar),
 		`role="tabpanel"`:            len(s.Views),
 		`aria-controls="view-cases"`: 1,
-		`role="separator"`:           13, // two in each of the five three-pane views, one in Messages, Hearing week, and Reports
+		`role="separator"`:           21, // two in each of the nine three-pane views, one in Messages, Hearing week, and Reports
 		`data-attach=`:               1,
-		`class="compose-input"`:      3, // cases, parties, messages
+		`class="compose-input"`:      4, // cases, deadlines, parties, messages
 	}
 	for needle, want := range checks {
 		if got := strings.Count(page, needle); got != want {
@@ -188,11 +188,16 @@ func TestValidateRejects(t *testing.T) {
 		{"pane too narrow", "width: 320", "width: 100", "must be between 160 and 640"},
 		{"browser-reserved shortcut", "shortcut: F5", "shortcut: Ctrl+T", "reserved by browsers"},
 		{"rail shortcut", "shortcut: F5", "shortcut: Ctrl+Shift+2", "reserved for the rail"},
+		{"section bar on a list", "width: 320", "width: 320\n        sectionBar: true", "only detail panes have a sectionBar"},
+		{"each without asking first", "action: refresh }", "api: item.close, each: { pane: list } }", "asks first"},
+		{"skip that is no field", "width: 320", "width: 320\n        skip: \"{x}\"", "skip"},
 		{"bad time zone", "America/Chicago", "Central", "must be an IANA time zone"},
+		{"condition on a detail pane", "enabledWhen: { pane: list }", "enabledWhen: { pane: reading }", "selects no record"},
 		{"condition on missing pane", "enabledWhen: { pane: list }", "enabledWhen: { pane: grid }", `no view has a pane "grid"`},
 		{"theme", "theme: dark", "theme: sepia", `must be "dark" or "light"`},
 		{"command with two kinds", "action: refresh }", "action: refresh, api: app.refresh }", "exactly one of view, action, api, href, or form"},
 		{"form link to a bad packet", "action: refresh }", "form: { href: forms/, packet: account } }", "must be a packet code"},
+		{"form link to nothing", "action: refresh }", "form: { href: bench/ } }", "needs a packet"},
 		{"form link with a bad key", "action: refresh }", "form: { href: forms/, packet: GC-X, values: { Case.Number: x } } }", "shared answer keys"},
 		{"form link with a query", "action: refresh }", "form: { href: \"forms/?x=1\", packet: GC-X } }", "must be the forms page"},
 		{"form link bound without a pane", "action: refresh }", "form: { href: forms/, packet: GC-X, values: { case.number: \"{n}\" } } }", "needs enabledWhen"},
@@ -504,7 +509,7 @@ func TestDialogValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct{ from, to, want string }{
-		{"          type: recipients\n", "          type: dropdown\n", "must be text, textarea, recipients, date, or choice"},
+		{"          type: recipients\n", "          type: dropdown\n", "must be text, textarea, recipients, date, choice, checks, or hidden"},
 		{"            - { value: held, label: Held }\n", "", ""},
 		{"          optionsFrom: { pane: reading, rows: openDeadlines,", "          optionsFrom: { pane: reading, rows: \"\",", "needs pane, rows, value, label, and empty"},
 		{"        - name: date\n          type: date\n", "        - name: date\n          type: date\n          options: [{ value: a, label: A }]\n", "are only for choice fields"},
@@ -552,7 +557,7 @@ func TestHistoryAnnotationsAndTilesValidation(t *testing.T) {
 	cases := []struct{ from, to, want string }{
 		// History and Annotate need a detail pane that supports them.
 		{"  payments:\n    label: Payments\n", "  payments:\n    label: Payments\n    commandBar: [record.history]\n", "uses record.history, but no pane has history"},
-		{"  hearings:\n    label: Hearings\n", "  hearings:\n    label: Hearings\n    commandBar: [record.annotate]\n", "uses record.annotate, but no pane has annotations"},
+		{"  week:\n    label: Hearing week\n", "  week:\n    label: Hearing week\n    commandBar: [record.annotate]\n", "uses record.annotate, but no pane has annotations"},
 		// Bookmark needs a detail pane with a bookmark.
 		{"  messages:\n    label: Messages\n", "  messages:\n    label: Messages\n    commandBar: [record.bookmark]\n", "uses record.bookmark, but no pane has a bookmark"},
 		// A detail's field or column may open a related record.
@@ -689,7 +694,8 @@ func TestBookmarkValidation(t *testing.T) {
 }
 
 // Each record view has its own search box where the command bar was, and no
-// view has a command bar except Cases, whose New filing sits beside the box;
+// view has a command bar except Cases, whose New filing sits beside the box,
+// and User Admin's three, with New user, New group and New role;
 // a translated catalog translates the box.
 func TestViewSearchReplacesCommandBar(t *testing.T) {
 	s := loadExample(t)
@@ -706,11 +712,11 @@ func TestViewSearchReplacesCommandBar(t *testing.T) {
 			t.Errorf("%s searches %q, want kind=%s", view, src, kind)
 		}
 	}
-	if n := strings.Count(page, "commandbar-svg"); n != 1 {
-		t.Errorf("%d command bars, want only Cases'", n)
+	if n := strings.Count(page, "commandbar-svg"); n != 6 {
+		t.Errorf("%d command bars, want Cases', Hearings', Deadlines', and User Admin's", n)
 	}
 	for id, v := range s.Views {
-		if want := id == "cases"; (len(v.CommandBar) > 0) != want || (want && strings.Join(v.CommandBar, ",") != "filing.new") {
+		if want := map[string]string{"cases": "filing.new", "hearings": "hearing.outcomeAll,hearing.continueAll", "deadlines": "deadline.remindAll", "users": "user.create", "userGroups": "group.create", "userRoles": "role.create"}[id]; strings.Join(v.CommandBar, ",") != want {
 			t.Errorf("%s command bar %v", id, v.CommandBar)
 		}
 	}

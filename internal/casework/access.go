@@ -269,7 +269,7 @@ func (w *worker) auditRead(ctx context.Context, env *processor.Env) (any, string
 	if why != "" {
 		return reject("%s", why)
 	}
-	tables := map[string]string{"case": "court_case", "history": "court_case", "hearing": "hearing", "task": "filing", "document": "filing_document", "docketDocument": "document_version"}
+	tables := map[string]string{"case": "court_case", "documents": "court_case", "history": "court_case", "hearing": "hearing", "task": "filing", "document": "filing_document", "docketDocument": "document_version"}
 	table, ok := tables[in.Read]
 	if !ok || (in.Level != "sealed" && in.Level != "confidential") || in.Row == "" || len(in.Row) > 100 {
 		return reject("The read could not be recorded.")

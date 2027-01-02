@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -444,7 +445,7 @@ func (s Setting) Normalize(v any) (any, error) {
 		return nil, fmt.Errorf("must be text")
 	}
 	str = strings.TrimSpace(str)
-	if len(str) > 500 {
+	if utf8.RuneCountInString(str) > 500 {
 		return nil, fmt.Errorf("is limited to 500 characters")
 	}
 	switch s.Type {
@@ -483,11 +484,19 @@ func checkCron(s string) error {
 		if !cronField.MatchString(field) {
 			return fmt.Errorf("field %d (%s) is not a cron field", i+1, field)
 		}
+		from := 0
 		for _, n := range regexp.MustCompile(`\d+`).FindAllStringIndex(field, -1) {
-			if n[0] > 0 && field[n[0]-1] == '/' { // a step
+			v, _ := strconv.Atoi(field[n[0]:n[1]])
+			if n[0] > 0 && field[n[0]-1] == '/' {
+				if v == 0 {
+					return fmt.Errorf("field %d (%s) has a step of zero", i+1, field)
+				}
 				continue
 			}
-			v, _ := strconv.Atoi(field[n[0]:n[1]])
+			if n[0] > 0 && field[n[0]-1] == '-' && v < from {
+				return fmt.Errorf("field %d (%s) has a range that runs backwards", i+1, field)
+			}
+			from = v
 			if v < limits[i][0] || v > limits[i][1] {
 				return fmt.Errorf("field %d (%s) is out of range", i+1, field)
 			}

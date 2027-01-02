@@ -1,0 +1,301 @@
+openapi: 3.1.0
+info:
+  title: Attorney and supervision office service
+  version: 1.1.0
+  description: >-
+    The attorney office service (cmd/counsel, ADR 0059). The person is an external account of the court, signed in
+    as at the reader service, whose endpoints (reader.openapi.yaml) this service also answers. Every path under
+    /offices/{office} answers 404 for an office the person does not belong to, whether it exists or not. Changes need
+    a same-origin request (403 otherwise) and a requestId; repeating one returns the first answer, and reusing it
+    with other content answers 409. Kinds of record, their fields, and what this person may write are in the answer
+    to GET /offices/{office}.
+servers:
+  - url: /counsel/api/v1
+paths:
+  /offices:
+    get:
+      operationId: listOffices
+      summary: The offices the person belongs to
+      responses: {'200': {description: OK, content: {application/json: {schema: {type: object, required: [userId, offices], properties: {userId: {type: string, format: uuid}, offices: {type: array, items: {$ref: '#/components/schemas/Member'}}}}}}}}
+  /offices/{office}:
+    get:
+      operationId: getOffice
+      summary: What the page needs to start
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [me, kinds, members, templates, offenses, statisticFields, custody, today, zone, maxFile, uploads, approves]
+                properties:
+                  me: {$ref: '#/components/schemas/Member'}
+                  kinds: {type: array, items: {$ref: '#/components/schemas/Kind'}}
+                  members: {type: array, items: {$ref: '#/components/schemas/Record'}}
+                  templates: {type: array, items: {$ref: '#/components/schemas/Record'}}
+                  offenses: {type: array, items: {$ref: '#/components/schemas/Record'}}
+                  statisticFields: {type: array, items: {$ref: '#/components/schemas/Record'}}
+                  custody: {type: array, description: The fields of a link in the chain of custody, items: {$ref: '#/components/schemas/Field'}}
+                  today: {type: string, format: date, description: The court's date}
+                  zone: {type: string, description: The court calendar's time zone}
+                  maxFile: {type: integer}
+                  uploads: {type: boolean, description: Whether this deployment accepts files}
+                  approves: {type: boolean}
+        '404': {$ref: '#/components/responses/Problem'}
+  /offices/{office}/day:
+    get: {operationId: getDay, summary: What waits for the person today, responses: {'200': {$ref: '#/components/responses/Lists'}}}
+  /offices/{office}/matters:
+    get:
+      operationId: listMatters
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: stage, in: query, schema: {type: string}}
+        - {name: practice, in: query, schema: {type: string}}
+        - {name: side, in: query, schema: {type: string}}
+        - {name: priority, in: query, schema: {type: string}}
+        - {name: unit, in: query, schema: {type: string}}
+        - {name: member, in: query, schema: {type: string, format: uuid}}
+        - {name: marked, in: query, description: Only the person's bookmarked matters, schema: {type: string}}
+      responses: {'200': {description: At most 500 matters, content: {application/json: {schema: {type: object, required: [matters, more], properties: {matters: {type: array, items: {$ref: '#/components/schemas/Record'}}, more: {type: boolean}}}}}}}
+  /offices/{office}/matters/{id}:
+    get: {operationId: getMatter, summary: 'A matter with its records by kind, people, files, custody, notes, and court case', responses: {'200': {$ref: '#/components/responses/Lists'}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/matters/{id}/activity:
+    get: {operationId: getActivity, responses: {'200': {$ref: '#/components/responses/Lists'}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/matters/{id}/export:
+    get: {operationId: exportMatter, responses: {'200': {$ref: '#/components/responses/File'}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/contacts:
+    get:
+      operationId: listContacts
+      parameters: [{name: q, in: query, schema: {type: string}}]
+      responses: {'200': {$ref: '#/components/responses/Lists'}}
+  /offices/{office}/contacts/{id}:
+    get: {operationId: getContact, responses: {'200': {$ref: '#/components/responses/Lists'}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/records/{kind}:
+    get: {operationId: listRecords, summary: 'Records that belong to the office and not to a matter: conflict, member, template, offense, step, statisticField', responses: {'200': {$ref: '#/components/responses/Lists'}, '403': {$ref: '#/components/responses/Problem'}}}
+    post:
+      operationId: createRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, values]
+              properties:
+                requestId: {$ref: '#/components/schemas/RequestID'}
+                matterId: {type: string, format: uuid, description: For a kind that belongs to a matter}
+                values: {type: object, description: 'By field name. Money is whole cents, dates are YYYY-MM-DD, instants are RFC 3339.'}
+      responses: {'200': {$ref: '#/components/responses/Stored'}, '403': {$ref: '#/components/responses/Problem'}, '409': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/records/{kind}/{id}:
+    patch:
+      operationId: changeRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, revision, values]
+              properties:
+                requestId: {$ref: '#/components/schemas/RequestID'}
+                revision: {type: integer, description: The revision the change is based on; an older one answers 409}
+                values: {type: object, description: Only the fields that change; null clears one}
+      responses: {'200': {$ref: '#/components/responses/Stored'}, '403': {$ref: '#/components/responses/Problem'}, '409': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+    delete: {operationId: removeRecord, summary: Hide a record; the activity log keeps it, responses: {'200': {description: Removed}, '403': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/conflicts:
+    post:
+      operationId: searchConflicts
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [requestId, names], properties: {requestId: {$ref: '#/components/schemas/RequestID'}, names: {type: array, minItems: 1, maxItems: 50, items: {type: string, maxLength: 500}}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Stored'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/notes:
+    post:
+      operationId: addNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, about, rowId, kind]
+              properties:
+                requestId: {$ref: '#/components/schemas/RequestID'}
+                about: {enum: [matter, contact, courtCase]}
+                rowId: {type: string, format: uuid}
+                kind: {enum: [note, private, flag, call, bookmark]}
+                body: {type: string}
+                flaggedTo: {type: array, description: For a flag; empty flags it for everyone, items: {type: string, format: uuid}}
+      responses: {'200': {description: The note's ID, content: {application/json: {schema: {type: object, required: [noteId], properties: {noteId: {type: string}}}}}}, '404': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/notes/{id}:
+    delete: {operationId: removeNote, summary: 'Delete one''s own note, or one''s bookmark of a record', responses: {'200': {description: Removed}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/notes/{id}/seen:
+    post: {operationId: markNoteSeen, responses: {'200': {description: OK}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/cases/{id}/notes:
+    get: {operationId: listCaseNotes, summary: The office's notes on a court case the person may see now, responses: {'200': {$ref: '#/components/responses/Lists'}, '404': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/documents/{id}/file:
+    put:
+      operationId: uploadFile
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string}}
+        - {name: requestId, in: query, required: true, schema: {$ref: '#/components/schemas/RequestID'}}
+      requestBody: {required: true, content: {'*/*': {schema: {type: string, format: binary}}}}
+      responses: {'200': {$ref: '#/components/responses/Stored'}, '403': {$ref: '#/components/responses/Problem'}, '413': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+    get:
+      operationId: downloadFile
+      parameters: [{name: version, in: query, description: The latest if left out, schema: {type: integer}}]
+      responses: {'200': {$ref: '#/components/responses/File'}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/evidence/{id}/custody:
+    post:
+      operationId: addCustody
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [requestId, values], properties: {requestId: {$ref: '#/components/schemas/RequestID'}, values: {type: object}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Stored'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/matters/{id}/assign:
+    post:
+      operationId: assignLightest
+      summary: Assign the case to the member of a role with the lightest weighted caseload (supervision agencies)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [requestId, role], properties: {requestId: {$ref: '#/components/schemas/RequestID'}, role: {enum: [officer, caseManager]}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Lists'}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/draws:
+    post:
+      operationId: drawRandomTests
+      summary: Draw people of a test group at random and record a drug test due today for each (supervision agencies)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [requestId, group, count], properties: {requestId: {$ref: '#/components/schemas/RequestID'}, group: {type: string}, count: {type: integer, minimum: 1, maximum: 500}}}}}}
+      responses: {'200': {description: Who was drawn, content: {application/json: {schema: {type: object, required: [drawn], properties: {drawn: {type: array, items: {$ref: '#/components/schemas/Record'}}}}}}}, '403': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/productions/{id}/send:
+    post:
+      operationId: sendProduction
+      summary: Number the items, fix their versions, and mark the production sent or received
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [requestId, revision], properties: {requestId: {$ref: '#/components/schemas/RequestID'}, revision: {type: integer}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Stored'}, '403': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/productions/{id}/package:
+    get: {operationId: downloadPackage, summary: A ZIP file of what was sent with its index, responses: {'200': {$ref: '#/components/responses/File'}, '422': {$ref: '#/components/responses/Problem'}}}
+  /offices/{office}/generate:
+    post:
+      operationId: draftDocuments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, templateId, matterIds]
+              properties:
+                requestId: {$ref: '#/components/schemas/RequestID'}
+                templateId: {type: string, format: uuid}
+                matterIds: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
+                contactIds: {type: array, items: {type: string, format: uuid}}
+                role: {type: string, description: Everyone in this role}
+                answers: {type: object, additionalProperties: {type: string}, description: 'The template''s questions, {{ask.…}}'}
+                paper: {type: string, description: Also track serving each draft as this kind of paper}
+      responses: {'200': {description: How many were drafted, content: {application/json: {schema: {type: object, required: [made], properties: {made: {type: integer}}}}}}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/batch:
+    post:
+      operationId: changeMatters
+      summary: One change to many matters, all or none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, matterIds]
+              properties:
+                requestId: {$ref: '#/components/schemas/RequestID'}
+                matterIds: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}
+                values: {type: object}
+                from: {type: string, format: uuid, description: 'With to: moves this member''s place and open work'}
+                to: {type: string, format: uuid}
+                task: {type: object, description: A task to add to each}
+      responses: {'200': {description: How many changed, content: {application/json: {schema: {type: object, required: [changed], properties: {changed: {type: integer}}}}}}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/calendar:
+    get:
+      operationId: getCalendar
+      parameters: &span
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: member, in: query, schema: {type: string, format: uuid}}
+      responses: {'200': {$ref: '#/components/responses/Lists'}, '422': {$ref: '#/components/responses/Problem'}}
+  /offices/{office}/calendar.ics:
+    get: {operationId: downloadCalendar, parameters: *span, responses: {'200': {$ref: '#/components/responses/File'}}}
+  /offices/{office}/search:
+    get:
+      operationId: search
+      parameters: [{name: q, in: query, required: true, schema: {type: string, minLength: 2}}]
+      responses: {'200': {$ref: '#/components/responses/Lists'}}
+  /offices/{office}/reports:
+    get: {operationId: listOfficeReports, responses: {'200': {$ref: '#/components/responses/Lists'}}}
+  /offices/{office}/reports/{name}:
+    get:
+      operationId: runOfficeReport
+      parameters:
+        - {name: from, in: query, description: A year ago if left out, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: format, in: query, schema: {enum: [csv]}}
+      responses:
+        '200': {description: 'Columns, and rows of text; CSV if asked for', content: {application/json: {schema: {type: object, required: [report, from, to, rows], properties: {report: {type: object}, from: {type: string}, to: {type: string}, rows: {type: array, items: {type: array, items: {type: string}}}}}}, text/csv: {schema: {type: string}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /supervision:
+    get:
+      operationId: listOwnSupervision
+      summary: The supervision cases that name the signed-in person's account
+      responses: {'200': {$ref: '#/components/responses/Lists'}}
+  /supervision/{office}/{id}:
+    get:
+      operationId: readOwnSupervision
+      summary: The person's own case, with what they must do, appointments shared with them, hours, money owed, and check-ins. No notes or assessments.
+      responses: {'200': {$ref: '#/components/responses/Lists'}, '404': {$ref: '#/components/responses/Problem'}}
+  /supervision/{office}/{id}/check-in:
+    post:
+      operationId: checkIn
+      summary: Record a check-in. Any change or request for help needs a message and becomes a task for the officer.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [requestId], properties: {requestId: {$ref: '#/components/schemas/RequestID'}, moved: {type: boolean}, workChanged: {type: boolean}, policeContact: {type: boolean}, needsHelp: {type: boolean}, message: {type: string, maxLength: 2000}}}}}}
+      responses: {'200': {description: Recorded, content: {application/json: {schema: {type: object, required: [checkedIn], properties: {checkedIn: {type: boolean}}}}}}, '404': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+components:
+  schemas:
+    RequestID: {type: string, minLength: 1, maxLength: 100}
+    Member:
+      type: object
+      required: [userId, displayName, role, officeId, officeName]
+      properties:
+        userId: {type: string, format: uuid}
+        displayName: {type: string}
+        role: {enum: [admin, attorney, paralegal, investigator, advocate, staff]}
+        officeId: {type: string, format: uuid}
+        officeName: {type: string}
+    Field:
+      type: object
+      required: [name, type]
+      properties:
+        name: {type: string}
+        type: {type: string, description: 'line, text, date, instant, integer, number, money, boolean, choice, or the kind of record it names'}
+        options: {type: array, items: {type: string}}
+        required: {type: boolean}
+        default: {}
+        fixed: {type: boolean, description: Set by the service}
+        once: {type: boolean, description: Given when the record is made and never changed}
+    Kind:
+      type: object
+      required: [name, matter, fields, list, write]
+      properties:
+        name: {type: string}
+        matter: {type: boolean, description: Belongs to a matter}
+        fields: {type: array, items: {$ref: '#/components/schemas/Field'}}
+        list: {type: array, items: {type: string}, description: The fields a list shows}
+        write: {type: boolean, description: Whether this person may add and change one}
+    Record:
+      type: object
+      description: A record by field name. Fields with no value are left out.
+      additionalProperties: true
+      properties: {recordId: {type: string, format: uuid}, revision: {type: integer}}
+    Problem:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: 'A code, such as required, changedMeanwhile, or withheld. The page has its words.'}
+        field: {type: string}
+  responses:
+    Problem: {description: Refused; nothing was changed, content: {application/json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+    Lists: {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+    Stored: {description: The record as stored, content: {application/json: {schema: {type: object, required: [record], properties: {record: {$ref: '#/components/schemas/Record'}, notices: {type: [array, 'null'], items: {type: string}, description: Codes of what the person should know}}}}}}
+    File: {description: A file to save, content: {'*/*': {schema: {type: string, format: binary}}}}

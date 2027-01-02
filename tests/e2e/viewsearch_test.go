@@ -16,15 +16,16 @@ func TestViewSearchFindsOnlyItsKind(t *testing.T) {
 	rosa := browser(t, base, rosaID)
 	c := judgeChangeCase(t)
 
-	// The five record views have a search box; only Cases also has a command
-	// bar (New filing).
+	// The record views and User Admin's three have a search box. Cases (New
+	// filing) and User Admin's (New user, group, role) also have a command bar,
+	// and so do Hearings (Continue all) and Deadlines (Send reminders).
 	var boxes []string
 	var bars int
 	run(t, rosa, chromedp.Evaluate(`[...document.querySelectorAll('.view-search-input')].map(n => n.dataset.view + ':' + n.getAttribute('aria-label'))`, &boxes),
 		chromedp.Evaluate(`[...document.querySelectorAll('.commandbar-svg')].filter(n => n.closest('#view-cases')).length === 1 ? document.querySelectorAll('.commandbar-svg').length - 1 : -1`, &bars))
-	want := "queues:Search tasks,cases:Search cases,parties:Search parties,hearings:Search hearings,payments:Search accounts"
-	if strings.Join(boxes, ",") != want || bars != 0 {
-		t.Fatalf("search boxes %v, command bars %d", boxes, bars)
+	want := "queues:Search tasks,cases:Search cases,parties:Search parties,hearings:Search hearings,payments:Search accounts,users:Search users,userGroups:Search groups,userRoles:Search roles"
+	if strings.Join(boxes, ",") != want || bars != 5 {
+		t.Fatalf("search boxes %v, other command bars %d", boxes, bars)
 	}
 
 	// Cases: a party's surname finds only cases; Enter opens the first.

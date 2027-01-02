@@ -116,7 +116,7 @@ func run(addr, base string, log *slog.Logger) error {
 	}
 	dir := objstore.Dir{Root: filepath.Clean(objects)}
 	cfg := api.Config{Now: func() time.Time { return time.Now().Add(*clockShift) }, Queue: q, Replica: replica, Staging: dir, Objects: dir, Forms: lib,
-		Auth: api.DevSessions{Replica: replica}, Base: base, Log: log}
+		Auth: api.DevSessions{Replica: replica}, Base: base, Log: log, EnforceRoles: true}
 	raw, err := os.ReadFile(*reportMapping)
 	if err != nil {
 		return err
@@ -168,6 +168,14 @@ func run(addr, base string, log *slog.Logger) error {
 			return err
 		}
 		defer cfg.Annotation.Pool.Close()
+	}
+	// The judges' annotation database: their bench (ADR 0065). It has its own
+	// role, which the court's other annotations do not share.
+	if u := os.Getenv("OPENXCMS_JUDGES_URL"); u != "" {
+		if cfg.Judges, err = store.OpenAnnotation(ctx, "judges", u, store.Options{}); err != nil {
+			return err
+		}
+		defer cfg.Judges.Pool.Close()
 	}
 	// The public API's own role, which may read only the public projection
 	// (ADR 0028). Without it the projection is read through the replica pool.

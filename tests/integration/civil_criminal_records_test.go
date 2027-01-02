@@ -191,6 +191,25 @@ func TestCivilAndCriminalRecordsOnThePrimary(t *testing.T) {
 			t.Errorf("%s: %d, want %d", q, n, want)
 		}
 	}
+
+	// The API shows each practice's own facts, and only those.
+	base := startAPI(t, wp)
+	clerk := wp.client(t, base, rosaU)
+	var civilCase, defaulted, criminalCase map[string]any
+	clerk.do("GET", "/cases/"+cv.String(), "", nil, &civilCase)
+	clerk.do("GET", "/cases/"+cw.String(), "", nil, &defaulted)
+	clerk.do("GET", "/cases/"+cr.String(), "", nil, &criminalCase)
+	if rows, _ := civilCase["service"].([]any); len(rows) == 0 || civilCase["charges"] != nil {
+		t.Errorf("civil case: service %v, charges %v", rows, civilCase["charges"])
+	}
+	for _, c := range []map[string]any{civilCase, defaulted} {
+		if rows, _ := c["judgments"].([]any); len(rows) != 1 || rows[0].(map[string]any)["standing"] != "Satisfied" || rows[0].(map[string]any)["creditor"] != "Avery Lark" {
+			t.Errorf("judgments %v", c["judgments"])
+		}
+	}
+	if rows, _ := criminalCase["charges"].([]any); len(rows) == 0 || rows[0].(map[string]any)["defendant"] == "" || criminalCase["service"] != nil {
+		t.Errorf("criminal case: charges %v", criminalCase["charges"])
+	}
 }
 
 // Version 2 of the counts case type keeps the arrest behind each count, with

@@ -1,0 +1,653 @@
+# Where the requirements come from. cmd/sourcegen joins this list with the
+# Source column of the requirement documents and writes one page per source
+# into docs/requirements/sources/. Every code a requirement cites is here.
+#
+#   code       as cited in a Source column, alone or before a number or prefix (ND-47, HI-CRM)
+#   names      other wording that cites this source
+#   file       the page's name
+#   review     how much of it was read, as the survey records it
+#   documents  this project's own documents about it, relative to the repository
+- code: ND
+  title: "North Dakota: case system requirements"
+  file: north-dakota
+  about: "North Dakota Supreme Court, UCIS Replacement RFP 180-08-01, Attachment 4: Requirements. 2008."
+  gives: "About 800 numbered requirements across intake, case management, participants, scheduling, documents, e-filing, reporting, disposition, judicial activity, accounting, research, interfaces, sealing, and expungement. Cited by number, such as ND-47."
+  review: Read
+  links:
+    - {title: "Attachment 4: Requirements", url: "https://www.ndcourts.gov/Media/Default/court-administration/finance/case-management-system/UCIS_Replacement_RFP_180-08-01_Attachment_4.pdf"}
+    - {title: "NCSC functional standards for North Dakota, Appendix C", url: "https://www.ndcourts.gov/Media/Default/court-administration/finance/case-management-system/NCSC_Report_final_12-06_Appendix_c.pdf"}
+- code: HI
+  title: "Hawaii: case system requirements"
+  file: hawaii
+  about: "Hawaii State Judiciary, RFP J12282, Appendix 4: Judiciary Integrated Case Management Functional Requirements."
+  gives: "About 1,200 functions and reports for traffic, criminal, civil, appellate, and family divisions, plus jury, probation, and e-filing. Cited by prefix, such as HI-CRM or HI-PRB."
+  review: Read
+  links:
+    - {title: "Appendix 4", url: "https://www.courts.state.hi.us/docs/financial_svcs/Solicitations/RFPs/technical_consulting/Attachment_10-Aequitas_Requirements.pdf"}
+- code: DC
+  title: "District of Columbia: work statement"
+  file: district-of-columbia
+  about: "District of Columbia Superior Court, CMS Implementation Statement of Work, 2019."
+  gives: "How a unified court sequences divisions: civil, small claims, landlord–tenant, tax, and probate first; then criminal with juvenile and family, because their participants overlap."
+  links:
+    - {title: "Statement of work", url: "https://www.dccourts.gov/sites/default/files/solicitations/J11-SOW_CMS.pdf"}
+- code: SLO
+  title: "San Luis Obispo, California: requirements"
+  file: san-luis-obispo
+  about: "San Luis Obispo Superior Court, California, business and functional requirements, 2012. 95 pages."
+  gives: "Courtroom, criminal, civil and landlord–tenant detail: warnings before a minute order is final, counts with priors, sealed indictments, search warrant matters, stayed parties, and error lists for agency reports."
+  review: Part read
+  links:
+    - {title: "Attachment 7", url: "https://courts.ca.gov/system/files/solicitation-request-document/rfp-isd-06192012-slo_attachment-7_business-and-funtional-requirements.pdf"}
+- code: CA
+  title: "California CCMS V4"
+  file: california-ccms-v4
+  about: "California's statewide case management system, version 4: its requirements, tests, assessments and end."
+  gives: "One statewide design covering every case category, and what a single design must handle."
+  documents:
+    - {title: "Research dossier", path: docs/research/california-ccms-v4/README.md}
+- code: JTC
+  title: "Joint Technology Committee standards"
+  file: joint-technology-committee
+  about: "COSCA/NACM Joint Technology Committee, functional standards for civil (2001), domestic relations (2003), criminal (2003), juvenile (2004), and traffic (2005), and the 2017 court component model."
+  gives: "The area structure the requirement documents follow. The standards are older than modern e-filing. Use them for coverage, not for design."
+  links:
+    - {title: "Standards index", url: "https://ncsc.org/about-us/committees/joint-technology-committee/jtc-court-technology-standards"}
+- code: NODS
+  title: "National Open Court Data Standards"
+  file: national-open-court-data-standards
+  about: "National Center for State Courts, National Open Court Data Standards, with its guides for criminal, family, domestic violence and guardianship cases."
+  gives: "Common reporting vocabulary across the five practices, including hearings, dispositions, arrest numbers, excluded time, representation and guardianship monitoring."
+  review: Part read
+  links:
+    - {title: "Standards", url: "https://www.ncsc.org/our-centers-projects/national-open-court-data-standards"}
+    - {title: "Criminal cases, 2025", url: "https://nacmnet.org/wp-content/uploads/NODS-for-Criminal-Cases.pdf"}
+    - {title: "Family cases", url: "https://courtleader.net/wp-content/uploads/2025/07/nods-for-family-court.pdf"}
+    - {title: "Domestic violence cases", url: "https://nacmnet.org/wp-content/uploads/NODS-for-DV.pdf"}
+  documents:
+    - {title: "NODS and the guardianship pilot", path: docs/research/nods.md}
+- code: GTS
+  title: "Guardianship technology standards"
+  file: guardianship-technology-standards
+  about: "National Center for State Courts, ABA Commission on Law and Aging, and National Disability Rights Network, guardianship technology standards."
+  gives: "Monitoring of guardianships: reports, accountings, and red flags."
+  links:
+    - {title: "State Justice Institute", url: "https://www.sji.gov/guardianship-technology"}
+  documents:
+    - {title: "Guardianship monitoring and the NCSC data guide", path: docs/research/guardianship-monitoring.md}
+- code: CS
+  title: "Survey of court systems: accepted proposals"
+  file: survey-proposals
+  about: "This project's survey of court case management systems. It proposes candidate requirements, CS-01 onward, each with the systems it came from."
+  gives: "The proposals accepted provisionally on December 25, 2026. A clerk or judge in each practice still has to confirm them. The survey also lists proposals that are not accepted yet."
+  documents:
+    - {title: "Survey of court case management systems", path: docs/research/court-systems-survey.md}
+- code: AB747
+  title: "California: Assembly Bill 747"
+  file: california-ab-747
+  about: "California's proof of service law, read through the Judicial Council's 2026 proposal to carry it out."
+  gives: "A photograph stamped with date, time and place for each service, or a statement that explains its absence."
+  review: "Part read: the Judicial Council's proposal"
+  links:
+    - {title: "Proposal, 2026", url: "https://courts.ca.gov/system/files/itc/spr26-08.pdf"}
+- code: CDL
+  title: "California: dependency lawyers"
+  file: california-dependency-lawyers
+  about: "What lawyers for children and parents in California dependency cases need from a case system."
+  gives: "One petition copied to a case for each sibling, with separate findings and orders."
+- code: LA
+  title: "California: Los Angeles dispositions"
+  file: los-angeles
+  about: "Los Angeles Superior Court, report on criminal results that never reached the state's records, February 2026."
+  gives: "About 464,000 unreported results, and an old system that gave staff no sign of it."
+  review: Read
+  links:
+    - {title: "Report", url: "https://spectrumlocalnews.com/ca/california/public-safety/2026/02/24/los-angeles-criminal-cases-doj"}
+- code: MYC
+  title: "California: MyCitations"
+  file: california-mycitations
+  about: "California's online service for asking for a lower fine, described in a 2025 report to the legislature."
+  gives: "Requests based on ability to pay, and how often courts approve them."
+  review: Part read
+  links:
+    - {title: "Report, 2025", url: "https://courts.ca.gov/system/files/legislative-reports/lr-2025-online-infraction-adjudication-ability-pay-determinations-stats2021-ch-79.pdf"}
+- code: CSA
+  title: "California State Auditor: restitution"
+  file: california-state-auditor
+  about: "California State Auditor, report 2025-117 on restitution, 2026."
+  gives: "Interest left out or calculated differently between counties, and no record of the share collected."
+  review: Part read
+  links:
+    - {title: "Report 2025-117", url: "https://www.auditor.ca.gov/wp-content/uploads/2026/04/2025-117-Report.pdf"}
+- code: FL
+  title: "Florida: functional requirements"
+  file: florida
+  about: "Florida courts, functional requirements, 2002."
+  gives: "Separate chapters with process diagrams for criminal, civil, juvenile, traffic and family, and the exception reports each division needs."
+  review: Part read
+  links:
+    - {title: "Requirements", url: "https://flcourts-media.flcourts.gov/content/download/239824/file/FUNCTIONAL%20REQUIREMENTS.pdf"}
+- code: IN
+  title: "Indiana: abstract of judgment, foreclosure"
+  file: indiana
+  about: "Indiana's electronic Abstract of Judgment, and Allen County's program for money left over after a foreclosure sale."
+  gives: "Checks that the parts of a sentence add up, and the return of surplus money to a former owner."
+  review: "Read: the abstract's user guide. Found by search only: the surplus program"
+  links:
+    - {title: "Abstract of Judgment guide", url: "https://www.in.gov/courts/iocs/files/pubs-trial-court-electronic-abstract-of-judgment.pdf"}
+    - {title: "Allen County surplus program", url: "https://times.courts.in.gov/2021/11/05/allen-foreclosure-surplus-program"}
+- code: MD
+  title: "Maryland: family services"
+  file: maryland
+  about: "Family services at Maryland's circuit courts, such as Harford County."
+  gives: "Court offices that run mediation, evaluations and parent classes, and track each referral."
+  review: Found by search only
+  links:
+    - {title: "Harford County", url: "https://www.mdcourts.gov/circuit/harford/familyservices"}
+- code: MO
+  title: "Missouri: charge codes and warrant audit"
+  file: missouri
+  about: "Missouri's statewide charge code table, and a state audit of court records in Wellston."
+  gives: "Offense codes that change as laws change, and warrants left active after a case ends."
+  review: "Read: the audit. Found by search only: the charge codes"
+  links:
+    - {title: "Charge codes", url: "https://www.courts.mo.gov/page.jsp?id=45390"}
+    - {title: "Wellston audit", url: "https://auditor.mo.gov/content/auditor-galloway-finds-widespread-mismanagement-court-records-and-finances-wellston"}
+- code: NE
+  title: "Nebraska: JUSTICE 2.0 request"
+  file: nebraska
+  about: "Nebraska Judicial Branch, request for proposals for JUSTICE 2.0, November 2026."
+  gives: "What a state asks of a new case system in 2026, from no-code administration to a person's history across cases."
+  review: Read
+  links:
+    - {title: "Request for proposals", url: "https://nebraskajudicial.gov/sites/default/files/contract-files/Justice-2.0-RFP-AOCP.pdf"}
+- code: NM
+  title: "New Mexico: garnishment procedure"
+  file: new-mexico
+  about: "New Mexico courts, garnishment procedure, 2016."
+  gives: "The employer or bank joins the case as a party, and the steps run from application and writ to service, answer and release."
+  review: Part read
+  links:
+    - {title: "Procedure", url: "https://supremecourt.nmcourts.gov/wp-content/uploads/sites/52/2024/04/Garnishment-JID-SOP-v.1.0.pdf"}
+- code: OH
+  title: "Ohio: standards and victims' rights"
+  file: ohio
+  about: "Supreme Court of Ohio, functional standards and victims' rights toolkit, and the Attorney General's disposition reporting manual."
+  gives: "Rejected records that come back for correction, warrants reconciled with the state's file, and redaction a victim may ask for."
+  review: Part read
+  links:
+    - {title: "Functional standards", url: "https://supremecourt.ohio.gov/Boards/ACTC/SGR/CCT.pdf"}
+    - {title: "Victims' rights toolkit", url: "https://www.supremecourt.ohio.gov/docs/JCS/courtSvcs/MarsysLaw/Toolkit.pdf"}
+    - {title: "Disposition reporting manual", url: "https://ohioattorneygeneral.gov/getattachment/704ced74-e320-41ab-aaa8-0e704bdf7fff/Adult-Disposition-Reporting-Manual.aspx"}
+- code: OR
+  title: "Oregon: tribal children in dependency cases"
+  file: oregon
+  about: "Oregon courts, data capacity assessment for dependency cases."
+  gives: "Why inquiry, tribal notice and placement preference must be fields: in free text they could not be counted."
+  review: Part read
+  links:
+    - {title: "Assessment", url: "https://www.courts.oregon.gov/programs/Juvenile/CourtImprovement/Documents/Oregon%20Data%20Capacity%20Assessment%20and%20Baseline%20Data%20Report%20-%20Final.pdf"}
+- code: PA
+  title: "Pennsylvania: record clearing"
+  file: pennsylvania
+  about: "Pennsylvania's automatic clearing of records, as described in a 2026 study of clean slate laws."
+  gives: "One function that had to be built in three systems."
+  review: Part read
+  links:
+    - {title: "Study slides, 2026", url: "https://www.scu.edu/media/college-of-arts-and-sciences/political-science/record-clearance-research/LSA-2026-Clean-Slate-Implementation-slides.pdf"}
+- code: TX
+  title: "Texas: bail reports and evictions"
+  file: texas
+  about: "Texas courts: the Public Safety Report System for bail decisions, and eviction practice while rental aid is pending."
+  gives: "A bail form sent to the state within 72 hours, and a pause in an eviction while aid is pending. The survey records no link for the eviction practice."
+  review: "Part read: the bail guide"
+  links:
+    - {title: "Guide for judges", url: "https://www.txcourts.gov/media/1453754/sb6-district-and-ccl-psrs-info-sheet.pdf"}
+    - {title: "Report system resources", url: "https://txcourts.gov/bail/psrs-resources/"}
+- code: TSA
+  title: "Texas State Auditor: competency waits"
+  file: texas-state-auditor
+  about: "Texas State Auditor, report 25-007 on competency waiting lists."
+  gives: "How long people found unfit for trial wait in jail for treatment."
+  review: Found by search only
+  links:
+    - {title: "Report 25-007", url: "https://sao.texas.gov/Reports/Main/25-007.pdf"}
+- code: DAL
+  title: "Dallas County, Texas: warrants and jail"
+  file: dallas-county
+  about: "News reports on Dallas County's warrant audits, and on people held in jail past their release dates."
+  gives: "At least 2,600 warrants still active on cases that were over, and a court system that did not work with the jail's."
+  review: "Read: the warrant report. Found by search only: the jail report"
+  links:
+    - {title: "Warrant audits", url: "https://www.dallasobserver.com/news/thousands-of-arrest-warrants-remained-active-in-dallas-county-after-cases-were-over-audits-show-13491212/"}
+    - {title: "Jail report, 2025", url: "https://sportsday.dallasnews.com/news/crime/2025/07/02/people-are-being-held-in-dallas-county-jail-weeks-beyond-sentences-amid-systemic-failures"}
+- code: PHL
+  title: "Philadelphia: coordinated cases"
+  file: philadelphia
+  about: "Philadelphia courts, asbestos case management order, 2025."
+  gives: "Orders entered once in a master case that apply to many member cases."
+  review: Found by search only
+  links:
+    - {title: "Order, 2025", url: "https://www.courts.phila.gov/pdf/cpcivil/Asbestos-Global-CMO-11-13-2025.pdf"}
+- code: UT
+  title: "Utah: record clearing"
+  file: utah
+  about: "Utah's automatic clearing of records, as described in a 2026 study of clean slate laws."
+  gives: "Only about 15% of clearing orders matched the state repository automatically."
+  review: Part read
+  links:
+    - {title: "Study slides, 2026", url: "https://www.scu.edu/media/college-of-arts-and-sciences/political-science/record-clearance-research/LSA-2026-Clean-Slate-Implementation-slides.pdf"}
+- code: WA
+  title: "Washington: protection orders"
+  file: washington
+  about: "Washington state courts, online protection order requirements, 2022, and court codes for firearm surrender."
+  gives: "Safety rules for the screen, and a record of whether each person surrendered firearms."
+  review: "Read: the online requirements. Part read: the court codes"
+  links:
+    - {title: "Vendor requirements", url: "https://www.courts.wa.gov/content/publicUpload/GJCOM/1320_Vendor_Requirements.pdf"}
+    - {title: "Firearm surrender codes", url: "https://customerservices.courts.wa.gov/support/solutions/articles/72000612914-surrender-firearms-and-dangerous-weapons-orders-in-jis-for-clj-courts"}
+- code: CCWIS
+  title: "Federal child welfare exchange rule"
+  file: federal-child-welfare
+  about: "The federal rule for child welfare information systems, as cited in a federal data sharing toolkit."
+  gives: "Agency systems exchange data with courts in both directions."
+  review: "The toolkit was fetched; the rule itself was not read"
+  links:
+    - {title: "Data sharing toolkit", url: "https://acf.gov/sites/default/files/documents/cb/data-sharing-toolkit.pdf"}
+- code: PEW
+  title: "Pew: debt cases in state courts"
+  file: pew
+  about: "The Pew Charitable Trusts, How Debt Collectors Are Transforming the Business of State Courts, 2020."
+  gives: "Most debt cases end in default, and most states do not publish enough detail to see it."
+  review: Found by search only
+  links:
+    - {title: "Report, 2020", url: "https://www.pew.org/en/research-and-analysis/reports/2020/05/how-debt-collectors-are-transforming-the-business-of-state-courts"}
+- code: NA
+  title: "New America: eviction data standards"
+  file: new-america
+  about: "New America, court eviction data standards."
+  gives: "Fields for filing, events, outcome and the steps after judgment, including attendance and legal representation."
+  review: Part read
+  links:
+    - {title: "Standards", url: "https://www.newamerica.org/insights/court-eviction-data-standards/"}
+- code: Practice
+  title: "Common practice in state courts"
+  file: common-practice
+  about: "Common practice in U.S. state courts, stated where no single published source covers it."
+  gives: "Requirements to verify against the pilot court's rules, because no document stands behind them here."
+- code: Project
+  names: ["Domain model", "Pilot scope", "ADR 0008"]
+  title: "This project's own decisions"
+  file: this-project
+  about: "Requirements that come from this project's model, decisions and design documents, or that follow another requirement."
+  gives: "Facts the shared model has to hold, and the pilot's scope. Where a requirement cites another one, such as SH-103, look there for its published source."
+  documents:
+    - {title: "Domain model", path: docs/court-domain-model.md}
+    - {title: "Pilot scope", path: docs/pilot-scope.md}
+    - {title: "ADR 0008, pilot scope", path: docs/adr/0008-pilot-scope.md}
+- code: TEAM
+  title: "Tyler Enterprise Attorney Manager"
+  file: tyler-enterprise-attorney-manager
+  about: "Tyler Technologies, product page for Enterprise Attorney Manager, formerly Odyssey Attorney Manager: case management for prosecutors and public defenders."
+  gives: "The starting point for the attorney office requirements: the electronic case file, Word documents without re-keying, charging language, the court's register of actions, the summary of a case, protected parties, and configurable statistics."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://www.tylertech.com/products/enterprise-justice/enterprise-attorney-manager"}
+  documents:
+    - {title: "Survey of attorney office systems", path: docs/research/attorney-office-systems.md}
+- code: KDAA
+  title: "Odyssey for Kansas prosecutors"
+  file: odyssey-kansas-prosecutors
+  about: "Tyler Technologies, Odyssey Kansas Prosecutor product sheet, given to the Kansas County and District Attorneys Association, fall 2020."
+  gives: "Charging decisions, forfeiture, protection orders, confidential victim information, pending charges hidden until filed, and batch work."
+  review: Read
+  links:
+    - {title: "Product sheet", url: "https://www.kcdaa.org/resources/Documents/2020%20Fall%20Conference/Odyssey%20Kansas%20Prosecutor%20Product%20Sheet.pdf"}
+- code: ODYP
+  title: "Odyssey Prosecutor"
+  file: odyssey-prosecutor
+  about: "Tyler Technologies, product page for Odyssey Prosecutor, an earlier name in the same line."
+  gives: "Accepting, rejecting, changing, and adding charges at intake, subpoenas, victim assistance, and work product security. Service status, mass transfer, and file tracking come from a search summary of an older data sheet that is no longer available."
+  review: Part read
+  links:
+    - {title: "Product page", url: "https://ims.tylerhost.net/Products/ProductInfo/Prosecutor.aspx"}
+- code: PCMS
+  title: "Prosecutor case management: national specification"
+  file: prosecutor-case-management-specification
+  about: "SEARCH and the National District Attorneys Association, Prosecutor Case Management System Functional Requirements, September 2018."
+  gives: "The fullest public list of what a prosecutor's system must and should do, in 47 sections. Cited by section, such as PCMS-5a for discovery."
+  review: Read
+  links:
+    - {title: "Functional requirements", url: "https://www.search.org/files/pdf/PCMS_Functional_Specifications.pdf"}
+- code: NVC
+  title: "Nevada County, California: attorney offices"
+  file: nevada-county
+  about: "Nevada County, California, request for proposals for a case management system for its District Attorney and Public Defender."
+  gives: "A buyer's checklist for both sides: conflict checks, the do-not-represent list, expense approvals, discovery, the file room, and security."
+  review: Read
+  links:
+    - {title: "Request for proposals", url: "https://www.nevadacountyca.gov/DocumentCenter/View/21629/RFP-District-Attorney-and-Public-Defender-Case-Management-System"}
+- code: EPRO
+  title: "Journal Technologies eProsecutor"
+  file: eprosecutor
+  about: "Journal Technologies, product page for eProsecutor."
+  gives: "Referral review and charging language, conflict checks, document templates and word search, electronic discovery, services to victims with the federal VOCA report, dashboards, and a public portal."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://www.journaltech.com/eprosecutor"}
+- code: EDEF
+  title: "Journal Technologies eDefender"
+  file: edefender
+  about: "Journal Technologies, product page for eDefender."
+  gives: "The defender's side: conflict checks, time and expenses tied to grants, case notes, templates, electronic discovery, dashboards, prompt notices, and a portal for clients and partners."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://www.journaltech.com/edefender"}
+- code: KARPEL
+  title: "DEFENDERbyKarpel"
+  file: defenderbykarpel
+  about: "Karpel Solutions, announcement of DEFENDERbyKarpel, a criminal defense case management system."
+  gives: "One record for each person, with their legal history on one screen, documents and electronic discovery from within the case, and exchanges with police, jails, and courts."
+  review: Read
+  links:
+    - {title: "Announcement", url: "https://www.24-7pressrelease.com/press-release/423510/karpel-solutions-launches-defenderbykarpel-criminal-case-management-system"}
+- code: LSERVER
+  title: "LegalServer"
+  file: legalserver
+  about: "LegalServer, product site for legal aid and public defense organizations."
+  gives: "Caseload benchmarks, configurable intake and workflows, and outcomes for funders."
+  review: Read
+  links:
+    - {title: "Product site", url: "https://www.legalserver.org/"}
+- code: FILEV
+  title: "Filevine for prosecutors"
+  file: filevine
+  about: "Filevine, product page for prosecutor case management."
+  gives: "Chain of custody for digital evidence, chains of deadlines, email kept with the case, and filing with the court from the case."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://filevine.com/practice-types/prosecutor-case-management-software/"}
+- code: OSPD
+  title: "Missouri State Public Defender"
+  file: missouri-public-defender
+  about: "Missouri Office of the State Public Defender, request for information on case management systems, March 2025."
+  gives: "Scale, not requirements: about 840 users in 37 offices, and an average of 1.83 GB for each closed trial case."
+  review: Read
+  links:
+    - {title: "Request for information", url: "https://publicdefender.mo.gov/wp-content/uploads/2025/03/OSPD-RFI-Case-Management-Systems.pdf"}
+- code: TSUP
+  title: "Tyler Enterprise Supervision"
+  file: tyler-enterprise-supervision
+  about: "Tyler Technologies, product page and brochure for Enterprise Supervision: case management for probation, parole, pretrial, and diversion agencies."
+  gives: "The starting point for supervision agencies: random drug testing, fees and payment plans, assessments, automated check-ins and reminders, electronic monitoring, and links to the court's case."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://www.tylertech.com/products/enterprise-supervision"}
+    - {title: "Brochure", url: "https://empower.tylertech.com/rs/015-NUU-525/images/Enterprise%20Supervision%20Application%20Brochure.pdf"}
+- code: APPA
+  title: "Probation functional standards (APPA)"
+  file: probation-functional-standards
+  about: "American Probation and Parole Association, functional standards for automated case management systems for adult probation, 2003."
+  gives: "The fullest public list of what a probation system must do, from starting a case to closing it. Cited by number, such as APPA-4.4."
+  review: Read
+  links:
+    - {title: "Functional standards", url: "https://www.appa-net.org/eweb/docs/appa/pubs/fsdacms.pdf"}
+- code: AZP
+  title: "Arizona: probation system"
+  file: arizona-probation
+  about: "Arizona Administrative Office of the Courts, request for proposals 21-03 for a probation case management system."
+  gives: "What officers want today: assignment by rotation, guidance on incentives and sanctions, plans tied to needs, field work on a phone, check-in by the supervised person, and figures managers can build."
+  review: Part read
+  links:
+    - {title: "Request for proposals", url: "https://www.azcourts.gov/Portals/0/RFP%2021-03%20Probation%20Case%20Management%20System.pdf"}
+- code: RIP
+  title: "Rhode Island: probation and parole system"
+  file: rhode-island-probation
+  about: "Rhode Island Department of Corrections, questions and answers on its request for proposals for a probation and parole case management system."
+  gives: "How an agency works now: monthly fees and waivers, risk assessment scores, interstate cases, and electronic monitoring."
+  review: Read
+  links:
+    - {title: "Request for proposals, addendum", url: "https://purchasing.ri.gov/rivip/stateagencybids/7551258a3.pdf"}
+- code: MTDC
+  title: "Montana: drug court technical needs"
+  file: montana-drug-courts
+  about: "Montana Judicial Branch, draft evaluation of the technical needs of the state's drug courts."
+  gives: "What treatment courts record: screening, phases, testing, treatment, incentives, sanctions, and the team's meeting."
+  review: Read
+  links:
+    - {title: "Evaluation", url: "https://courts.mt.gov/external/drugcourt/docs/DRAFT%20Evaluation%20of%20Montana%20Drug%20Court%20Technical%20Needs.pdf"}
+- code: ALLRISE
+  title: "All Rise treatment court standards"
+  file: all-rise-standards
+  about: "All Rise, formerly the National Association of Drug Court Professionals, adult treatment court best practice standards, summary."
+  gives: "Random testing, phase advancement, incentives and sanctions, and watching for unequal outcomes. Cited by standard, such as ALLRISE-IV."
+  review: Read
+  links:
+    - {title: "Standards at a glance", url: "https://allrise.org/wp-content/uploads/2024/10/All-Rise-Standards-At-A-Glance_final.pdf"}
+- code: PART2
+  title: "Federal privacy rule for substance use treatment"
+  file: federal-substance-use-privacy
+  about: "42 CFR part 2, section 2.35: disclosures to people in the criminal justice system who referred a patient."
+  gives: "Treatment information reaches an agency only with the person's written consent."
+  review: Part read
+  links:
+    - {title: "42 CFR 2.35", url: "https://www.ecfr.gov/current/title-42/chapter-I/subchapter-A/part-2/subpart-C/section-2.35"}
+- code: UNCJ
+  title: "North Carolina: Odyssey tips for judges"
+  file: north-carolina-judges
+  about: "University of North Carolina School of Government, Odyssey Tips and Tricks for Judges, fall 2024 conference."
+  gives: "How judges work through a day: several windows, a remembered document order, pausing a task, Start Next, and stamps."
+  review: Read
+  links:
+    - {title: "Presentation", url: "https://sog.unc.edu/sites/default/files/course_materials/Odyssey%20Tips%20and%20Tricks%20for%20Judges%20Fall%202024%20Conference%20Presentation.pdf"}
+- code: NMKEY
+  title: "New Mexico: Odyssey shortcuts"
+  file: new-mexico-shortcuts
+  about: "New Mexico courts, quick guide to Odyssey shortcuts and hot keys."
+  gives: "Work by keyboard: a menu of the parts of a case that changes with its type, letters for dates, and a key that moves to the field to fix."
+  review: Read
+  links:
+    - {title: "Quick guide", url: "https://inside.nmcourts.gov/wp-content/uploads/sites/52/2024/01/1.0-WEB-Basics-Quick-Guide-Sept-Odyssey-Shortcuts-and-Hot-Keys2014_v1.0.pdf"}
+- code: FCE
+  title: "Winnebago County, Illinois: FullCourt public guide"
+  file: winnebago-fullcourt
+  about: "Winnebago County Circuit Clerk, FullCourt Enterprise public user's guide, 2010."
+  gives: "The case page of a civil and a criminal case, clerk notes in a red band, a party's other cases, and calendars by day and week."
+  review: Read
+  links:
+    - {title: "User's guide", url: "https://www.circuitclerk.wincoil.gov/assets/1/21/FCE_Public_Guide.pdf"}
+- code: PAGTS
+  title: "Pennsylvania: guardianship tracking manual"
+  file: pennsylvania-guardianship-tracking
+  about: "Administrative Office of Pennsylvania Courts, Guardianship Tracking System court user manual."
+  gives: "A dashboard of upcoming, overdue, and submitted reports, reminders for many cases at once, and problems marked on the report."
+  review: Part read
+  links:
+    - {title: "Court user manual", url: "https://gtshelp.pacourts.us/Resources/PDF%20Documents/GTS%20Court%20User%20Manual.pdf"}
+- code: DNET
+  title: "Arkansas: dependency case manual"
+  file: arkansas-dependency
+  about: "Arkansas Administrative Office of the Courts, DNet case management user manual for dependency and neglect cases."
+  gives: "The hearings a dependency case goes through, a page for each hearing, and reports of the next hearing and the time since the last."
+  review: Read
+  links:
+    - {title: "User manual", url: "https://arcourts.gov/sites/default/files/formatted-files/DNet_Case_Management_User_Manual_0.pdf"}
+- code: ARPROB
+  title: "Arkansas: probate case handouts"
+  file: arkansas-probate
+  about: "Arkansas Administrative Office of the Courts, training handouts on creating and closing a probate case."
+  gives: "The steps a clerk takes to open and to close an estate."
+  review: Read
+  links:
+    - {title: "Creating a case", url: "https://www.arcourts.gov/sites/default/files/Cover%20Sheet%20-%20Probate%20-%20Handout%20-%20Creating%20a%20case.pdf"}
+    - {title: "Closing a case", url: "https://www.arcourts.gov/sites/default/files/Cover%20Sheet%20-%20Probate%20-%20Handout%20-%20Closing%20a%20case.pdf"}
+- code: OCOURT
+  title: "Lakewood, Ohio: OCourt guide"
+  file: lakewood-ocourt
+  about: "Lakewood Municipal Court, Ohio, OCourt user's guide, 2023."
+  gives: "Hearing calendars by day, week, month, and agenda, filtered by judge and courtroom, and moving one, several, or all hearings."
+  review: Read
+  links:
+    - {title: "User's guide", url: "https://cityoflakewood.us/wp-content/uploads/2023/08/OCourts-Users-Guide-2023-02-27.pdf"}
+- code: MTCITE
+  title: "Montana: citation payments"
+  file: montana-citation-payments
+  about: "Montana Judicial Branch, CitePay USA and FullCourt best practices for limited jurisdiction courts."
+  gives: "A checklist that decides whether a case can be closed."
+  review: Read
+  links:
+    - {title: "Best practices", url: "https://courts.mt.gov/external/lcourt/BestPractices/citepay.pdf"}
+- code: CLAIMS
+  title: "Philadelphia: small claims manual"
+  file: philadelphia-claims
+  about: "Philadelphia Municipal Court, CLAIMS electronic filing user manual for small claims and landlord–tenant cases, 2018."
+  gives: "A home page of sections each person can move, a quick list of frequent plaintiffs, and hearings scheduled in bulk."
+  review: Part read
+  links:
+    - {title: "User manual", url: "https://www.courts.phila.gov/pdf/manuals/CLAIMS_USER_MANUAL_2018.pdf"}
+- code: TYLERECM
+  title: "Tyler Enterprise Case Manager"
+  file: tyler-enterprise-case-manager
+  about: "Tyler Technologies, application brochure for Enterprise Case Manager."
+  gives: "Icons for bonds, warrants, and protection orders, widgets each person chooses, time standards, and a view for the bench."
+  review: Read
+  links:
+    - {title: "Brochure", url: "https://empower.tylertech.com/rs/015-NUU-525/images/Enterprise%20Case%20Manager%20Application%20Brochure.pdf"}
+- code: CSCIVIL
+  title: "Clearfield County: civil court manual"
+  file: clearfield-civil
+  about: "Clearfield County, Pennsylvania, CountySuite Civil Court how-to manual by Teleosoft, 2014."
+  gives: "Public notes kept apart from private remarks, a mark on entries with scans, and search by name, number, or address."
+  review: Read
+  links:
+    - {title: "How-to manual", url: "https://clearfieldcountypa.gov/DocumentCenter/View/138/Manual-for-the-use-of-case-search-PDF"}
+- code: MTOP
+  title: "Montana: orders of protection"
+  file: montana-orders-of-protection
+  about: "Montana Judicial Branch, guide to entering orders of protection in FullCourt Enterprise, 2022."
+  gives: "The status, expiry, and service of a protection order, from the petition to the served final order."
+  review: Read
+  links:
+    - {title: "Guide", url: "https://courts.mt.gov/external/lcourt/BestPractices/order_protection-fce.pdf"}
+- code: ARSD
+  title: "Arkansas: processing in court"
+  file: arkansas-session-direct
+  about: "Arkansas Administrative Office of the Courts, Session Direct training slides, 2019."
+  gives: "One form for a session in court, and warrants for several cases at once."
+  review: Read
+  links:
+    - {title: "Slides", url: "https://www.arcourts.gov/sites/default/files/Completed%20ACAP%20PP%20%281%29.pdf"}
+- code: PAJCMS
+  title: "Pennsylvania: juvenile system manual"
+  file: pennsylvania-juvenile
+  about: "Pennsylvania Juvenile Court Judges' Commission, juvenile case management system user manual, 2006."
+  gives: "A bar that names the child on every screen, and warnings when a record is saved."
+  review: Part read
+  links:
+    - {title: "User manual", url: "https://www.pa.gov/content/dam/copapwp-pagov/en/jcjc/documents/publications/information-technology/pajcms.netusermanualversion1.0.pdf"}
+- code: TXJCMS
+  title: "Texas: juvenile system guide"
+  file: texas-juvenile
+  about: "Texas Juvenile Justice Department, juvenile case management system basic user's guide, 2021."
+  gives: "Flags in search results and on the record, icons for notes and attachments, and personal notifications."
+  review: Part read
+  links:
+    - {title: "User's guide", url: "https://www.tjjd.texas.gov/wp-content/uploads/2024/03/BasicUsersGuide.pdf"}
+- code: COOKJP
+  title: "Cook County: justice partner portal"
+  file: cook-county-portal
+  about: "Clerk of the Circuit Court of Cook County, Illinois, portal user guide for justice partners, 2024."
+  gives: "Search by ticket, warrant, booking, and state identification numbers."
+  review: Part read
+  links:
+    - {title: "User guide", url: "https://www.cookcountyclerkofcourt.org/sites/g/files/ywwepo221/files/document/file/2024-12/Odyssey%20Portal%20User%20Guide%20_Justice%20Partners%20and%20Authorized%20Agencies%20v6.pdf"}
+- code: TYLERCE
+  title: "Tyler Clerk Edition"
+  file: tyler-clerk-edition
+  about: "Tyler Technologies, module sheet for Enterprise Justice Clerk Edition, 2022."
+  gives: "One entry in court for a group of cases, parties, or counts, and orders built while the clerk types."
+  review: Read
+  links:
+    - {title: "Module sheet", url: "https://empower.tylertech.com/rs/015-NUU-525/images/Enterprise_Justice_Clerk_Edition_Module_Sheet.pdf"}
+- code: VASDS
+  title: "Virginia: specialty dockets"
+  file: virginia-specialty-dockets
+  about: "Virginia Office of the Executive Secretary, specialty dockets database user's guide, 2021."
+  gives: "One update for everyone in court on a day, and alerts for missed tasks and tests."
+  review: Part read
+  links:
+    - {title: "User's guide", url: "https://vacourts.gov/courtadmin/aoc/djs/programs/sds/resources/sds_database_users_guide.pdf"}
+- code: TJE
+  title: "Tyler Judge Edition"
+  file: tyler-judge-edition
+  about: "Tyler Technologies, product page and summary for Enterprise Justice Judge Edition, formerly Odyssey Judge Edition."
+  gives: "The starting point for the judges' bench: a touch screen for hearings, the case summary staff see, private notes and marks, several cases at once, and folders the judge names."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://www.tylertech.com/products/enterprise-justice/judge-edition"}
+    - {title: "Summary", url: "https://www.tylertech.com/resources/resource-downloads/enterprise-justice-judge-edition"}
+- code: WADMS
+  title: "Washington: judges' questions on Odyssey"
+  file: washington-judge-edition
+  about: "Washington State Courts, questions and answers on documents and Judge Edition in the superior courts' case system."
+  gives: "Notes private to the judge, flagged pages, a covering judge's view of a courtroom, and an overnight copy."
+  review: Read
+  links:
+    - {title: "Questions and answers", url: "https://www.courts.wa.gov/subsite/sccms/docs/sccms_%20dms_faq.pdf"}
+- code: MOEB
+  title: "Missouri eBench"
+  file: missouri-ebench
+  about: "Missouri Courts, description of the state's eBench for judges."
+  gives: "Line numbers that do not change, checked in and heard marks, short notes that print, and a mark on confidential cases."
+  review: Read
+  links:
+    - {title: "Description", url: "https://www.courts.mo.gov/page.jsp?id=48270"}
+- code: AISB
+  title: "aiSmartBench"
+  file: aismartbench
+  about: "ImageSoft, product page for aiSmartBench."
+  gives: "The day's docket, search inside documents, sound and video, marks for authorized people, and signing orders."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://imagesoftinc.com/courts/aismartbench/"}
+- code: WICCAP
+  title: "Wisconsin: CCAP judge tools"
+  file: wisconsin-ccap-judges
+  about: "Wisconsin Court System, Consolidated Court Automation Programs, tools for judges."
+  gives: "Statistics on the age of cases, notes, tasks for staff, and signing."
+  review: Read
+  links:
+    - {title: "CCAP", url: "https://www.wicourts.gov/courts/offices/ccap.htm"}
+- code: JALIGN
+  title: "Justicealign Judge's Workbench"
+  file: justicealign-workbench
+  about: "Justicealign, product page for the Judge's Workbench."
+  gives: "A calendar by day with notes and a personal dashboard."
+  review: Read
+  links:
+    - {title: "Product page", url: "https://www.justicealign.com/judges-workbench.html"}
+- code: FLSTD
+  title: "Florida: court technology standards"
+  file: florida-technology-standards
+  about: "Florida Supreme Court, Florida Courts Technology Standards, version 4, adopted May 2025, and Rule 2.215 on matters under advisement."
+  gives: "The fullest public list of what a judge's screen must do: calendars, three documents side by side, notes the judge controls, a work queue, and signing or returning proposed orders."
+  review: Part read
+  links:
+    - {title: "Standards, version 4", url: "https://flcourts-media.flcourts.gov/content/download/2484497/file/florida-courts-technology-standards-v4%20%28adopted%20May%202025%29.pdf"}
+    - {title: "Opinion on Rule 2.215", url: "https://flcourts-media.flcourts.gov/content/download/2422882/opinion/Opinion_SC2023-0837.pdf"}
+- code: IA22
+  title: "Iowa: matters under advisement"
+  file: iowa-advisement
+  about: "Iowa Court Rules, chapter 22, rule 22.10."
+  gives: "A monthly report of matters waiting more than 60 days, with reasons and expected dates, even when there are none."
+  review: Read
+  links:
+    - {title: "Chapter 22", url: "https://www.legis.iowa.gov/docs/ACO/CourtRulesChapter/01-30-2026.22.pdf"}
+- code: STEFFEN
+  title: "Ohio: a judge's personal notes"
+  file: ohio-judges-notes
+  about: "Supreme Court of Ohio, State ex rel. Steffen v. Kraft (1993), as quoted in State ex rel. Cranford v. Cleveland, 2004-Ohio-4884."
+  gives: "Why a judge's own notes are kept apart from the court's records."
+  review: Read
+  links:
+    - {title: "Cranford v. Cleveland, which quotes it", url: "https://www.supremecourt.ohio.gov/rod/docs/pdf/0/2004/2004-ohio-4884.pdf"}

@@ -1,10 +1,12 @@
 package configarea
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -13,6 +15,7 @@ import (
 	"strings"
 
 	"openxcms/internal/binder"
+	"openxcms/internal/plaintext"
 	"openxcms/ui/roles"
 )
 
@@ -71,6 +74,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ServeProtected(w, r, s.mux)
 }
 
+// maxChange is above every handler's own limit in both areas.
+const maxChange = 1 << 20
+
 // ServeProtected applies the configuration service's browser protections
 // to both the configuration area and the data binder.
 func ServeProtected(w http.ResponseWriter, r *http.Request, next http.Handler) {
@@ -78,11 +84,29 @@ func ServeProtected(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "same-origin")
+	if !plaintext.Address(r) {
+		fail(w, http.StatusBadRequest, "", "the address holds characters that cannot be read")
+		return
+	}
 	if strings.Contains(r.URL.Path, "/api/") {
 		h.Set("Cache-Control", "no-store")
 		if r.Method == http.MethodPost && !sameOrigin(r) {
 			fail(w, http.StatusForbidden, "", "a change must come from this page")
 			return
+		}
+		if r.Method != http.MethodGet && r.Body != nil {
+			// Each handler sets its own, smaller limit and reads this copy.
+			raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxChange))
+			if err != nil {
+				fail(w, http.StatusRequestEntityTooLarge, "", "the change is too large")
+				return
+			}
+			var v any
+			if json.Unmarshal(raw, &v) == nil && !plaintext.Value(v) {
+				fail(w, http.StatusBadRequest, "", "the text holds characters that cannot be saved")
+				return
+			}
+			r.Body = io.NopCloser(bytes.NewReader(raw))
 		}
 	}
 	next.ServeHTTP(w, r)

@@ -1,0 +1,376 @@
+openapi: 3.1.0
+info:
+  title: The judges' bench
+  version: 1.0.0
+  description: >-
+    A judge's own notes, marks on documents, folders, work, matters under advisement, order
+    drafts, and calendar marks (ADR 0065). They are the judge's working papers, kept in the
+    judges' own annotation database, and are not the court record. The court's API serves
+    them under the workspace's sign-in when it has that database. A bench belongs to a holder
+    of the judge role. Anyone else sees only what is not private, while the judge's grant to
+    them lasts. A bench a caller may not open answers 404. Records on a case the caller may
+    not see now are left out and counted. A change is sent as application/json from the same
+    site. Signing an order is the order.sign command (commands.openapi.yaml).
+paths:
+  /api/v1/bench:
+    get:
+      operationId: benches
+      summary: The benches the caller may open
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+  /api/v1/bench/{judge}:
+    get:
+      operationId: bench
+      summary: A bench's setup
+      description: >-
+        The kinds of record and their fields, folders, phrases, links, blocks of time, order forms, the caller's display settings, and for the judge the step-aside list and grants.
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bench/{judge}/day:
+    get:
+      operationId: benchDay
+      summary: A day's calendar with this bench's marks
+      description: >-
+        Line numbers do not change when lines are hidden. The judge's own hearings are numbered first.
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: query, name: date, description: The day; today if left out, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/calendar.ics:
+    get:
+      operationId: benchCalendar
+      summary: The judge's hearings and time for the next 60 days, by case number only
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            text/calendar: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bench/{judge}/marks/{hearing}:
+    put:
+      operationId: benchMark
+      summary: Set a hearing line's marks
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: hearing, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Mark' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mark' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '403': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/desk:
+    get:
+      operationId: benchDesk
+      summary: What waits on the bench
+      description: >-
+        Work, orders to sign, matters under advisement, and what is new in the judge's watched cases.
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bench/{judge}/cases/{case}:
+    get:
+      operationId: benchCase
+      summary: Everything on the bench about one case
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: case, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bench/{judge}/search:
+    get:
+      operationId: benchSearch
+      summary: Find words in the bench's notes, work, matters, and orders
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: query, name: q, description: The words, up to 200 characters, schema: { type: string } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Records' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/advisement:
+    get:
+      operationId: benchAdvisement
+      summary: Matters under advisement and the month's report
+      description: >-
+        The report lists what had waited past its days when the month ended, or today for this month. The days run from submission.
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: query, name: month, description: YYYY-MM; this month if left out, schema: { type: string } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/records/{kind}:
+    get:
+      operationId: benchList
+      summary: The records of a kind
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: kind, required: true, schema: { type: string, enum: [note, folder, folderItem, work, advisement, watch, phrase, link, recusal, block, draft, grant] } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Records' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: benchAdd
+      summary: Add a record
+      description: >-
+        The same requestId again answers with the record the first request made.
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: kind, required: true, schema: { type: string, enum: [note, folder, folderItem, work, advisement, watch, phrase, link, recusal, block, draft, grant] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Add' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Record' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '403': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/records/{kind}/{id}:
+    patch:
+      operationId: benchChange
+      summary: Change a record
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: kind, required: true, schema: { type: string, enum: [note, folder, folderItem, work, advisement, watch, phrase, link, recusal, block, draft, grant] } }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Change' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Record' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '403': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      operationId: benchRemove
+      summary: Remove a record for good
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: kind, required: true, schema: { type: string, enum: [note, folder, folderItem, work, advisement, watch, phrase, link, recusal, block, draft, grant] } }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '403': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bench/{judge}/drafts/{id}/preview:
+    get:
+      operationId: benchPreview
+      summary: A prepared order as it would read, unsigned
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            image/svg+xml: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/preferences:
+    put:
+      operationId: benchPreferences
+      summary: The caller's display settings for this bench
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /api/v1/bench/{judge}/export:
+    get:
+      operationId: benchExport
+      summary: A copy of everything on the bench, for the judge
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '403': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/bench/{judge}/erase:
+    post:
+      operationId: benchErase
+      summary: Erase the whole bench, for the judge
+      parameters:
+        - { $ref: '#/components/parameters/Judge' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, const: ERASE } } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '401': { $ref: '#/components/responses/SignIn' }
+        '403': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+components:
+  parameters:
+    Judge: { in: path, name: judge, required: true, description: The judge whose bench it is, schema: { type: string, format: uuid } }
+  responses:
+    SignIn: { description: Not signed in }
+    NotFound: { description: 'Unknown, or not the caller''s to see' }
+    Refused: { description: The caller may read but not do this }
+    Conflict: { description: Changed by someone else meanwhile, or already there }
+    Invalid:
+      description: A value cannot be used
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Object: { type: object }
+    Problem:
+      type: object
+      required: [error]
+      properties: { error: { type: string }, field: { type: string } }
+    Add:
+      type: object
+      required: [requestId, values]
+      properties:
+        requestId: { type: string, minLength: 1, maxLength: 100 }
+        private: { type: boolean, description: Only the judge may choose. New records are private unless the kind is always shared }
+        values: { type: object }
+    Change:
+      type: object
+      required: [revision, values]
+      properties:
+        revision: { type: integer }
+        private: { type: boolean }
+        values: { type: object, description: Only what changed. An empty value clears a field }
+    Record:
+      type: object
+      required: [recordId, private, createdBy, createdAt, updatedBy, updatedAt, revision]
+      properties:
+        recordId: { type: string, format: uuid }
+        private: { type: boolean }
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedBy: { type: string, format: uuid }
+        updatedAt: { type: string, format: date-time }
+        revision: { type: integer }
+        caseId: { type: string }
+        case:
+          type: object
+          description: The case as the caller may see it now
+          properties: { id: { type: string }, number: { type: string }, caption: { type: string } }
+    Records:
+      type: object
+      required: [records, hidden]
+      properties:
+        records: { type: array, items: { $ref: '#/components/schemas/Record' } }
+        hidden: { type: integer, description: How many were left out because the caller may not see their case }
+    Mark:
+      type: object
+      required: [caseId, checkedIn, heard, shortNote]
+      properties:
+        caseId: { type: string }
+        checkedIn: { type: boolean }
+        heard: { type: boolean }
+        shortNote: { type: string, maxLength: 200 }

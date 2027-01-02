@@ -591,3 +591,12 @@ func sourcePattern(path string) *regexp.Regexp {
 	}
 	return regexp.MustCompile("^" + strings.Join(parts, "[^/]+") + "$")
 }
+
+// Names reports whether the role's list of commands names one, by id or by
+// pattern, whatever the role's views and record rights are.
+func (role Role) Names(id string) bool {
+	return slices.ContainsFunc(role.Commands, func(p string) bool { return matchCommand(p, id) })
+}
+
+// Expand makes a role's implicit dashboard tiles explicit.
+func (r *Roles) Expand(s *Spec, role Role) Role { return r.expand(s, role) }

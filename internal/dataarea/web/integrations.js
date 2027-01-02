@@ -235,7 +235,7 @@ async function integrationPage(at, signal) {
     }
     if (out) {
       const page = {
-        panel, part:"definition", changed:() => false,
+        panel, part:"definition", key:at.key, title:service.title, changed:() => false,
         reset() {
           page.revision = state.parts.definition.revision;
           page.published = definition();

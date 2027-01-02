@@ -115,7 +115,7 @@ function renderGroups(q) {
     shown += items.length;
     const tiles = el("div", { class: "tiles" });
     for (const it of items) {
-      const a = el("a", { class: "tile", href: "#" + it.id, title: it.summary },
+      const a = el("a", { class: "tile", href: "#" + it.id, title: it.title + " · " + it.summary },
         el("span", { class: "label" }, el("strong", { text: it.title }), icon(it.icon), el("small", { text: it.summary })));
       tiles.append(a);
     }

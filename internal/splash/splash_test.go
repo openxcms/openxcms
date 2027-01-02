@@ -147,3 +147,32 @@ func TestLoadRejectsBadSpecs(t *testing.T) {
 		})
 	}
 }
+
+// What the home page's texts must hold.
+func TestHomePageTextIsChecked(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(s *Spec)
+		want   string
+	}{
+		{"another format", func(s *Spec) { s.SplashSpec = 2 }, "splashSpec must be 1"},
+		{"a title of spaces", func(s *Spec) { s.Title = " \u2003" }, "title is required"},
+		{"two sections with one id", func(s *Spec) { s.Trust.ID = s.Free.ID }, "trust.id"},
+		{"an id with an accent", func(s *Spec) { s.Areas.ID = "áreas" }, `areas.id "áreas"`},
+		{"a point without text", func(s *Spec) { s.Free.Points[0].Text = "" }, "free.points[0]: title and text are required"},
+		{"an icon that is not one", func(s *Spec) { s.Free.Points[0].Icon = "gavel\"" }, "unknown icon"},
+		{"a figure without a label", func(s *Spec) { s.Stats[0].Label = "" }, "value and label are required"},
+		{"a download by script", func(s *Spec) { s.Download.Href = "javascript:alert(1)" }, "download.href"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := Load("../../ui/splash/splash.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.change(s)
+			if err := s.check(); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%v, want %q", err, tc.want)
+			}
+		})
+	}
+}

@@ -167,6 +167,19 @@
 [data-theme="dark"] .criteria-combo-item.picked {
     background: #2d4a6b;
 }
+[data-theme="dark"] .criteria-combo-item.active {
+    background: #2453a2;
+    color: #fff;
+}
+.criteria-operator {
+    z-index: 10000;
+    box-sizing: border-box;
+    border: 1px solid #ccc;
+    font: 12px Arial, Helvetica, sans-serif;
+}
+.short-label {
+    pointer-events: none;
+}
 
 /* ==========================================================================
    Grouping tab (#grouping): a "Group By" combobox row + HAVING condition rows.

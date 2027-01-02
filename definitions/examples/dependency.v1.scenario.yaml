@@ -1,0 +1,66 @@
+name: A dependency case against its time limits
+definition: dependency.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_petition
+    actor: clerk
+    at: "2027-06-02T09:00:00-07:00"
+    input:
+      participants:
+        - { id: agency, role: agency, name: Riverbend Children's Services }
+        - { id: child, role: child, name: Sky Lark }
+        - { id: parent, role: parent, name: Avery Lark }
+    rejected: invalid_input
+  - event: file_petition
+    actor: clerk
+    at: "2027-06-02T09:05:00-07:00"
+    input:
+      placed_on: "2027-06-01"
+      participants:
+        - { id: agency, role: agency, name: Riverbend Children's Services }
+        - { id: child, role: child, name: Sky Lark }
+        - { id: parent, role: parent, name: Avery Lark }
+    expect: { state: petition_filed, openDeadlines: 3 }
+  - event: hold_probable_cause_hearing
+    actor: clerk
+    at: "2027-06-03T15:00:00-07:00"
+    input: {}
+    expect: { openDeadlines: 2 }
+  - event: issue_protection_order
+    actor: clerk
+    at: "2027-06-03T15:30:00-07:00"
+    input: { participant: parent, detail: No contact except supervised visits, until: "2028-06-02", order: { signed: true, document: dv-order } }
+  - event: serve_protection_order
+    actor: clerk
+    at: "2027-06-05T09:00:00-07:00"
+    input: { id: protection-order-1, on: "2027-06-06" }
+    rejected: use_case
+  - event: serve_protection_order
+    actor: clerk
+    at: "2027-06-07T09:00:00-07:00"
+    input: { id: protection-order-1, on: "2027-06-04" }
+  - event: enter_adjudication
+    actor: clerk
+    at: "2027-07-20T10:00:00-07:00"
+    input: { order: { signed: true, document: dv-adjudication } }
+    expect: { state: dependent, openDeadlines: 2 }
+  - event: hold_review
+    actor: clerk
+    at: "2027-12-15T10:00:00-08:00"
+    input: {}
+    expect: { openDeadlines: 2 }
+  - event: hold_later_permanency_hearing
+    actor: clerk
+    at: "2027-12-16T10:00:00-08:00"
+    input: {}
+    rejected: guard
+  - event: hold_permanency_hearing
+    actor: clerk
+    at: "2027-12-16T10:05:00-08:00"
+    input: {}
+    expect: { openDeadlines: 2 }
+  - event: close_case
+    actor: clerk
+    at: "2028-09-01T10:00:00-07:00"
+    input: { order: { signed: true, document: dv-close } }
+    expect: { state: closed, openDeadlines: 0 }

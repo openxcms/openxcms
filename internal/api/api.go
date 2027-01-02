@@ -28,6 +28,7 @@ import (
 	"openxcms/internal/intake"
 	"openxcms/internal/objstore"
 	"openxcms/internal/olap"
+	"openxcms/internal/plaintext"
 	"openxcms/internal/queue"
 	"openxcms/internal/reports"
 	"openxcms/internal/store"
@@ -66,6 +67,9 @@ type Config struct {
 	// Annotation is the court's annotation database (ADR 0018): its
 	// staff's notes, flags, annotations, bookmarks, and seen notices.
 	Annotation *store.Annotation
+	// Judges is the judges' own annotation database (ADR 0065). Without it
+	// there is no bench.
+	Judges *store.Annotation
 	// Public reads the public projection for the public API (ADR 0028), as
 	// a role that may read nothing else. Without it the public API reads
 	// the projection through the replica pool.
@@ -73,6 +77,10 @@ type Config struct {
 	// SessionRecheck is how often an open socket checks that its session
 	// still holds; zero means every 30 seconds.
 	SessionRecheck time.Duration
+	// EnforceRoles refuses reads that only views hidden from the user's
+	// roles make (docs/roles.md). cmd/api sets it. The processor refuses
+	// commands (access.Enforce).
+	EnforceRoles bool
 }
 
 // Server is the API.
@@ -123,8 +131,9 @@ func New(cfg Config) *Server {
 		s.cfg.Auth = onceAuth{inner: si}
 		si.Routes(s.mux, b)
 	}
-	if cfg.Fallback == nil {
-		s.mux.HandleFunc("GET "+b+"/me", s.handleMe)
+	s.mux.HandleFunc("GET "+b+"/me", s.handleMe)
+	if cfg.Fallback != nil && s.signIn == nil {
+		s.devUserRoutes(b)
 	}
 	s.gateway()
 	s.mux.HandleFunc("POST "+b+"/commands", s.handleCommand)
@@ -140,6 +149,8 @@ func New(cfg Config) *Server {
 	s.publicRoutes(b)
 	s.moneyRoutes(b)
 	s.reportRoutes(b)
+	s.userAdminRoutes(b)
+	s.benchRoutes(b)
 	s.mux.HandleFunc("GET "+b+"/events", s.handleEvents)
 	return s
 }
@@ -147,8 +158,12 @@ func New(cfg Config) *Server {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if !plaintext.Address(r) {
+		fail(w, http.StatusBadRequest, "The address holds characters that cannot be read.")
+		return
+	}
 	r, ok := s.gate(w, r)
-	if !ok {
+	if !ok || !s.mayRead(w, r) {
 		return
 	}
 	s.mux.ServeHTTP(w, r)
@@ -215,6 +230,7 @@ var routes = map[string]route{
 	"hearing.set":        onCase,
 	"deadline.satisfy":   onCase,
 	"deadline.extend":    onCase,
+	"deadline.remind":    onCase,
 	"case.seal":          onCase,
 	"case.unseal":        onCase,
 	"case.expunge":       onCase,
@@ -223,16 +239,29 @@ var routes = map[string]route{
 	"appearance.withdraw": onCase,
 	// Accounts: enrollment and upkeep (ADR 0030). The API derives a new
 	// account's ID like a filing ID; commands on one account share a partition.
+	// The workspace also sends what is selected on screen, which these ignore.
 	"account.create": func(me string, c wireCommand) (string, any, error) {
-		if len(c.Target) != 0 {
-			return "", nil, errors.New("account.create takes no target")
-		}
 		id := uuid.NewSHA1(accountNamespace, []byte(me+"\x00"+c.RequestID)).String()
 		return "account:" + id, map[string]string{"userId": id}, nil
 	},
-	"account.link":    onAccount,
-	"account.disable": onAccount,
-	"account.enable":  onAccount,
+	"account.link":      onAccount,
+	"account.disable":   onAccount,
+	"account.enable":    onAccount,
+	"account.update":    onAccount,
+	"account.setAccess": onAccount,
+	// Groups and the court's own roles (ADR 0057).
+	"group.create": func(me string, c wireCommand) (string, any, error) {
+		id := uuid.NewSHA1(groupNamespace, []byte(me+"\x00"+c.RequestID)).String()
+		return "group:" + id, map[string]string{"groupId": id}, nil
+	},
+	"group.update":     onGroup,
+	"group.setMembers": onGroup,
+	"group.delete":     onGroup,
+	"role.create": func(me string, c wireCommand) (string, any, error) {
+		return "role:new", struct{}{}, nil
+	},
+	"role.update": onRole,
+	"role.delete": onRole,
 	// Money, service, and orders (ADR 0031 and ADR 0032). payment.record
 	// and fee.waive act on an obligation (see onObligation).
 	"fee.assess":       onCase,
@@ -265,10 +294,11 @@ const FilingTaskPrefix = "filing-"
 // accountNamespace derives account IDs for account.create.
 var accountNamespace = uuid.MustParse("8e2f4a61-3b7c-4d95-a0e8-1f6c2d9b7a53")
 
-// onAccount routes a command on an account, target { userId }.
+// onAccount routes a command on an account, target { userId }, or the
+// account chosen in the Users view's list.
 func onAccount(me string, c wireCommand) (string, any, error) {
-	id, err := uuid.Parse(c.Target["userId"])
-	if err != nil || len(c.Target) != 1 {
+	id, err := uuid.Parse(adminTarget(c, "userId"))
+	if err != nil {
 		return "", nil, errors.New(c.Type + " targets a userId")
 	}
 	return "account:" + id.String(), map[string]string{"userId": id.String()}, nil
@@ -313,6 +343,10 @@ func onCase(me string, c wireCommand) (string, any, error) {
 // when target.list names the case (ADR 0027).
 var hearingCommands = map[string]bool{"hearing.vacate": true, "hearing.continue": true, "hearing.outcome": true}
 
+// errNotRead: the record a command names could not be looked up. The command
+// may be right, so the answer is to try again, never that it is invalid.
+var errNotRead = errors.New("the record could not be read; try again")
+
 // onHearing routes a hearing command to its case: a hearing on the write
 // path (read from the replica, after the client's last write), or a case.
 func (s *Server) onHearing(r *http.Request, me string, c wireCommand) (string, any, error) {
@@ -330,13 +364,15 @@ func (s *Server) onHearing(r *http.Request, me string, c wireCommand) (string, a
 		return onCase(me, c)
 	case err != nil:
 		s.cfg.Log.Error("hearing lookup failed", "error", err)
-		return "", nil, errors.New("the hearing could not be read; try again")
+		return "", nil, errNotRead
 	}
 	return caseID, map[string]string{"caseId": caseID, "hearingId": id.String()}, nil
 }
 
 // caseNamespace derives case IDs for case.open, as filingNamespace does for filings.
 var caseNamespace = uuid.MustParse("0b7d4c52-9e3a-4f61-8c2d-5a9e7b1f3c48")
+
+var reRoleID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,59}$`)
 
 var reCode = regexp.MustCompile(`^[A-Z][A-Z0-9-]{0,63}$`)
 
@@ -358,6 +394,10 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil || dec.More() {
 		fail(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	if !plaintext.JSON(body) {
+		fail(w, http.StatusBadRequest, "The text holds characters that cannot be saved.")
 		return
 	}
 	if c.RequestID == "" || len(c.RequestID) > 64 || !reType.MatchString(c.Type) {
@@ -413,6 +453,11 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	if rt == nil {
 		fail(w, http.StatusBadRequest, fmt.Sprintf("%s is not on the write path yet", c.Type))
+		return
+	}
+	if errors.Is(err, errNotRead) {
+		w.Header().Set("Retry-After", "1")
+		fail(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
 	if err != nil {
@@ -489,7 +534,7 @@ func correlation(r *http.Request) string {
 	return uuid.NewString()
 }
 
-// Outcome is the commandOutcome event (events.v1.8 schema).
+// Outcome is the commandOutcome event (events.v1.9 schema).
 type Outcome struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
@@ -507,6 +552,9 @@ type Outcome struct {
 	UserID string `json:"userId,omitempty"`
 	// A signed order (events.v1.7, ADR 0032).
 	OrderID string `json:"orderId,omitempty"`
+	// A User Admin command's group or role (events.v1.9, ADR 0057).
+	GroupID string `json:"groupId,omitempty"`
+	Role    string `json:"role,omitempty"`
 }
 
 func conflictOutcome(id string) Outcome {
@@ -521,12 +569,13 @@ func outcomeEvent(st queue.Status) Outcome {
 		o.Outcome, o.Reason = "reconciliationPending", "Court staff must verify the outcome. Do not submit a new request."
 	}
 	var r struct {
-		FilingID, Receipt, Caption, CaseID, CaseNumber, UserID, OrderID string
-		Revision                                                        int
+		FilingID, Receipt, Caption, CaseID, CaseNumber, UserID, OrderID, GroupID, Role string
+		Revision                                                                       int
 	}
 	if st.State == "committed" && len(st.Result) > 0 && json.Unmarshal(st.Result, &r) == nil {
 		o.Receipt, o.Filing, o.FilingID = r.Receipt, r.Caption, r.FilingID
 		o.CaseID, o.CaseNumber, o.Revision, o.UserID, o.OrderID = r.CaseID, r.CaseNumber, r.Revision, r.UserID, r.OrderID
+		o.GroupID, o.Role = r.GroupID, r.Role
 	}
 	return o
 }
@@ -559,13 +608,18 @@ func (s *Server) handleCommandResult(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, "no such command")
 		return
 	}
-	if owner, err := s.owner(r.Context(), id); err != nil || owner != me {
+	owner, err := s.owner(r.Context(), id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		s.readFailed(w, err) // not "no such command": the sender would take it as lost
+		return
+	}
+	if owner != me {
 		s.notFound(w, r, "no such command")
 		return
 	}
 	st, err := queue.GetStatus(r.Context(), s.cfg.Queue, id)
 	if err != nil {
-		fail(w, http.StatusNotFound, "no such command")
+		s.readFailed(w, err)
 		return
 	}
 	if st.State == "pending" {
@@ -621,9 +675,16 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUploadStatus(w http.ResponseWriter, r *http.Request) {
 	me := s.cfg.Auth.User(r)
-	u, err := s.cfg.Staging.Lookup(r.Context(), me, r.PathValue("id"))
-	if me == "" || err != nil {
+	if me == "" {
 		fail(w, http.StatusNotFound, "no such upload")
+		return
+	}
+	u, err := s.cfg.Staging.Lookup(r.Context(), me, r.PathValue("id"))
+	if errors.Is(err, objstore.ErrNotFound) {
+		fail(w, http.StatusNotFound, "no such upload")
+		return
+	} else if err != nil {
+		s.readFailed(w, err) // not "no such upload": the filer would send it again
 		return
 	}
 	writeJSON(w, http.StatusOK, asUpload(u))

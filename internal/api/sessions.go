@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"openxcms/internal/access"
 	"openxcms/internal/store"
+	"openxcms/internal/uigen"
 )
 
 // Sign-in for the workspace's API (ADR 0029): websession.Manager with
@@ -42,6 +45,8 @@ func (a StaffAccounts) Active(ctx context.Context, userID, issuer, subject strin
 type SignIn interface {
 	Authenticator
 	Routes(mux *http.ServeMux, apiBase string)
+	// Who is User, with an error when the session could not be read.
+	Who(r *http.Request) (string, error)
 	// Fresh reports whether the user proved who they are recently enough
 	// for break-glass access.
 	Fresh(r *http.Request) bool
@@ -86,10 +91,17 @@ func (s *Server) gate(w http.ResponseWriter, r *http.Request) (*http.Request, bo
 		fail(w, http.StatusNotFound, "not found")
 		return r, false
 	}
-	me := s.signIn.User(r)
-	if me == "" && !strings.HasPrefix(rest, "public/") {
-		s.needSignIn(w, false)
-		return r, false
+	me := "" // the public pages are the same for everyone
+	if !strings.HasPrefix(rest, "public/") {
+		var err error
+		if me, err = s.signIn.Who(r); err != nil {
+			fail(w, http.StatusServiceUnavailable, "try again") // still signed in, for all anyone knows
+			return r, false
+		}
+		if me == "" {
+			s.needSignIn(w, false)
+			return r, false
+		}
 	}
 	return r.WithContext(context.WithValue(r.Context(), userKey{}, me)), true
 }
@@ -117,42 +129,92 @@ func (s *Server) standInCookie(r *http.Request) string {
 	return ""
 }
 
-// handleMe is the signed-in user, for the workspace's menu bar and role
-// (development reads it from the stand-in instead).
-func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	v, err := s.viewer(r.Context(), r)
+// mayRead refuses a GET that only views hidden from the user's roles make;
+// ok is false if it has answered.
+func (s *Server) mayRead(w http.ResponseWriter, r *http.Request) bool {
+	path := strings.TrimPrefix(r.URL.Path, s.cfg.Base)
+	if !s.cfg.EnforceRoles || r.Method != http.MethodGet || strings.HasPrefix(path, "/api/v1/public/") || strings.HasPrefix(path, "/api/v1/auth/") {
+		return true
+	}
+	me := s.cfg.Auth.User(r)
+	if me == "" {
+		return true // each read answers that itself
+	}
+	held, err := access.Of(r.Context(), s.cfg.Replica.Pool, me)
 	if err != nil {
 		s.readFailed(w, err)
+		return false
+	}
+	if !held.Reads(path) {
+		fail(w, http.StatusForbidden, "your role cannot read this")
+		return false
+	}
+	return true
+}
+
+// workspaceUser is a user as the workspace's shell reads them.
+type workspaceUser struct {
+	UserID      string   `json:"userId"`
+	DisplayName string   `json:"displayName"`
+	Initials    string   `json:"initials"`
+	RoleTitle   string   `json:"roleTitle"`
+	AvatarURL   string   `json:"avatarUrl,omitempty"`
+	Role        string   `json:"role,omitempty"`
+	Roles       []string `json:"roles"`
+	RoleLabel   string   `json:"roleLabel"`
+	Permissions []string `json:"permissions"`
+	// RoleDefinitions are the roles held that the court made itself, which
+	// the generated page does not know (ADR 0057).
+	RoleDefinitions map[string]uigen.Role `json:"roleDefinitions,omitempty"`
+}
+
+func (s *Server) workspaceUser(ctx context.Context, id string) (workspaceUser, error) {
+	db := s.cfg.Replica.Pool
+	me := workspaceUser{UserID: id}
+	held, err := access.Of(ctx, db, id)
+	if err != nil {
+		return me, err
+	}
+	err = db.QueryRow(ctx, `SELECT u.display_name, u.initials, u.role_title, COALESCE(u.avatar_url, ''), COALESCE(ur.role, ''),
+			COALESCE((SELECT array_agg(permission ORDER BY permission) FROM user_permission p WHERE p.user_id = u.user_id), '{}')
+		FROM app_user u LEFT JOIN user_role ur USING (user_id) WHERE u.user_id::text = $1`, id).
+		Scan(&me.DisplayName, &me.Initials, &me.RoleTitle, &me.AvatarURL, &me.Role, &me.Permissions)
+	me.Roles, me.RoleLabel, me.RoleDefinitions = held.Names, held.Role.Label, held.Custom
+	for _, p := range held.Role.Permissions {
+		if !slices.Contains(me.Permissions, p) {
+			me.Permissions = append(me.Permissions, p)
+		}
+	}
+	return me, err
+}
+
+// handleMe is the signed-in user, for the workspace's menu bar and role. The
+// demo signs a new browser into its default user.
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	if !s.consistent(w, r) {
 		return
 	}
-	if v.ID == "" {
-		if s.signIn != nil {
-			s.needSignIn(w, false)
+	id := s.cfg.Auth.User(r)
+	if id == "" && s.signIn != nil {
+		s.needSignIn(w, false)
+		return
+	}
+	if id == "" && s.cfg.Fallback != nil {
+		var err error
+		if id, err = s.defaultDevUser(r.Context()); err != nil {
+			s.readFailed(w, err)
 			return
 		}
+		s.setDevSession(w, r, id)
+	}
+	if id == "" {
 		fail(w, http.StatusUnauthorized, "sign in")
 		return
 	}
-	me := struct {
-		UserID      string   `json:"userId"`
-		DisplayName string   `json:"displayName"`
-		Initials    string   `json:"initials"`
-		RoleTitle   string   `json:"roleTitle"`
-		AvatarURL   string   `json:"avatarUrl,omitempty"`
-		Role        string   `json:"role,omitempty"`
-		Roles       []string `json:"roles"`
-		Permissions []string `json:"permissions"`
-	}{UserID: v.ID, Roles: v.Roles}
-	err = s.cfg.Replica.Pool.QueryRow(r.Context(), `SELECT u.display_name, u.initials, u.role_title, COALESCE(u.avatar_url, ''), COALESCE(ur.role, ''),
-			COALESCE((SELECT array_agg(permission ORDER BY permission) FROM user_permission p WHERE p.user_id = u.user_id), '{}')
-		FROM app_user u LEFT JOIN user_role ur USING (user_id) WHERE u.user_id::text = $1`, v.ID).
-		Scan(&me.DisplayName, &me.Initials, &me.RoleTitle, &me.AvatarURL, &me.Role, &me.Permissions)
+	me, err := s.workspaceUser(r.Context(), id)
 	if err != nil {
 		s.readFailed(w, err)
 		return
-	}
-	if me.Roles == nil {
-		me.Roles = []string{}
 	}
 	writeJSON(w, http.StatusOK, me)
 }

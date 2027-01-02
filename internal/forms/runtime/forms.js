@@ -41,6 +41,13 @@
   async function verifySession() {
     const r = await fetch(cfg.apiBase + '/api/v1/me', { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) {
+      // A session that ran out is not a change of user: the draft waits in
+      // this tab for the same person to sign in again (ADR 0062).
+      if (owner && !ending && r.status === 401 && await signInIfAsked(r)) {
+        ending = true;
+        document.documentElement.hidden = true;
+        throw new Error('session ended');
+      }
       if (owner && (r.status === 401 || r.status === 403)) endSession();
       throw new Error('session unavailable');
     }
@@ -181,6 +188,7 @@
 
   function announce(packet, a) {
     const st = $('.attach-status', attachSection(packet));
+    st.classList.add('sr-only'); // the file's own line shows its state
     st.textContent = msg('attachAnnounce', { name: a.name, state: stateText(a) });
   }
 
@@ -226,7 +234,7 @@
       input.setAttribute('aria-describedby', 'att-' + a.key + '-state');
       input.addEventListener('input', () => {
         a.title = input.value;
-        if (a.title.trim()) input.removeAttribute('aria-invalid');
+        if (a.title.trim()) clearInvalid(input);
         saveDraft(packet);
       });
       field.append(label, ' ', input);
@@ -289,6 +297,7 @@
       if (attachList(packet).length >= policy.maxCount) {
         const st = $('.attach-status', attachSection(packet));
         st.textContent = msg('attachTooMany', { max: policy.maxCount });
+        st.classList.remove('sr-only'); // nothing else on the page says so
         break;
       }
       const a = { key: newID(), file, name: file.name, size: file.size, title: describe(file.name), state: 'checking' };
@@ -397,13 +406,42 @@
     return '';
   }
 
-  // target is the element an error points to: a group or a control.
+  // target is the element an error points to: a control, or the group its
+  // options are in now (each layout has its own group element).
   function target(form, field) {
-    return document.getElementById(form.prefix + '-' + field.id);
+    const el = controls(form, field)[0];
+    return (el && el.closest('[data-group]')) || el;
+  }
+
+  // invalidParts are the elements that carry a target's error for assistive
+  // technology. ARIA has no invalid state for a plain group, so each of its
+  // checkboxes carries it.
+  const invalidParts = el => (el.getAttribute('role') === 'group' ? $$('input', el) : [el]);
+
+  // setInvalid marks a target and describes it by its line in the error summary.
+  function setInvalid(el, errorID) {
+    clearInvalid(el);
+    el.dataset.invalid = errorID;
+    for (const part of invalidParts(el)) {
+      if (!part.matches('button')) part.setAttribute('aria-invalid', 'true');
+      part.setAttribute('aria-describedby', (errorID + ' ' + (part.getAttribute('aria-describedby') || '')).trim());
+    }
+  }
+
+  function clearInvalid(el) {
+    const errorID = el.dataset.invalid;
+    if (!errorID) return;
+    delete el.dataset.invalid;
+    for (const part of invalidParts(el)) {
+      part.removeAttribute('aria-invalid');
+      const rest = (part.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== errorID).join(' ');
+      if (rest) part.setAttribute('aria-describedby', rest);
+      else part.removeAttribute('aria-describedby');
+    }
   }
 
   function clearErrors(section) {
-    $$('[aria-invalid="true"]', section).forEach(el => el.removeAttribute('aria-invalid'));
+    $$('[data-invalid]', section).forEach(clearInvalid);
     const box = $('.errors', section);
     box.hidden = true;
     box.textContent = '';
@@ -415,10 +453,11 @@
     const h = document.createElement('h2');
     h.textContent = msg(heading);
     const ul = document.createElement('ul');
-    for (const e of errors) {
+    for (const [i, e] of errors.entries()) {
       const li = document.createElement('li');
       if (e.el) {
-        e.el.setAttribute('aria-invalid', 'true');
+        li.id = section.id + '-error-' + i;
+        setInvalid(e.el, li.id);
         const a = document.createElement('a');
         a.href = '#' + e.el.id;
         a.textContent = e.text;
@@ -442,9 +481,8 @@
 
   // ---- Submission --------------------------------------------------------
 
-  async function submit(packet) {
-    const section = $(`#packet-${CSS.escape(packet.code)}`);
-    clearErrors(section);
+  // gather reads the packet's answers and what is still wrong with them.
+  function gather(packet, section) {
     const errors = [];
     const forms = [];
     for (const f of packet.forms) {
@@ -460,9 +498,94 @@
     }
     errors.push(...attachmentErrors(packet));
     if (cfg.orders && !currentCase) errors.unshift({ text: msg('noCase') });
+    const stamp = packet.stamp ? $('.stamp select', section) : null;
+    if (stamp && !stamp.value) errors.push({ text: msg('stampMissing'), el: stamp });
+    return { errors, forms, stamp };
+  }
+
+  // ---- The judges' bench (ADR 0065) ---------------------------------------
+  // An order can be prepared and kept on a judge's bench, for the judge to
+  // sign later. It is a draft in the judges' own database, not a court record.
+
+  let benches = []; // those this person may add to
+  let bench = ''; // the one the order was opened from
+  let kept = null; // the draft being worked on
+
+  async function benchCall(method, path, body) {
+    const r = await fetch(`${cfg.apiBase}/api/v1/bench${path}`, { method, credentials: 'same-origin', cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+    if (!r.ok) throw new Error('bench ' + r.status);
+    return r.json();
+  }
+
+  async function loadBenches() {
+    if (!cfg.orders) return;
+    try { benches = (await benchCall('GET', '')).benches.filter(b => b.mayChange); } catch { benches = []; }
+    $$('.keep').forEach(box => {
+      box.hidden = !benches.length;
+      $('select', box).replaceChildren(...benches.map(b => new Option(b.displayName, b.userId)));
+      $('.keep-for', box).hidden = benches.length < 2;
+    });
+  }
+
+  // openKept fills in a draft kept on a bench.
+  async function openKept(packet, id) {
+    const section = $(`#packet-${CSS.escape(packet.code)}`);
+    try {
+      const { drafts: list } = await benchCall('GET', `/${bench}/cases/${encodeURIComponent(currentCase)}`);
+      const found = list.find(d => d.recordId === id && d.packet === packet.code);
+      if (!found) throw new Error('no draft');
+      kept = found;
+      clearForm(packet);
+      for (const f of packet.forms) {
+        const given = found.forms.find(x => x.code === f.code);
+        const box = $(`[data-include="${CSS.escape(f.code)}"]`, section);
+        if (box) box.checked = !!given;
+        const answers = (given && given.values) || {};
+        for (const fd of f.fields) if (fd.id in answers) writeField(f, fd, answers[fd.id]);
+      }
+      const stamp = $('.stamp select', section);
+      if (stamp) stamp.value = found.stamp || '';
+      syncIncluded(packet);
+      saveDraft(packet);
+    } catch {
+      showErrors(section, [{ text: msg('keptMissing') }]);
+    }
+  }
+
+  async function keep(packet) {
+    const section = $(`#packet-${CSS.escape(packet.code)}`);
+    clearErrors(section);
+    const { errors, forms, stamp } = gather(packet, section);
+    if (!currentCase) { showErrors(section, errors.slice(0, 1)); return; }
+    const said = $('.keep-status', section);
+    const judge = kept ? bench : $('.keep select', section).value;
+    const values = { title: packet.title, forms, stamp: stamp ? stamp.value : '', lang: cfg.lang, status: errors.length ? 'preparing' : 'ready', reason: '' };
+    const button = $('.keep button', section);
+    button.disabled = true;
+    try {
+      kept = kept
+        ? await benchCall('PATCH', `/${judge}/records/draft/${kept.recordId}`, { revision: kept.revision, values })
+        : await benchCall('POST', `/${judge}/records/draft`, { requestId: newID(), values: { ...values, caseId: currentCase, packet: packet.code } });
+      bench = judge;
+      const name = (benches.find(b => b.userId === judge) || {}).displayName || '';
+      said.textContent = errors.length ? msg('keptPart', { name, n: errors.length }) : msg('keptReady', { name });
+    } catch (e) {
+      said.textContent = '';
+      showErrors(section, [{ text: msg(e.message === 'bench 409' ? 'keptChanged' : 'keptFailed') }]);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function submit(packet) {
+    const section = $(`#packet-${CSS.escape(packet.code)}`);
+    clearErrors(section);
+    const { errors, forms, stamp } = gather(packet, section);
     if (errors.length) { showErrors(section, errors); return; }
 
     const input = { packet: packet.code, lang: cfg.lang, forms };
+    if (stamp) input.stamp = stamp.value;
     const command = cfg.orders
       ? { type: 'order.sign', target: { caseId: currentCase }, input }
       : { type: 'filing.submit', target: {}, input };
@@ -474,6 +597,8 @@
     button.disabled = true;
     editable.forEach(el => { el.disabled = true; });
     button.textContent = msg('submitting');
+    const status = $('.submit-status', section);
+    status.textContent = msg('submitting');
     try {
       await verifySession();
       let draft = loadDraft(packet);
@@ -490,6 +615,11 @@
       } else if (outcome.outcome === 'committed') {
         delete drafts[draftKey(packet)];
         persistDrafts();
+        // The signed order is the court's now; its draft on the bench is done.
+        if (kept && outcome.commandId) {
+          benchCall('PATCH', `/${bench}/records/draft/${kept.recordId}`, { revision: kept.revision, values: { status: 'signed', commandId: outcome.commandId } }).catch(() => {});
+          kept = null;
+        }
         clearForm(packet);
         showReceipt(packet, outcome, forms, attached);
       } else {
@@ -502,6 +632,7 @@
       editable.forEach(el => { el.disabled = false; });
       button.disabled = false;
       button.textContent = msg('submit');
+      status.textContent = '';
     }
   }
 
@@ -577,12 +708,74 @@
     }
   }
 
+  // ---- Layout (ADR 0061) -------------------------------------------------
+
+  // A form is drawn as the court's pages, or as one column of HTML that
+  // wraps to any width and text size. A narrow or zoomed window always gets
+  // the column; anyone may choose it. Each control is moved between the two,
+  // so its answer, name, and error stay with it.
+  const layoutKey = 'openxcms.formLayout';
+  const narrow = matchMedia('(max-width: 899.98px)');
+  let simple = false, printing = false;
+  try { simple = localStorage.getItem(layoutKey) === 'simple'; } catch { /* storage unavailable */ }
+  const homes = new Map(); // moved element → its place on the page
+
+  function placeControls(section, toSimple) {
+    for (const slot of $$('[data-slot]', section)) {
+      const control = document.getElementById(slot.dataset.slot);
+      if (!control) continue;
+      const el = control.closest('.opt') || control;
+      if (!homes.has(el)) homes.set(el, el.parentNode);
+      const to = toSimple ? slot : homes.get(el);
+      if (el.parentNode === to) continue;
+      to.append(el);
+      const label = control.getAttribute('aria-labelledby');
+      if (label) control.setAttribute('aria-labelledby', toSimple ? label.replace('-lbl-', '-slbl-') : label.replace('-slbl-', '-lbl-'));
+    }
+    // An error on a group belongs to the group its options are in now.
+    for (const g of $$('[data-group][data-invalid]', section)) {
+      const input = $('input', g);
+      if (input) continue;
+      const now = $$('[data-group]', g.closest('.form')).find(x => x !== g && x.dataset.group === g.dataset.group);
+      const id = g.dataset.invalid;
+      if (g.getAttribute('role') === 'group') { delete g.dataset.invalid; now.dataset.invalid = id; } else { clearInvalid(g); setInvalid(now, id); }
+    }
+  }
+
+  function applyLayout() {
+    const toSimple = !printing && (simple || narrow.matches);
+    const focused = document.activeElement;
+    document.documentElement.dataset.formLayout = toSimple ? 'simple' : 'page';
+    $$('.packet:not([hidden])').forEach(s => placeControls(s, toSimple));
+    $$('.layout-toggle').forEach(b => {
+      b.textContent = msg(simple ? 'layoutPage' : 'layoutSimple');
+      b.hidden = narrow.matches; // a narrow window has no room for the pages
+    });
+    // Moving a control takes its focus away.
+    if (focused && focused !== document.activeElement && focused !== document.body) focused.focus();
+  }
+
+  $$('.layout-toggle').forEach(b => b.addEventListener('click', () => {
+    simple = !simple;
+    try { localStorage.setItem(layoutKey, simple ? 'simple' : 'page'); } catch { /* storage unavailable */ }
+    applyLayout();
+  }));
+  narrow.addEventListener('change', applyLayout);
+  // Print is always the court's pages.
+  window.addEventListener('beforeprint', () => { printing = true; applyLayout(); });
+  window.addEventListener('afterprint', () => { printing = false; applyLayout(); });
+
   // ---- Navigation --------------------------------------------------------
+
+  const siteTitle = document.title;
 
   function show(which) {
     $('#picker').hidden = which !== 'picker';
     $('#receipt').hidden = which !== 'receipt';
     $$('.packet').forEach(s => { s.hidden = s.dataset.packet !== which; });
+    const name = packets.has(which) ? packets.get(which).title : which === 'receipt' ? msg('filed') : '';
+    document.title = (name ? name + ' · ' : '') + siteTitle;
+    applyLayout();
   }
 
   function route() {
@@ -596,7 +789,22 @@
         const id = given.get('case.id') || '';
         currentCase = /^[0-9a-f-]{36}$/.test(id) ? id : '';
         given.delete('case.id');
+        const draft = given.get('draft');
+        bench = /^[0-9a-f-]{36}$/.test(given.get('bench') || '') ? given.get('bench') : '';
+        given.delete('draft');
+        given.delete('bench');
+        kept = null;
         clearForm(packet);
+        $$('.keep-status').forEach(n => { n.textContent = ''; });
+        if (benches.some(b => b.userId === bench)) $$('.keep select').forEach(n => { n.value = bench; });
+        if (bench && draft && currentCase) {
+          show(packet.code);
+          openKept(packet, draft);
+          const title = $(`#packet-${CSS.escape(packet.code)} h1`);
+          title.tabIndex = -1;
+          title.focus();
+          return;
+        }
       }
       restoreDraft(packet);
       let filled = false;
@@ -632,15 +840,14 @@
       const hit = fieldOf(packet, el);
       if (!hit) return;
       share(packet, hit.form, hit.field);
-      if (el.getAttribute('aria-invalid') || el.closest('[aria-invalid]')) {
-        const t = target(hit.form, hit.field);
-        if (t && !problem(hit.field, readField(hit.form, hit.field))) t.removeAttribute('aria-invalid');
-      }
+      const t = el.closest('[data-invalid]');
+      if (t && !problem(hit.field, readField(hit.form, hit.field))) clearInvalid(t);
       saveDraft(packet);
     };
     section.addEventListener('input', changed);
     section.addEventListener('change', changed);
     $('.submit', section).addEventListener('click', () => submit(packet));
+    if (cfg.orders) $('.keep button', section).addEventListener('click', () => keep(packet));
     // Contents links scroll to a form without changing the address.
     $$('.toc a', section).forEach(a => a.addEventListener('click', ev => {
       ev.preventDefault();
@@ -676,7 +883,7 @@
 
   // Enter in a one-line field moves on instead of submitting anything.
   document.addEventListener('keydown', ev => {
-    if (ev.key === 'Enter' && ev.target.matches('.paper input:not([type=checkbox]):not([type=radio])')) ev.preventDefault();
+    if (ev.key === 'Enter' && ev.target.matches('.form input:not([type=checkbox]):not([type=radio])')) ev.preventDefault();
   });
   window.addEventListener('storage', e => {
     if (e.key === filingSessionMarker(cfg.apiBase) || e.key === null) endSession();
@@ -691,7 +898,11 @@
   async function start() {
     try { await verifySession(); } catch { /* A static page can still be filled in memory. */ }
     if (ending) return;
-    if (owner) commands.connect();
+    if (owner) {
+      commands.connect();
+      watchSession(cfg.apiBase, msg, cfg.lang);
+      await loadBenches();
+    }
     route();
     window.addEventListener('hashchange', route);
     const check = () => verifySession().catch(() => {});

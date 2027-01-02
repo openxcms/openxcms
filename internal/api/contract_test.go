@@ -40,6 +40,8 @@ func apiRoutes(t *testing.T) []string {
 			}
 			switch m[2] {
 			case "b": // the API base
+			case "dev": // the development build's user switcher
+				continue
 			case "p": // the public prefix, base + "/public/"
 				path = "/public/" + path
 			default:

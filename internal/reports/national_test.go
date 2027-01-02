@@ -60,7 +60,7 @@ func TestNationalCaseClassifications(t *testing.T) {
 		{"criminal", "CR-FELONY", "pending", "criminal"},
 		{"criminal", "TR-CITATION", "issued", "traffic"},
 		{"family", "FL-DISSOLUTION", "pending", "domestic"},
-		{"probate", "PR-ESTATE", "pending", "probate"},
+		{"probate", "PR-ESTATE", "petition_filed", "probate"},
 		{"guardianship_conservatorship", "GC-PERSON-ESTATE", "under_supervision", "probate"},
 	} {
 		c := Case{ID: sample.code, TypeCode: sample.code, Practice: sample.practice, Version: 1, StateCode: sample.state, Court: "EXAMPLE-PROBATE", Filed: now}

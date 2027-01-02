@@ -1,0 +1,84 @@
+# Fictional development example only. A decedent's estate, from the petition
+# to the discharge of the personal representative. The inventory's contents,
+# creditors' claims, and accounts are not modeled yet
+# (docs/requirements/probate.md).
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: PR-ESTATE
+  practiceArea: probate
+  title: Estate administration
+version:
+  number: 1
+  effective: { from: "2027-01-01" }
+  initialState: petition_filed
+  changeNote: Letters, the inventory deadline, and closing.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: petitioner, kind: participant }
+  - { code: decedent, kind: participant }
+  - { code: personal_representative, kind: participant }
+  - { code: counsel, kind: appearance }
+
+states:
+  - { code: petition_filed, name: Petition filed, meaning: "The court has not yet appointed a personal representative." }
+  - { code: letters_issued, name: Letters issued, meaning: "A personal representative has authority over the estate." }
+  - { code: closed, name: Closed, meaning: "The estate is settled and the personal representative discharged.", terminal: true }
+
+events:
+  - code: file_petition
+    name: File the petition for probate
+    from: []
+    to: petition_filed
+    actors: [clerk]
+    guard: >-
+      input.participants.exists(p, p.role == 'decedent') &&
+      input.participants.exists(p, p.role == 'personal_representative')
+    effects:
+      - { type: docketEntry, text: Petition for probate filed., documents: none }
+
+  - code: issue_letters
+    name: Issue letters to a personal representative
+    from: [petition_filed, letters_issued]
+    to: letters_issued
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: probate.IssueLetters, useCaseVersion: 1 }
+      - { type: docketEntry, text: Letters issued., documents: order }
+      - { type: deadline, rule: inventory_due, responsible: personal_representative }
+
+  - code: file_inventory
+    name: Record the inventory
+    from: [letters_issued]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: satisfyDeadline, rule: inventory_due }
+      - { type: docketEntry, text: Inventory and appraisal filed., documents: none }
+
+  - code: end_letters
+    name: End a personal representative's letters
+    from: [letters_issued]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: probate.EndLetters, useCaseVersion: 1 }
+      - { type: docketEntry, text: Letters ended., documents: order }
+
+  - code: close_case
+    name: Close the estate
+    from: [petition_filed, letters_issued]
+    to: closed
+    actors: [clerk]
+    guard: input.order.signed && !case.deadlines.exists(d, d.rule == 'inventory_due')
+    effects:
+      - { type: docketEntry, text: Estate closed., documents: order }
+
+rules:
+  - code: inventory_due
+    authority: Fictional Riverbend Probate Rule 7
+    result: { type: dueDate, from: today, add: { days: 90 }, calendar: court, roll: next_court_day }

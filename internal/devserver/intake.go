@@ -152,12 +152,18 @@ func (s *Server) sessionHearingDetail(id, viewer string) (map[string]any, bool) 
 		return nil, false
 	}
 	caption, number := "", ""
+	var bench map[string]any
 	if c, ok := s.cases.get(caseID, viewer); ok {
 		caption, number = c.Caption, c.Number
 	} else if c, ok := s.recordsFor(viewer).cases[caseID]; ok {
 		caption, number = c.Caption, c.Number
+		bench = benchCase(s.recordsFor(viewer), c)
+		who, _ := s.userByID(viewer)
+		if a := s.accessOf(who); a != nil {
+			bench = a.role.Redact(s.cfg.Roles, "court_case", bench)
+		}
 	}
-	return map[string]any{"caseId": caseID, "caseCaption": caption, "caseNumber": number, "hearingType": h.Type,
+	return map[string]any{"case": bench, "caseId": caseID, "caseCaption": caption, "caseNumber": number, "hearingType": h.Type,
 		"start": h.Start.Format(time.RFC3339), "statusLabel": h.Status, "courtroom": h.Room, "officer": h.Officer,
 		"matters": []any{}}, true
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -213,6 +214,9 @@ func (s *Server) handleTask(w http.ResponseWriter, r *http.Request) {
 	fl, isFiling := s.filingByTask[id]
 	if isFiling {
 		detail = fl.detail(viewer)
+		if fl.seesRestricted(viewer) || !slices.ContainsFunc(fl.Items, func(it filingItem) bool { return it.Confidential && it.Kind == "form" }) {
+			s.addConcernsLocked(fl, detail)
+		}
 		if detail["assignmentState"] == "ready" {
 			detail["judges"] = s.judgeChoices(viewer)
 			detail["presidingJudge"] = fl.PresidingJudge
@@ -231,6 +235,11 @@ func (s *Server) handleTask(w http.ResponseWriter, r *http.Request) {
 	}
 	notes, changed := s.notesFor("task", id, viewer, current)
 	detail["userNotes"] = notes
+	s.mu.Lock()
+	if p, ok := s.pausedLocked(viewer, id); ok {
+		p.mark(detail)
+	}
+	s.mu.Unlock()
 	writeJSON(w, 200, detail)
 	// Opening a task makes it no longer new to this user.
 	s.mu.Lock()

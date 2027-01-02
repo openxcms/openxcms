@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"openxcms/internal/plaintext"
 )
 
 // The public API (schemas/public.openapi.yaml, ADR 0016, ADR 0028). It
@@ -74,11 +76,7 @@ func (s *Server) publicDB() *pgxpool.Pool {
 }
 
 func publicText(r *http.Request, key string) string {
-	q := strings.TrimSpace(r.URL.Query().Get(key))
-	if len(q) > publicMaxQuery {
-		q = q[:publicMaxQuery]
-	}
-	return q
+	return plaintext.Cut(strings.TrimSpace(r.URL.Query().Get(key)), publicMaxQuery)
 }
 
 func (s *Server) handlePublicSearch(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +140,12 @@ func (s *Server) handlePublicAdvanced(w http.ResponseWriter, r *http.Request) {
 // the limit, with the total of both.
 func (s *Server) publicAnswer(w http.ResponseWriter, r *http.Request, hits []publicHit, limit int) {
 	out := publicResults{Total: len(hits), Results: hits}
-	if data, status, ok := s.fetchFallback(r); ok {
+	data, status, ok := s.fetchFallback(r)
+	if status == http.StatusServiceUnavailable && !ok {
+		fail(w, status, "the data is not available; try again") // not a shorter list
+		return
+	}
+	if ok {
 		var more publicResults
 		if status != http.StatusOK { // the stand-in rejected the query (such as an unknown county)
 			w.Header().Set("Content-Type", "application/json")

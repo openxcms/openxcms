@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"openxcms/internal/objstore"
+	"openxcms/internal/plaintext"
 	"openxcms/internal/queue"
 	"openxcms/internal/store"
 	"openxcms/internal/websession"
@@ -34,8 +35,9 @@ import (
 
 // Config is what the service needs.
 type Config struct {
-	// Sessions signs readers in (Client "reader", with Accounts).
-	Sessions *websession.Manager
+	// Sessions signs readers in: a *websession.Manager (Client "reader",
+	// with Accounts), or a development stand-in.
+	Sessions Sessions
 	External *store.External
 	Queue    *store.Queue
 	Objects  objstore.Store
@@ -43,6 +45,18 @@ type Config struct {
 	Base string
 	Log  *slog.Logger
 }
+
+// Sessions finds the signed-in reader and says whether a request that
+// changes something came from the service's own page.
+type Sessions interface {
+	// Who is the reader, or "" if nobody is signed in. An error means that
+	// the session could not be read.
+	Who(*http.Request) (string, error)
+	SameOrigin(*http.Request) bool
+	Routes(mux *http.ServeMux, apiBase string)
+}
+
+var _ Sessions = (*websession.Manager)(nil)
 
 // Accounts are the reader service's accounts: active external readers.
 type Accounts struct{ External *store.External }
@@ -83,6 +97,14 @@ func New(cfg Config) *Server {
 	return s
 }
 
+// Handle adds a route behind the service's sign-in. The attorney office
+// service (internal/office) adds the office's own files beside the court's
+// cases this way.
+func (s *Server) Handle(pattern string, h http.HandlerFunc) { s.mux.HandleFunc(pattern, h) }
+
+// User is the signed-in reader of a request to a route added by Handle.
+func User(r *http.Request) string { return me(r) }
+
 type userKey struct{}
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -90,12 +112,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
+	if !plaintext.Address(r) {
+		fail(w, http.StatusBadRequest, "The address holds characters that cannot be read.")
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.cfg.Sessions.SameOrigin(r) {
 		fail(w, http.StatusForbidden, "This request did not come from the reader service.")
 		return
 	}
 	if !strings.HasPrefix(r.URL.Path, s.api+"/auth/") {
-		me := s.cfg.Sessions.User(r)
+		me, err := s.cfg.Sessions.Who(r)
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "try again"})
+			return
+		}
 		if me == "" {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Sign in to continue.", "signIn": s.api + "/auth/signin"})
 			return

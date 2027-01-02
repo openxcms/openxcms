@@ -8,7 +8,7 @@ function schemaModel(schema) {
     const table = c.relation_name, name = c.column_name;
     if (!tables.has(table)) {
       tables.set(table,{columns:[],edges:[]});
-      metadata[table] = {Object:"Table",Name:table,Description:"","Default Join Type":"LEFT OUTER JOIN"};
+      metadata[table] = {Object:"Table",Name:table,Description:"","Default Join Type":"LEFT OUTER JOIN",LookupTable:"False",LinkTable:"False"};
     }
     tables.get(table).columns.push(name);
     metadata[table+"."+name] = {Object:"Column",Name:name,Table:table,DataType:c.data_type,
@@ -26,6 +26,14 @@ function schemaModel(schema) {
     const e = pairs[0];
     tables.get(e.relation_name).edges.push({pairs,to:e.target_table,reverse:false});
     tables.get(e.target_table).edges.push({pairs,to:e.relation_name,reverse:true});
+  }
+  // A link table only pairs the rows of two others: its key is two foreign
+  // keys, with at most one column beside them. A person may say otherwise.
+  for (const [name,{columns,edges}] of tables) {
+    const own = edges.filter(e => !e.reverse), keys = columns.filter(c => metadata[name+"."+c].Key);
+    const linking = own.filter(e => e.pairs.every(p => keys.includes(p.column_name)));
+    const covered = new Set(linking.flatMap(e => e.pairs.map(p => p.column_name)));
+    if (linking.length === 2 && linking.every(e => e.to !== name) && keys.every(k => covered.has(k)) && columns.length <= keys.length+1) metadata[name].LinkTable = "True";
   }
   // Edges identify joins, so keep one set for as long as the schema is loaded.
   schema.tables ||= tables;
@@ -75,6 +83,24 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     focusProperty();
   });
   tool("create-subquery",messages.createSubquery,icon(subqueryIcon),() => create("subquery"));
+  // The eye. Closed, lookup and link tables fold into the tables that use them.
+  let folded = true;
+  const eye = tool("show-all",messages.showAll,icon("M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"),() => fold(!folded));
+  function fold(on) {
+    folded = on;
+    eye.setAttribute("aria-pressed",String(!on));
+    views.forEach(view => view.rebuild?.());
+    shape = "";
+    draw();
+    views[0]?.reveal(true);
+    if (model.parse()) views.forEach(view => view.reach?.());
+    hooks.active();
+  }
+  eye.setAttribute("aria-pressed","false");
+  const isTrue = (table,key) => /^true$/i.test(metadata[table]?.[key] || "");
+  const isLookup = table => isTrue(table,"LookupTable"), isLink = table => isTrue(table,"LinkTable");
+  // What a lookup table says about a row: its columns outside its key.
+  const lookupColumns = table => tables.get(table).columns.filter(c => !metadata[table+"."+c].Key);
   searchArea.append(searchRow,found);
   const roots = el("div");
   roots.id = "tvw";
@@ -121,9 +147,10 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
   info.append(select,scroll);
   metadata[""] = {Object:"Database",Name:"OPEN x CMS",Description:""};
   const fixed = new Set(["Object","Name","Table","DataType","Nullable","Key","Links","Backlinks"]);
-  for (const [object,key,value] of catalog.schema.attributes) {
+  for (const [object,key,value] of hooks.schema.attributes) {
     if (metadata[object] && !fixed.has(key) && !Object.hasOwn(Object.prototype,key)) metadata[object][key]=value;
   }
+  for (const id in metadata) for (const key of ["LookupTable","LinkTable"]) if (metadata[id].Object === "Table") metadata[id][key] ||= "False";
   const icons = {Database:"∎",Table:"☰",Column:"┃"};
   for (const id of ["",...Object.keys(metadata).filter(id => id)]) {
     select.append(option(id,icons[metadata[id].Object]+" "+(id || "OPEN x CMS")));
@@ -171,6 +198,7 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     if (metadata[key]) return {data:metadata[key],fixed,open:true,set(name,value) {
       metadata[key][name] = value;
       persist(name);
+      if (name === "LookupTable" || name === "LinkTable") return fold(folded);
       propertyChanged(name);
     }};
     const at = nodeAt(key);
@@ -179,14 +207,19 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       const live = write => (name,value) => { write(name,value); writeNode(index,node); };
       if (part.startsWith("when")) {
         const w = node.whens[+part.slice(4)];
-        return {data:{Object:"CaseWhen",Condition:w.when,Then:w.then},live:true,set:live((name,value) => { w[name === "Then" ? "then" : "when"] = value; })};
+        return {data:{Object:"Case",Expression:w.when,Label:w.then},live:true,set:live((name,value) => { w[name === "Label" ? "then" : "when"] = value; })};
       }
-      if (part === "else") return {data:{Object:"CaseElse",Then:node.otherwise},live:true,set:live((_,value) => { node.otherwise = value; })};
+      if (part === "else") return {data:{Object:"Case",Label:node.otherwise},live:true,set:live((_,value) => { node.otherwise = value; })};
       if (node.kind === "function") return {data:{...base,Alias:node.as,Expression:node.expr},live:true,
         set:live((name,value) => { node[name === "Alias" ? "as" : "expr"] = value; })};
       return {data:{...base,Alias:node.as},live:true,set:live((_,value) => { node.as = value; })};
     }
     const index = +key.slice(1), panel = key[0] === "=" && model.parse()?.panels[index-1];
+    if (key === "=0") {
+      const tab = model.tab, own = tab === model.root;
+      return {data:{Object:"Query",Name:tab.name,...own && hooks.id && {ID:hooks.id}},fixed:new Set(own ? ["Object","Name","ID"] : ["Object"]),live:true,
+        set(_,value) { if (value.trim()) { tab.name = value.trim().slice(0,100); hooks.renamed(); } }};
+    }
     if (!panel) return key[0] === "=" && model.pending ? {data:{Object:"Query",Mode:model.pending},set() {}} : null;
     const sets = statement.isSet(panel);
     return {data:sets ? {Object:"Query",Mode:panel.mode} : {Object:"Table",Name:panel.name,Mode:panel.mode},
@@ -224,6 +257,19 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     }
     return core;
   }
+  const columnsOf = (index, ref) => tables.get(ref?.table)?.columns || (ref ? model.columns(index,ref.alias) : []);
+  // The joins that lead from the source to a table, or null when one of them
+  // follows no foreign key.
+  function pathTo(core, alias) {
+    const path = [];
+    for (let at = alias; at !== core.from.alias;) {
+      const join = core.joins.find(j => j.alias === at);
+      if (!join?.edge || path.includes(join.edge) && path.length > core.joins.length) return null;
+      path.unshift(join.edge);
+      at = join.parent;
+    }
+    return path;
+  }
   // The tables and columns a SELECT returns as they are. The rest are nodes.
   function read(index, core) {
     edges(core);
@@ -232,7 +278,7 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       const f = model.field(item.expr);
       if (!f) return null;
       if (f.name === "*") return {star:refs.filter(r => !f.alias || r.alias === f.alias).map(r => r.alias)};
-      const owners = refs.filter(r => (!f.alias || r.alias === f.alias) && tables.get(r.table)?.columns.includes(f.name));
+      const owners = refs.filter(r => (!f.alias || r.alias === f.alias) && columnsOf(index,r).includes(f.name));
       return owners.length === 1 ? {alias:owners[0].alias,name:f.name} : null;
     });
   }
@@ -284,34 +330,42 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
         }
         alias = join.alias;
       }
-      const table = path.at(-1)?.to || root, joined = core.joins.length > 0;
-      if (!on) {
-        // Turning one column of * off lists the others.
-        core.items = read(index,core).flatMap((f,i) => !f?.star?.includes(alias) ? [core.items[i]] :
-          f.star.flatMap(a => (tables.get(model.refs(core).find(r => r.alias === a).table)?.columns || []).map(n => ({expr:(joined ? quote(a)+"." : "")+quote(n),as:""}))));
-      }
-      const shown = read(index,core);
-      const has = name => shown.some(f => f && (f.star?.includes(alias) || (f.alias === alias && f.name === name)));
-      if (on) {
-        for (const name of names) if (!has(name)) core.items.push({expr:(joined ? quote(alias)+"." : "")+quote(name),as:outputName(alias,table,name,core.from.alias)});
-        return;
-      }
-      core.items = core.items.filter((_,i) => !shown[i] || shown[i].alias !== alias || !names.includes(shown[i].name));
-      // An outer join nothing reads any more goes too.
-      for (;;) {
-        const unread = core.joins.findLast(j => j.type !== "INNER JOIN" && path.includes(j.edge) &&
-          ![...core.items.map(i => i.expr),...core.joins.filter(o => o !== j).map(o => o.on),core.where,core.group,core.having,core.window,core.order]
-            .some(text => statement.uses(text,j.alias)) && !core.items.some(i => i.expr === "*"));
-        if (!unread) break;
-        core.joins.splice(core.joins.indexOf(unread),1);
-      }
-      if (!core.joins.length && core.from.alias === root) {
-        for (const i of core.items) {
-          const f = model.field(i.expr);
-          if (f?.alias === root) i.expr = f.name === "*" ? "*" : quote(f.name);
-        }
-      }
+      choose(index,core,alias,path.at(-1)?.to || root,names,on,j => path.includes(j.edge));
     });
+  }
+  // Adds or removes columns of one table that the query already reads.
+  function choose(index, core, alias, table, names, on, spare) {
+    const joined = core.joins.length > 0, name = n => (joined ? quote(alias)+"." : "")+quote(n);
+    if (!on) {
+      // Turning one column of * off lists the others.
+      core.items = read(index,core).flatMap((f,i) => !f?.star?.includes(alias) ? [core.items[i]] :
+        f.star.flatMap(a => columnsOf(index,model.refs(core).find(r => r.alias === a)).map(n => ({expr:(joined ? quote(a)+"." : "")+quote(n),as:""}))));
+    }
+    const shown = read(index,core);
+    const has = n => shown.some(f => f && (f.star?.includes(alias) || (f.alias === alias && f.name === n)));
+    if (on) {
+      for (const n of names) if (!has(n)) core.items.push({expr:name(n),as:outputName(alias,table,n,core.from.alias)});
+      return;
+    }
+    // A column takes its sort with it, unless the sort was written another way.
+    const gone = core.items.filter((_,i) => shown[i] && shown[i].alias === alias && names.includes(shown[i].name));
+    const sorts = new Set(gone.flatMap(i => [i.as,i.expr,i.as && quote(i.as),model.field(i.expr).name,quote(model.field(i.expr).name)]).filter(Boolean));
+    core.order = statement.commas(core.order).filter(term => !sorts.has(term.replace(/(\s+(ASC|DESC))?(\s+NULLS\s+(FIRST|LAST))?$/i,""))).join(", ");
+    core.items = core.items.filter(i => !gone.includes(i));
+    // An outer join nothing reads any more goes too.
+    for (;;) {
+      const unread = core.joins.findLast(j => j.type !== "INNER JOIN" && spare(j) &&
+        ![...core.items.map(i => i.expr),...core.joins.filter(o => o !== j).map(o => o.on),core.where,core.group,core.having,core.window,core.order]
+          .some(text => statement.uses(text,j.alias)) && !core.items.some(i => i.expr === "*"));
+      if (!unread) break;
+      core.joins.splice(core.joins.indexOf(unread),1);
+    }
+    if (!core.joins.length) {
+      for (const i of core.items) {
+        const f = model.field(i.expr);
+        if (f?.alias && f.alias === core.from.alias && core.from.alias === core.from.table) i.expr = f.name === "*" ? "*" : quote(f.name);
+      }
+    }
   }
   // Alias and Default Join Type apply at once to the query being edited.
   function propertyChanged(key) {
@@ -342,6 +396,24 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
   const expression = n => n.kind === "case" ? statement.writeCase(n) : n.kind === "subquery" ? (n.sql ? "("+n.sql+")" : "") : n.expr.trim();
   const short = (s,n) => s.length > n ? s.slice(0,n)+"…" : s;
   const label = n => n.as || (n.kind === "function" ? short(n.expr.trim(),10) : n.kind === "case" ? "CASE" : messages.subquery) || "ƒ";
+  // A CASE branch without its keywords: the expression and the label it
+  // gives, plain when it is quoted text. The last branch is a label alone.
+  const branches = n => [...n.whens.map((w,i) => ({part:"when"+i,expr:w.when.trim(),then:w.then.trim()})),{part:"else",then:n.otherwise.trim()}].map(b => ({...b,
+    then:/^'(?:[^']|'')*'$/.test(b.then) ? b.then.slice(1,-1).replaceAll("''","'") : b.then}));
+  // Shortened in the middle: conditions of one CASE often differ at the end.
+  const ends = (s,n) => s.length > n ? s.slice(0,Math.floor(n/3))+"…"+s.slice(-Math.ceil(2*n/3)) : s;
+  const branchText = b => (b.expr === undefined ? [messages.caseOther,b.then || "…"] : [b.expr || "…",b.then || "…"]).join(": ");
+  function branchRow(key, b) {
+    const row = treeRow(3,key+"."+b.part,""), name = row.lastChild;
+    if (b.expr !== undefined) name.append(el("span",ends(b.expr,27) || "…"));
+    name.append(el("span",short(b.then,24) || "…","case-label"));
+    // The name starts with the words shown, for speech input, and then
+    // gives in full what is shortened.
+    const shown = [...name.children].map(n => n.textContent).join(" "), full = branchText(b);
+    name.setAttribute("aria-label",shown === full.replace(": "," ") ? shown : shown+" · "+full);
+    name.title = branchText(b);
+    return row;
+  }
   function create(kind) {
     const index = views[model.active] ? model.active : 0, view = views[index];
     const chosen = metadata[select.value], table = view.current() || chosen?.Table || (chosen?.Object === "Table" ? chosen.Name : "");
@@ -364,7 +436,7 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     else focusProperty();
   }
   function openNode(index, node) {
-    model.open(index,node);
+    model.enter(index,node);
     hooks.open();
   }
   function writeNode(index, node) {
@@ -427,14 +499,12 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       if (node.kind !== "case") continue;
       const toggle = button(node.expanded ? "−" : "+",() => { node.expanded = !node.expanded; draw(); });
       toggle.classList.add("toggle-btn");
-      toggle.setAttribute("aria-label",label(node)+" WHEN");
+      toggle.setAttribute("aria-label",label(node)+": "+messages.caseBranches);
       toggle.setAttribute("aria-expanded",String(node.expanded));
       toggle.tabIndex = -1;
       row.prepend(toggle);
       if (!node.expanded) continue;
-      node.whens.forEach((w,i) => element.append(treeRow(3,key+".when"+i,
-        "WHEN "+(short(w.when.trim(),24) || "…")+(w.when.trim() || w.then.trim() ? " THEN "+(short(w.then.trim(),16) || "…") : ""))));
-      element.append(treeRow(3,key+".else","ELSE "+(short(node.otherwise.trim(),24) || "…")));
+      element.append(...branches(node).map(b => branchRow(key,b)));
     }
     return element;
   }
@@ -459,7 +529,7 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
 
   // One tree of every table, for one part of the query.
   function treeView(container, index) {
-    const boxes = new Map(), sections = new Map();
+    const boxes = new Map(), extras = new Map(), sections = new Map();
     let opened = "";
     const toggled = (root,path,names,check) => {
       if (tick(index,root,path,names,check.checked)) selectObject(names.length > 1 ? path.at(-1).to : (path.at(-1)?.to || root)+"."+names[0]);
@@ -490,11 +560,26 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     }
     function branch(table, root, path = [], level = 2) {
       const {columns,edges} = tables.get(table), element = el("div");
-      const openers = new Map();
+      const openers = new Map(), content = {element,openers};
       const follow = edge => lvl => branch(edge.to,root,[...path,edge],lvl);
       columns.forEach(name => {
         const key = table+"."+name;
-        const links = edges.filter(e => !e.reverse && e.pairs.some(p => p.column_name === name));
+        let links = edges.filter(e => !e.reverse && e.pairs.some(p => p.column_name === name));
+        const lookup = folded && links.length === 1 && links[0].pairs.length === 1 && isLookup(links[0].to) && links[0];
+        if (lookup) {
+          // The lookup table's own columns stand in for the key to it.
+          const named = lookupColumns(lookup.to), next = [...path,lookup];
+          for (const column of named) {
+            const id = lookup.to+"."+column, check = checkbox(id);
+            boxes.set(check,{path:next,names:[column],root});
+            check.onchange = () => toggled(root,next,[column],check);
+            const row = treeRow(level,id,named.length > 1 ? lookup.to+" · "+column : lookup.to,check);
+            row.title = key+" → "+id;
+            element.append(row);
+          }
+          openers.set(lookup,() => content);
+          if (named.length) return;
+        }
         const check = checkbox(key);
         boxes.set(check,{path,names:[name],root});
         check.onchange = () => toggled(root,path,[name],check);
@@ -524,11 +609,52 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       }
       const back = edges.filter(e => e.reverse);
       for (const edge of back) {
+        if (folded && isLink(edge.to)) {
+          // Past a link table are the tables it pairs with this one.
+          const beyond = tables.get(edge.to).edges.filter(e => !e.reverse && !e.pairs.every(p => edge.pairs.some(q => q.column_name === p.column_name)));
+          const inner = new Map();
+          for (const next of beyond) {
+            const through = [...path,edge,next], node = relation(level,"♦ "+next.to+" · "+edge.to,lvl => branch(next.to,root,through,lvl));
+            const check = checkbox("♦ "+next.to+" · "+edge.to);
+            boxes.set(check,{path:through,names:tables.get(next.to).columns,root});
+            check.onchange = () => toggled(root,through,tables.get(next.to).columns,check);
+            inner.set(next,node.open);
+            const row = treeRow(level,next.to,"♦ "+next.to,check,node.toggle);
+            row.title = edge.to;
+            element.append(row,node.holder);
+          }
+          openers.set(edge,() => ({element,openers:inner}));
+          if (beyond.length) continue;
+        }
         const several = back.filter(e => e.to === edge.to).length > 1;
         related(element,edge,"♦ "+edge.to+(several ? " · "+edge.pairs.map(p => p.column_name).join(", ") : ""),level,openers);
       }
-      return {element,openers};
+      return content;
     }
+    // Joined tables that no foreign key leads to, by the name the query gives them.
+    function joinedRows(core, source) {
+      const rows = [];
+      for (const j of core ? core.joins : []) {
+        if (pathTo(core,j.alias)) continue;
+        const names = columnsOf(index,j);
+        const toggle = (list,check) => {
+          if (change(index,source,c => { edges(c); choose(index,c,j.alias,j.table,list,check.checked,o => o.alias === j.alias); })) selectObject(list.length === 1 && metadata[j.table+"."+list[0]] ? j.table+"."+list[0] : metadata[j.table] ? j.table : model.source);
+          sync();
+        };
+        const all = checkbox("⋈ "+j.alias);
+        extras.set(all,{alias:j.alias,names});
+        all.onchange = () => toggle(names,all);
+        rows.push(treeRow(2,metadata[j.table] ? j.table : "=0","⋈ "+j.alias+(j.table && j.table !== j.alias ? " · "+j.table : ""),all));
+        for (const n of names) {
+          const check = checkbox(j.alias+"."+n);
+          extras.set(check,{alias:j.alias,names:[n]});
+          check.onchange = () => toggle([n],check);
+          rows.push(treeRow(3,metadata[j.table+"."+n] ? j.table+"."+n : "=0",n,check));
+        }
+      }
+      return rows;
+    }
+    function build() {
     for (const table of tables.keys()) {
       const body = el("div"), extra = el("div");
       let content;
@@ -539,7 +665,7 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       sections.set(table,{head,extra,show(on) {
         if (on && !content) {
           content = branch(table,table);
-          body.append(content.element,extra);
+          body.append(extra,content.element);
         }
         body.hidden = !on;
         head.setAttribute("aria-expanded",String(on));
@@ -547,6 +673,8 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       }});
       container.append(head,body);
     }
+    }
+    build();
     // As in FiveQL, opening one table closes the others.
     function open(table, on = true) {
       let content;
@@ -564,15 +692,21 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       if (core === undefined) return; // typing: keep the last complete state
       const shown = reconcile(index,core), source = sourceOf(index,core);
       for (const [check,{path,names,root}] of boxes) {
-        const alias = core && root === source && findAlias(core,path);
-        const n = !alias ? 0 : names.filter(name => shown.some(f => f && (f.star?.includes(alias) || (f.alias === alias && f.name === name)))).length;
-        check.checked = n > 0 && n === names.length;
-        check.indeterminate = n > 0 && n < names.length;
+        mark(check,shown,core && root === source && findAlias(core,path),names);
       }
+      extras.clear();
       for (const [table,section] of sections) {
         section.head.classList.toggle("active",table === source && !!core?.items.length);
-        section.extra.replaceChildren(...nodeRows(index,table).childNodes);
+        section.head.hidden = folded && (isLink(table) || isLookup(table)) && table !== source && table !== opened;
+        if (section.head.hidden) section.show(false);
+        section.extra.replaceChildren(...nodeRows(index,table).childNodes,...table === source ? joinedRows(core,source) : []);
       }
+      for (const [check,{alias,names}] of extras) mark(check,shown,alias,names);
+    }
+    function mark(check, shown, alias, names) {
+      const n = !alias ? 0 : names.filter(name => shown.some(f => f && (f.star?.includes(alias) || (f.alias === alias && f.name === name)))).length;
+      check.checked = n > 0 && n === names.length;
+      check.indeterminate = n > 0 && n < names.length;
     }
     keys(container);
     function keepStop() {
@@ -582,7 +716,34 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
       const next = container.querySelector(".tree-table-header.active") || container.querySelector(".tree-table-header");
       if (next) next.tabIndex = 0;
     }
-    return {sync,open,keepStop,current:() => opened || sourceOf(index,model.core(index)),
+    // Opens the tree down to every column the query returns, and brings the
+    // first one into view when none is. False when a folded table hides one.
+    function reach() {
+      const core = model.core(index), source = sourceOf(index,core);
+      if (!core || !sections.has(source) || !core.from) return true;
+      const shown = read(index,core), content = opened === source ? sections.get(source).show(true) : open(source);
+      let whole = true;
+      for (const f of shown) for (const [alias,names] of !f ? [] : f.star ? f.star.map(a => [a,null]) : [[f.alias,[f.name]]]) {
+        const path = pathTo(core,alias);
+        if (!path) continue;
+        let at = content;
+        for (const edge of path) at = at?.openers.get(edge)?.();
+        if (names && ![...boxes.values()].some(b => b.root === source && b.names.length === 1 && b.names[0] === names[0] &&
+          b.path.length === path.length && b.path.every((e,i) => e === path[i]))) whole = false;
+      }
+      sync();
+      const ticked = [...container.querySelectorAll("input")].filter(n => n.checked && n.offsetParent);
+      const view = container.getBoundingClientRect(), seen = n => { const at = n.getBoundingClientRect(); return at.top >= view.top && at.bottom <= view.bottom; };
+      if (ticked.length && !ticked.some(seen)) container.scrollTop += ticked[0].getBoundingClientRect().top-view.top-30;
+      return whole;
+    }
+    return {sync,open,keepStop,reach,rebuild() {
+      container.replaceChildren();
+      boxes.clear();
+      sections.clear();
+      opened = "";
+      build();
+    },current:() => opened || sourceOf(index,model.core(index)),
       // Shows the table the query reads.
       reveal(always) {
         const source = sourceOf(index,model.core(index));
@@ -650,9 +811,11 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     head.append(title,close);
     view.setAttribute("aria-label",divider.textContent);
     if (!sets) view.append(divider);
+    const grip = sets ? head : divider;
     view.append(head);
     const body = el("div",null,sets ? "panel-tree" : "panel-columns");
     view.append(body);
+    resizable(grip,body,(modes[panel.mode] || panel.mode)+" "+index);
     view.addEventListener("focusin",() => activate(index));
     if (sets) {
       views[index] = treeView(body,index);
@@ -683,6 +846,45 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     }};
     return view;
   }
+  // Dragging a panel's bar sets how tall it may grow. A click that moves a
+  // few pixels is still a click. Up and Down do the same from the keyboard.
+  const heights = new Map();
+  function resizable(grip, body, key) {
+    let bar;
+    const set = height => {
+      heights.set(key,Math.max(26,Math.round(height)));
+      body.style.maxHeight = heights.get(key)+"px";
+      body.style.overflow = "auto";
+      bar?.setAttribute("aria-valuenow",heights.get(key));
+    };
+    bar = el("span",null,"panel-grip");
+    bar.tabIndex = 0;
+    bar.setAttribute("role","separator");
+    bar.setAttribute("aria-orientation","horizontal");
+    bar.setAttribute("aria-label",messages.resize);
+    bar.setAttribute("aria-valuemin",26);
+    bar.setAttribute("aria-valuenow",26);
+    bar.onfocus = () => bar.setAttribute("aria-valuenow",Math.max(26,Math.round(body.offsetHeight)));
+    if (heights.has(key)) set(heights.get(key));
+    grip.append(bar);
+    bar.onkeydown = e => {
+      const step = {ArrowDown:26,ArrowUp:-26}[e.key];
+      if (!step) return;
+      e.preventDefault();
+      set(body.offsetHeight+step);
+    };
+    grip.onpointerdown = e => {
+      if (e.button || e.target.closest("button")) return;
+      const from = e.clientY, start = body.offsetHeight, stop = new AbortController();
+      let moved = false;
+      e.preventDefault();
+      document.addEventListener("pointermove",m => {
+        moved ||= Math.abs(m.clientY-from) > 4;
+        if (moved) set(start+m.clientY-from);
+      },{signal:stop.signal});
+      for (const type of ["pointerup","pointercancel"]) document.addEventListener(type,() => stop.abort(),{signal:stop.signal});
+    };
+  }
   roots.addEventListener("focusin",() => activate(0));
   function activate(index) {
     if (model.active === index) return;
@@ -704,14 +906,11 @@ function selectionTree(tree, info, model, metadata, hooks, signal) {
     views[0].sync();
     drawPanels();
     shownDoc = model.doc;
-    drafts.replaceChildren();
+    drafts.replaceChildren(option("=0","▷ "+(model.tab.name || messages.query)));
     for (const list of model.doc.nodes.values()) for (const n of list) {
       const id = "+"+n.id;
       drafts.append(option(id,"┃ "+label(n)));
-      if (n.kind === "case") {
-        n.whens.forEach((_,i) => drafts.append(option(id+".when"+i,"┃ "+label(n)+" WHEN "+(i+1))));
-        drafts.append(option(id+".else","┃ "+label(n)+" ELSE"));
-      }
+      if (n.kind === "case") branches(n).forEach(b => drafts.append(option(id+"."+b.part,"┃ "+label(n)+" · "+short(branchText(b),48))));
     }
     (model.parse()?.panels || []).concat(model.pending ? {mode:model.pending} : []).forEach((p,i) =>
       drafts.append(option("="+(i+1),"☰ "+(p.name || modes[p.mode] || p.mode))));
@@ -814,7 +1013,9 @@ var propEnums = {
     // clause built from the FK/backlink relationship, so a CROSS JOIN would
     // execute identically to INNER JOIN here -- it isn't a meaningfully
     // distinct default for a relationship-driven join.
-    'Default Join Type': ['LEFT OUTER JOIN', 'RIGHT OUTER JOIN', 'INNER JOIN', 'FULL OUTER JOIN']
+    'Default Join Type': ['LEFT OUTER JOIN', 'RIGHT OUTER JOIN', 'INNER JOIN', 'FULL OUTER JOIN'],
+    LookupTable: ['True', 'False'],
+    LinkTable: ['True', 'False']
 };
 
 function renderPropBox() {
@@ -842,7 +1043,7 @@ function renderPropBox() {
 
     // Draw data rows
     properties.forEach((prop, rowIndex) => {
-        const [key, value] = prop;
+        let [key, value] = prop;
         if (key !== 'Parent') {
         const yPos = padding + headerHeight + (rowHeight * rowIndex);
 
@@ -872,6 +1073,7 @@ function renderPropBox() {
         if (Object.hasOwn(propEnums,key)) {
             input = document.createElement("select");
             const opts = (key === "Mode" && target.choices || propEnums[key]).slice();
+            if (/^true$/i.test(value)) value = "True";
             if (value && !opts.includes(value)) opts.unshift(value);
             for (const o of opts) {
                 const opt = document.createElement("option");
@@ -996,15 +1198,22 @@ function renderPropBox() {
 }
   selectObject(model.source || "");
   views[0] = treeView(roots,0);
+  // Shows where the query's columns are. One that is folded away opens the eye.
+  function reach() {
+    if (model.parse() && !views.map(view => view.reach ? view.reach() : true).every(Boolean) && folded) fold(false);
+  }
   return {draw,start() {
     views[0].reveal(true);
     draw();
+    reach();
     if (!select.value) selectObject(model.source);
   },
+  reach,shownAll:() => !folded,showTab:() => selectObject("=0"),
   // Follows a source that typed SQL changed, or another query being opened.
   follow(always) {
     draw();
     views[0].reveal(always);
-    if (!select.value || always) selectObject(model.source);
+    selectObject(model.source);
+    reach();
   }};
 }

@@ -89,10 +89,7 @@ func (w *Worker) Once(ctx context.Context) (bool, error) {
 	span.End()
 	var msg *string
 	if sendErr != nil {
-		e := sendErr.Error()
-		if len(e) > 2000 {
-			e = e[:2000]
-		}
+		e := queue.ErrorText(sendErr)
 		msg = &e
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO delivery_attempt (outbox_id, attempt, ok, error) VALUES ($1, $2, $3, $4)`, m.OutboxID, m.Attempt, sendErr == nil, msg); err != nil {

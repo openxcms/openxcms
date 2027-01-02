@@ -84,7 +84,9 @@ The queue database is its own flexible server with **zone-redundant high availab
 
 Each organization's annotation database is its own flexible server, from the migrations in `migrations/annotation/`. It has its own Key Vault secret, customer-managed key, backups, and retention.
 
+- Attorney offices share one annotation database and one `cmd/counsel` service, unless an office asks for its own ([ADR 0059](adr/0059-attorney-offices.md)). The service reaches that database, the reader replica, and the queue database's sessions.
 - The court's annotation database is sized like the queue database.
+- The judges have one of their own ([ADR 0065](adr/0065-judges-bench.md)), reached only by the API, with its own credentials and key. Few people should be able to restore its backups.
 - A law firm or agency with few users can use the **Burstable** tier. A firm that holds its own database can run it in its own subscription and grant the API's managed identity access to that one secret.
 - The API opens a connection only to the signed-in user's organization's database. Keep a table of organization → Key Vault secret in the API's configuration, never in the court record.
 
@@ -138,6 +140,7 @@ A locked time-based retention policy cannot be shortened. How destruction orders
 | `OPENXCMS_PUBLIC_URL` | The public replica server |
 | `OPENXCMS_EXTERNAL_URL` | The reader replica |
 | `OPENXCMS_QUEUE_*_URL` | The queue database, one role per service |
+| `OPENXCMS_JUDGES_URL` | The judges' annotation database. Without it there is no bench. |
 | `OPENXCMS_ANNOTATION_URL` | The court's annotation database. Other organizations' come from the organization table. |
 | Write-once object store directory | The immutable Blob Storage container |
 | nginx in front of `../websites/openxcms` | Front Door in front of Blob Storage and the API's ingress |

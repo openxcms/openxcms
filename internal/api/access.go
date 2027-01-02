@@ -108,7 +108,7 @@ func (s *Server) onCaseNumber(r *http.Request, me string, c wireCommand) (string
 		return "", nil, errElsewhere
 	case err != nil:
 		s.cfg.Log.Error("case number lookup failed", "error", err)
-		return "", nil, errors.New("the case could not be read; try again")
+		return "", nil, errNotRead
 	}
 	return caseID, map[string]string{"caseId": caseID}, nil
 }

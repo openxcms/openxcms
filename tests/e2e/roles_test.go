@@ -25,7 +25,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 	eventually(t, judge, "hearings first", `!document.getElementById('view-hearings').hidden && document.documentElement.dataset.role === 'judge'`, 3*time.Second)
 	var rail []string
 	run(t, judge, chromedp.Evaluate(visibleRail, &rail))
-	want := []string{"dashboard@4@Ctrl+Shift+1", "cases@52@Ctrl+Shift+2", "parties@100@Ctrl+Shift+3", "hearings@148@Ctrl+Shift+4", "week@196@Ctrl+Shift+5", "reports@244@Ctrl+Shift+6", "messages@292@Ctrl+Shift+7"}
+	want := []string{"dashboard@4@Ctrl+Shift+1", "cases@52@Ctrl+Shift+2", "parties@100@Ctrl+Shift+3", "hearings@148@Ctrl+Shift+4", "week@196@Ctrl+Shift+5", "reports@244@Ctrl+Shift+6", "messages@292@Ctrl+Shift+7", "deadlines@340@Ctrl+Shift+8"}
 	if strings.Join(rail, " ") != strings.Join(want, " ") {
 		t.Fatalf("judge rail %v, want %v (no gaps, shortcuts renumbered)", rail, want)
 	}
@@ -42,7 +42,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 		chromedp.Evaluate(`[...document.querySelectorAll('#menu-file .menu-item:not([hidden])')].map(n => n.dataset.command)`, &file),
 		chromedp.Evaluate(`[...document.querySelectorAll('#menu-case .menu-item:not([hidden])')].map(n => n.dataset.command)`, &caseMenu),
 	)
-	if strings.Join(caseMenu, ",") != "order.sign,case.seal,case.unseal,access.breakGlass" || strings.Join(file, ",") != "case.open,app.print,app.signOut" {
+	if strings.Join(caseMenu, ",") != "order.sign,bench.case,case.seal,case.unseal,access.breakGlass" || strings.Join(file, ",") != "case.open,app.print,app.signOut" {
 		t.Fatalf("judge menus %v, File %v, Case %v", menus, file, caseMenu)
 	}
 	var seps int
@@ -53,7 +53,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 	// The View menu lists only the judge's views.
 	var viewMenu []string
 	run(t, judge, chromedp.Evaluate(`[...document.querySelectorAll('#menu-view .menu-item:not([hidden])')].map(n => n.dataset.command)`, &viewMenu))
-	if strings.Join(viewMenu, ",") != "go.dashboard,go.cases,go.parties,go.hearings,go.week,go.reports,report.binder,go.messages,app.theme" {
+	if strings.Join(viewMenu, ",") != "go.dashboard,go.cases,go.parties,go.hearings,go.week,go.reports,report.binder,bench.open,go.messages,go.deadlines,go.next,go.section,app.window,app.theme" {
 		t.Fatalf("View menu %v", viewMenu)
 	}
 	// A hearing's actions keep Continue; Set hearing is nowhere (the Case
@@ -73,7 +73,7 @@ func TestJudgeWorkspaceHasNoQueues(t *testing.T) {
 	if strings.Join(tiles, ",") != "Quick actions,Latest messages,Flags,Bookmarks,Latest changes" {
 		t.Fatalf("judge tiles %v", tiles)
 	}
-	if got := actionButtons(t, judge); got != "Open case,Hearing calendar" {
+	if got := actionButtons(t, judge); got != "Open case, Ctrl+O,Hearing calendar" {
 		t.Fatalf("judge's quick actions: %s", got)
 	}
 	axeScan(t, judge, "judge workspace", "body")
@@ -91,7 +91,7 @@ func TestClerkWorkspaceHasTheQueue(t *testing.T) {
 	clerk := browser(t, base, rosaID)
 	var rail []string
 	run(t, clerk, chromedp.Evaluate(visibleRail, &rail))
-	if len(rail) != 9 || !strings.HasPrefix(rail[1], "queues@52@Ctrl+Shift+2") || !strings.HasPrefix(rail[7], "reports@340@Ctrl+Shift+8") {
+	if len(rail) != 10 || !strings.HasPrefix(rail[1], "queues@52@Ctrl+Shift+2") || !strings.HasPrefix(rail[7], "reports@340@Ctrl+Shift+8") {
 		t.Fatalf("clerk rail %v", rail)
 	}
 	bar := actionsOf(t, clerk, "queues")
@@ -108,9 +108,10 @@ func TestClerkWorkspaceHasTheQueue(t *testing.T) {
 	if bar := actionsOf(t, examiner, "queues"); strings.Contains(bar, "filing.") || !strings.Contains(bar, "flag.task") {
 		t.Fatalf("examiner task actions %v", bar)
 	}
-	// Buttons close up: each starts after the previous one ends.
+	// Buttons close up: each starts after the previous one ends, or on the
+	// next line.
 	var gaps []float64
-	run(t, examiner, chromedp.Evaluate(`(() => { const b = [...document.querySelectorAll('#pane-queues-reading .detail-actions .cmd-btn')]; return b.slice(1).map((g, i) => g.transform.baseVal[0].matrix.e - (b[i].transform.baseVal[0].matrix.e + b[i].querySelector('.hit').width.baseVal.value)); })()`, &gaps))
+	run(t, examiner, chromedp.Evaluate(`(() => { const b = [...document.querySelectorAll('#pane-queues-reading .detail-actions .cmd-btn')]; return b.slice(1).map((g, i) => g.transform.baseVal[0].matrix.f > b[i].transform.baseVal[0].matrix.f ? 0 : g.transform.baseVal[0].matrix.e - (b[i].transform.baseVal[0].matrix.e + b[i].querySelector('.hit').width.baseVal.value)); })()`, &gaps))
 	for _, g := range gaps {
 		if g < 0 || g > 8 {
 			t.Fatalf("action gaps %v", gaps)
@@ -185,9 +186,9 @@ func TestStaffWorkspaces(t *testing.T) {
 		rail                      []string
 	}{
 		{"court investigator", "9a4c7e21-3b5d-4f68-8c1a-2e7f4b9d0c44", "court_investigator", "cases",
-			[]string{"dashboard", "cases", "parties", "hearings", "week", "reports", "messages"}},
+			[]string{"dashboard", "cases", "parties", "hearings", "week", "reports", "messages", "deadlines"}},
 		{"courtroom clerk", "e2b8d4f6-6c1a-4d3e-9f5b-7a0c3e8d1b55", "courtroom_clerk", "hearings",
-			[]string{"dashboard", "cases", "parties", "hearings", "week", "reports", "messages"}},
+			[]string{"dashboard", "cases", "parties", "hearings", "week", "reports", "messages", "deadlines"}},
 		{"fiscal clerk", "4d7f1a3c-8e2b-4b9d-a6c5-0f3e7d2a9c66", "fiscal_clerk", "payments",
 			[]string{"dashboard", "cases", "parties", "payments", "messages"}},
 	} {

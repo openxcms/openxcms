@@ -3,6 +3,7 @@ package uigen
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,8 +133,23 @@ func TestRoleCommandsAndReads(t *testing.T) {
 	if !allowed["note.flag"] || !allowed["hearing.continue"] || !denied["filing.accept"] || !denied["filing.issue"] || denied["note.flag"] {
 		t.Errorf("judge command types: allowed %v denied %v", allowed, denied)
 	}
-	if _, denied := clerk.CommandTypes(s, r); len(denied) != 0 {
-		t.Errorf("clerk is denied %v", denied)
+	// The clerk does everything but User Admin, which is the System Admin's.
+	admin := func(typ string) bool {
+		area, _, _ := strings.Cut(typ, ".")
+		return area == "account" || area == "group" || area == "role"
+	}
+	for id, role := range r.Roles {
+		allowed, denied := role.CommandTypes(s, r)
+		for typ := range denied {
+			if id == "clerk" && !admin(typ) {
+				t.Errorf("clerk is denied %s", typ)
+			}
+		}
+		for typ := range allowed {
+			if admin(typ) && id != "system_admin" {
+				t.Errorf("%s may send %s", id, typ)
+			}
+		}
 	}
 
 	reads := judge.ForbiddenReads(s)
@@ -155,8 +171,10 @@ func TestRoleCommandsAndReads(t *testing.T) {
 			t.Errorf("judge may not read %s", p)
 		}
 	}
-	if len(clerk.ForbiddenReads(s)) != 0 {
-		t.Errorf("clerk has forbidden reads %v", clerk.ForbiddenReads(s))
+	for _, re := range clerk.ForbiddenReads(s) {
+		if !strings.HasPrefix(re.String(), "^/api/v1/admin/") {
+			t.Errorf("clerk may not read %s", re)
+		}
 	}
 	// The user's own bookmarks stay readable for the detail toggles, even
 	// for a role whose dashboard hides the Bookmarks tile.
@@ -342,5 +360,56 @@ func TestStaffRoles(t *testing.T) {
 	}
 	if !forbidden(fiscal, "/api/v1/queues") || !forbidden(investigator, "/api/v1/queues") || !forbidden(courtroom, "/api/v1/queues") {
 		t.Error("only clerks and examiners read the work queues")
+	}
+}
+
+// Every mistake a role file can hold is named with its place, all at once.
+func TestEveryProblemInARoleFileIsNamed(t *testing.T) {
+	s, err := Load(exampleSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(r *Roles)
+		want   string
+	}{
+		{"an old format", func(r *Roles) { r.RolesSpec = 1 }, "rolesSpec: must be 2"},
+		{"no roles", func(r *Roles) { r.Roles = nil }, "roles: define at least one role"},
+		{"a record type in capitals", func(r *Roles) { r.Objects["Case"] = Object{Label: "x", Fields: []string{"a"}} }, "objects.Case: object types are snake_case"},
+		{"a record type named with spaces", func(r *Roles) { r.Objects["x"] = Object{Label: " \u00a0", Fields: []string{"a"}} }, "objects.x.label: is required"},
+		{"a record type without fields", func(r *Roles) { r.Objects["x"] = Object{Label: "x"} }, "objects.x.fields: list the record's fields"},
+		{"a field listed twice", func(r *Roles) { r.Objects["x"] = Object{Label: "x", Fields: []string{"a", "b", "a"}} }, `"a" must be a unique field name`},
+		{"every field as a field", func(r *Roles) { r.Objects["x"] = Object{Label: "x", Fields: []string{"*"}} }, `"*" must be a unique field name`},
+		{"a role without a name", func(r *Roles) { c := r.Roles["clerk"]; c.Label = "\t"; r.Roles["clerk"] = c }, "roles.clerk.label: is required"},
+		{"a view twice", func(r *Roles) {
+			c := r.Roles["clerk"]
+			c.Views = append(slices.Clone(c.Views), c.Views[0])
+			r.Roles["clerk"] = c
+		}, "is listed twice"},
+		{"a permission with a dash", func(r *Roles) {
+			c := r.Roles["clerk"]
+			c.Permissions = []string{"search-addresses"}
+			r.Roles["clerk"] = c
+		}, `"search-addresses" must be snake_case`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := LoadRoles(exampleRoles)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.change(r)
+			if err := ValidateRoles(s, r); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%v, want %q", err, tc.want)
+			}
+		})
+	}
+	r, _ := LoadRoles(exampleRoles)
+	rec := map[string]any{"a": 1}
+	if got := r.Roles["clerk"].Redact(r, "no_such_record", rec); len(got) != 1 {
+		t.Errorf("%v", got)
+	}
+	if r.Roles["clerk"].AllowsCommand(s, r, "no.such.command") {
+		t.Error("a command that is not in the spec")
 	}
 }

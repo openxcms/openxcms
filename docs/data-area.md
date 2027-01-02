@@ -30,9 +30,9 @@ Sharing includes the layout, listing SQL and backlinks. Only System Admins can o
 
 ## Edit listing SQL
 
-Choose **SQL** on any report. A template or view-only report opens as a new copy. Give it a name. On a copy you can edit, **SQL** opens the current revision. Use **Clone** for an independent version.
+Choose **Modify** on a report. The editor opens under the report's own name. **Publish** changes that report for everyone who opens it here, and **Cancel** leaves it as it was. A built-in report keeps its name and is then marked **Modified**; the workspace's Reports view keeps the standard one ([ADR 0058](adr/0058-modify-original-reports.md)). If you may only view a saved report, **Modify** is not offered. Use **Clone** for an independent version.
 
-Search on the left and check the columns to include. **Data** refreshes automatically and shows up to 100 results. **SQL** shows the editable query. Use **+** under **Criteria** to add a condition. Click a field, operator or value to edit it. Click a connector to change it or use the narrow grouping column to group conditions. **Grouping** edits GROUP BY and HAVING. Under **Sorting Order**, use **+** to add a column or expression. Click a direction to change it or × to remove a term. Clicking a result heading cycles through ascending, descending and unsorted.
+Search on the left and check the columns to include. **Data** refreshes automatically and shows up to 100 results. **SQL** shows the editable query. Use **+** under **Criteria** to add a condition. Click a field, operator or value to edit it. The value list holds up to 200 values of the column, from the rows you may read, and **(None)** for empty ones. Hold Ctrl to choose several. Text needs no quotation marks. For **IN** type a list, such as `open, closed`, and for **BETWEEN** type `2026-01-01 AND 2026-06-30`. A condition without a value filters nothing. Click a connector to change it or use the narrow grouping column to group conditions. **Grouping** edits GROUP BY and HAVING. Under **Sorting Order**, use **+** to add a column or expression. Click a direction to change it or × to remove a term. Clicking a result heading cycles through ascending, descending and unsorted, and an arrow shows which. If a query fails, the message includes SQLite's own explanation.
 
 A report starts from a full query over the database tables, with its joins and conditions ([ADR 0055](adr/0055-queries-over-the-database.md)). For example, **Active caseload** reads `court_case` and joins the case type, number, caption and first filing. To add a column, find it in the tree and check it. **+** beside `court_id` opens `court`, and checking `name` adds the join and the column. A result column named like one of the report's own keeps its label and format.
 
@@ -49,7 +49,19 @@ The query sees up to 10,000 rows of each table, and only rows you may read. Conf
 
 Use **Backlinks** to record a relationship from the selected field to a field on another report. These links document relationships without loading other reports. Keep case data and personal details out of SQL, including aliases and literals, because everyone with access to a copy can inspect its definition.
 
-The visual query builder and SQL editor were adapted from [fiveql.com](https://fiveql.com/). The FiveQL project retains all rights it holds in the original editor. This adaptation uses FiveQL’s local [sql.js runtime](../internal/dataarea/web/sql-js.LICENSE) in a temporary browser worker. See [ADR 0048](adr/0048-listing-sql.md).
+The visual query builder and SQL editor were adapted from [fiveql.com](https://fiveql.com/). The FiveQL project retains all rights it holds in the original editor. This adaptation uses FiveQL’s local [sql.js runtime](../internal/dataarea/web/sql-js.LICENSE) in a temporary browser worker. It is SQLite as WebAssembly, and only that worker's content security policy lets it compile. See [ADR 0048](adr/0048-listing-sql.md).
+
+### Several queries
+
+The first tab above the editor is the definition, and only that query is saved or published. **+** opens another query beside it, with its own tree, criteria and sort. **×** closes the open one. **Search for queries** finds a report, an integration or a saved query and opens its SQL in a new tab.
+
+Unsaved work is kept as your private draft: four seconds after you stop typing, and at once after any other change. SQL that does not run yet is not kept. Reopen the definition to continue, or choose **Discard**. Saving removes the draft ([ADR 0056](adr/0056-query-drafts.md)).
+
+**Take a Tour** points out each area of the editor. [Query workspace](query-workspace.md) compares it with FiveQL and lists the tests.
+
+The data area takes no files. Queries read the court's database only.
+
+**Light theme** at the top of the page switches the theme here and in the workspace.
 
 ## Similar reports and integrations
 
@@ -59,17 +71,19 @@ Open **Similar Reports** or **Similar Integrations** at the top of the definitio
 
 Open an integration or start a new report. **Any** lists every table of the workspace database with all its columns. **+** beside a column opens the table its foreign key links to. **♦** marks a backlink, a table that refers to this one, and **+** opens it. Checking the first field chooses the source and closes the other tables. Checking a related field adds a join using the complete foreign key. Checking a **♦** table joins it and selects all its columns, and clearing it removes them. Its box shows a dash while only some are selected. A table joined twice gets a numbered alias, such as `app_user_2`.
 
+The eye beside the search box shows every table. When it is closed, link and lookup tables are folded into the tables that use them. A link table only pairs two others, such as `user_group`, and the tree goes straight to the table on its other side. For a lookup table, its text columns stand in for the key. Select a table and set **LinkTable** or **LookupTable** to change how it is treated.
+
 Search finds columns by name or property and shows the path to each from the selected table, up to three links away. Choose a result to open the tree there. In the tree, the arrow keys move between rows and open or close them, Space checks a field and Enter shows its properties.
 
 The buttons beside the search box add a column to the source table:
 
 - **ƒ** adds a function column. Type its expression below the tree, then check it.
-- **CASE** adds a CASE column with a WHEN and an ELSE row. Select one to edit it. Press the button again to add another WHEN.
+- **CASE** adds a CASE column. Each row shows an expression and the label it gives, without the SQL keywords; the last row is the label for anything else. Select a row to edit its **Expression** and **Label**, which are written into the SQL as typed, so quote a text label. Press the button again to add another row.
 - **Subquery** opens a second query in its own tab. Its result becomes one column of the first query. **×** returns there.
 
-The **+** bar under the tree adds a selection area around the query. **Temp Table**, **Temp Table (With)** and **Subquery** read the result as a table whose columns you can check. **Union**, **Intersect** and **Except** open a second tree for the other query. Select an area's name to rename it or change its mode. **Criteria** and **Grouping** follow the area you last used. **Sorting Order** applies to the whole result.
+The **+** bar under the tree adds a selection area around the query. **Temp Table**, **Temp Table (With)** and **Subquery** read the result as a table whose columns you can check. **Union**, **Intersect** and **Except** open a second tree for the other query. Select an area's name to rename it or change its mode. **Criteria** and **Grouping** follow the area you last used. **Sorting Order** applies to the whole result. Drag the bar between areas to resize them, or select it and use the up and down arrow keys.
 
-The SQL is the query. Type in the **SQL** tab and the source, tree, areas, criteria, grouping and sorting follow. Checking a box afterwards changes only that column and leaves your other expressions as you wrote them, without comments. A condition with no field, operator and value of its own, such as `EXISTS`, fills one criteria row as text. A join that follows no foreign key works but has no place in the tree. While the SQL is incomplete the tree keeps its last state. In **Criteria**, a joined table chosen as the field reads **Exists** and makes its join an inner join.
+The SQL is the query. Type in the **SQL** tab and the source, tree, areas, criteria, grouping and sorting follow. Checking a box afterwards changes only that column and leaves your other expressions as you wrote them, without comments. A condition with no field, operator and value of its own, such as `EXISTS`, fills one criteria row as text. The tree opens to show every column the query returns. A join that follows no foreign key, or joins a subquery, is listed under the source as **⋈** with its alias. While the SQL is incomplete the tree keeps its last state. In **Criteria**, a joined table chosen as the field reads **Exists** and makes its join an inner join.
 
 ### Whose rows you see
 
@@ -95,6 +109,7 @@ The Config DB holds the model. The service copies it from the replica at startup
 - `editor_backlink` gives the same links from the table they point to.
 - `editor_attribute` has your changes to a table's or column's properties, saved as you make them. They are yours alone.
 - `editor_design` records the revisions of saved queries.
+- `editor_draft` has your unsaved queries.
 
 ## Integrations
 
@@ -141,4 +156,4 @@ The development nginx site sends `/data/` to `cmd/configsvc`. The [metadata API]
 
 On an existing development host, apply the configuration migration and grants with `OPENXCMS_ENV=DEV scripts/dev-db.sh migrate` before refreshing the units and nginx routes with `scripts/install-dev-service.sh`. Rebuild the generated site with `scripts/deploy-dev.sh`. ClickHouse provisioning is optional and separate. A static preview cannot save layouts. The service requires DEV until workspace sign-in is integrated for production.
 
-[ADR 0046](adr/0046-data-binder.md) describes the design. The [integration test](../tests/integration/data_test.go) covers grants, revocation, retries and conflicts. The [browser test](../tests/e2e/data_test.go) exercises cloning, editing, sharing, keyboard use, translation, downloads and accessibility.
+[ADR 0046](adr/0046-data-binder.md) describes the design. The [integration test](../tests/integration/data_test.go) covers grants, revocation, retries and conflicts. The [browser test](../tests/e2e/data_test.go) exercises cloning, editing, sharing, keyboard use, translation, downloads and accessibility. The [workspace test](../tests/e2e/workspace_test.go) covers the query editor.

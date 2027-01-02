@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -64,7 +65,7 @@ func (p Policy) Validate() error {
 			return fmt.Errorf("public policy: unknown practice area %q (want one of %s)", x, strings.Join(practices, ", "))
 		}
 	}
-	if len(p.County) > 100 {
+	if utf8.RuneCountInString(p.County) > 100 {
 		return fmt.Errorf("public policy: county is limited to 100 characters")
 	}
 	return nil
@@ -130,7 +131,9 @@ func (p Policy) Refresh(ctx context.Context, tx pgx.Tx, caseID uuid.UUID) error 
 			(COALESCE(f.received_at, c.opened_at) AT TIME ZONE ct.time_zone)::date, $3,
 			COALESCE((SELECT u.display_name FROM judicial_assignment a JOIN app_user u ON u.user_id=a.judge_id
                 WHERE a.case_id=c.case_id AND a.until_at IS NULL), ''),
-			lower(cap.caption || ' ' || n.number)
+			lower(cap.caption || ' ' || n.number || COALESCE((SELECT ' ' || string_agg(c.fields->>(fd->>'code'), ' ')
+				FROM jsonb_array_elements(CASE jsonb_typeof(t.definition->'fields') WHEN 'array' THEN t.definition->'fields' ELSE '[]' END) fd
+				WHERE fd->>'publicSearch' = 'true'), ''))
 		FROM court_case c
 		JOIN court ct USING (court_id)
 		JOIN case_type_version t USING (case_type_version_id)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"openxcms/internal/devdata"
+	"openxcms/internal/plaintext"
 )
 
 // The public portal's API (schemas/public.openapi.yaml). It reads only the
@@ -66,11 +67,7 @@ func publicRecord[T any](w http.ResponseWriter, rec *T) {
 }
 
 func query(r *http.Request, key string) string {
-	q := strings.TrimSpace(r.URL.Query().Get(key))
-	if len(q) > maxQuery {
-		q = q[:maxQuery]
-	}
-	return q
+	return plaintext.Cut(strings.TrimSpace(r.URL.Query().Get(key)), maxQuery)
 }
 
 // handlePublicSearch answers the search box: ?q= with ?limit=suggest (a few

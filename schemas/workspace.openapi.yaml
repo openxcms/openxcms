@@ -1,12 +1,165 @@
 openapi: 3.1.0
 info:
   title: Workspace records, calendars, intake, annotations and events
-  version: 1.0.0
+  version: 1.4.0
   description: >-
     Same-origin authenticated workspace sessions. Readable records depend on the caller's
     current roles and disclosure rules. A restricted detail requiring an audit is withheld
     if the audit cannot be queued. Record IDs are opaque strings. Lists can be empty.
 paths:
+  /api/v1/admin/options:
+    get:
+      operationId: readUserAdminOptions
+      summary: What the New user, New group and New role forms offer (since 1.1)
+      responses:
+        '200':
+          description: What the New user, New group and New role forms offer (since 1.1)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOptions' }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/search:
+    get:
+      operationId: searchUserAdmin
+      summary: Users, groups or roles whose words start with the query
+      parameters:
+        - { in: query, name: kind, required: true, schema: { enum: [user, group, role] } }
+        - { in: query, name: q, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Users, groups or roles whose words start with the query
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Hit' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/user-lists:
+    get:
+      operationId: listAdminUserLists
+      summary: Lists of users and how many each holds
+      responses:
+        '200':
+          description: Lists of users and how many each holds
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/user-lists/{id}/users:
+    get:
+      operationId: listAdminUsers
+      summary: The users in a list
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The users in a list
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminRow' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '404': { description: Unknown record }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/users/{id}:
+    get:
+      operationId: readAdminUser
+      summary: One of the users, with its changes and what its forms offer
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: One of the users, with its changes and what its forms offer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '404': { description: Unknown record }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/group-lists:
+    get:
+      operationId: listAdminGroupLists
+      summary: Lists of groups and how many each holds
+      responses:
+        '200':
+          description: Lists of groups and how many each holds
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/group-lists/{id}/groups:
+    get:
+      operationId: listAdminGroups
+      summary: The groups in a list
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The groups in a list
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminRow' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '404': { description: Unknown record }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/groups/{id}:
+    get:
+      operationId: readAdminGroup
+      summary: One of the groups, with its changes and what its forms offer
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: One of the groups, with its changes and what its forms offer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminGroup' }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '404': { description: Unknown record }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/role-lists:
+    get:
+      operationId: listAdminRoleLists
+      summary: Lists of roles and how many each holds
+      responses:
+        '200':
+          description: Lists of roles and how many each holds
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/role-lists/{id}/roles:
+    get:
+      operationId: listAdminRoles
+      summary: The roles in a list
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The roles in a list
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminRow' } }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '404': { description: Unknown record }
+        '503': { description: Required data unavailable }
+  /api/v1/admin/roles/{id}:
+    get:
+      operationId: readAdminRole
+      summary: One of the roles, with its changes and what its forms offer
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: One of the roles, with its changes and what its forms offer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRole' }
+        '403': { description: The user's roles do not open the User Admin view this belongs to }
+        '404': { description: Unknown record }
+        '503': { description: Required data unavailable }
   /api/v1/bookmarks:
     get:
       operationId: listBookmarks
@@ -22,12 +175,54 @@ paths:
     get:
       operationId: listCalendarSessions
       summary: Visible calendar sessions and their scheduled hearing counts
+      parameters:
+        - { in: query, name: judge, schema: { type: string } }
+        - { in: query, name: courtroom, schema: { type: string } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
       responses:
+        '400': { description: A day is not YYYY-MM-DD }
         '200':
           description: Visible calendar sessions and their scheduled hearing counts
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/calendar-filter-options:
+    get:
+      operationId: calendarFilterOptions
+      summary: Judges and courtrooms with a visible hearing
+      responses:
+        '200':
+          description: Judges and courtrooms with a visible hearing
+          content:
+            application/json:
+              schema: { type: object, required: [officer, courtroom], properties: { officer: { type: array, items: { type: string } }, courtroom: { type: array, items: { type: string } } } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/deadline-lists:
+    get:
+      operationId: listDeadlineLists
+      summary: Counts of visible cases by their first open deadline
+      responses:
+        '200':
+          description: Counts of visible cases by their first open deadline
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/deadline-lists/{id}/cases:
+    get:
+      operationId: listDeadlineCases
+      summary: Visible cases whose first open deadline is in the list, soonest first, at most 500
+      parameters:
+        - { in: path, name: id, required: true, schema: { enum: [overdue, week, month, later, gc, pr, fl, cv, cr] } }
+      responses:
+        '200':
+          description: Visible cases, soonest due first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DeadlineCase' } }
+        '404': { description: Unknown list }
         '503': { description: Required data or audit service unavailable }
   /api/v1/calendars/{id}/settings:
     get:
@@ -69,6 +264,24 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Change' } }
+        '404': { description: Unknown or unavailable record }
+        '503': { description: Required data or audit service unavailable }
+  /api/v1/cases/{id}/documents:
+    get:
+      operationId: caseDocuments
+      summary: What a case holds to read, newest first
+      description: >-
+        The docketed documents and signed orders the caller may open. A sealed case's caption
+        is masked, and listing its documents is recorded first. A confidential document is
+        listed for its filer, for those who work confidential filings, and for judges.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The documents, and the last docket entry the caller may see
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaseDocuments' }
         '404': { description: Unknown or unavailable record }
         '503': { description: Required data or audit service unavailable }
   /api/v1/conversations:
@@ -129,7 +342,7 @@ paths:
   /api/v1/events:
     get:
       operationId: workspaceEvents
-      summary: Same-origin WebSocket. Send subscribe messages and receive the server events defined by events.v1.8.schema.json.
+      summary: Same-origin WebSocket. Send subscribe messages and receive the server events defined by events.v1.9.schema.json.
       responses:
         '101': { description: Switched to the events WebSocket }
         '401': { description: Sign in required }
@@ -167,6 +380,7 @@ paths:
       summary: Seven calendar days starting with week, defaulting to Monday of the current week
       parameters:
         - { in: query, name: week, schema: { type: string, format: date } }
+        - { in: query, name: month, schema: { type: string }, description: 'Since 1.3: a date in the month to read, or now. The answer then holds the whole month, and week is its first day' }
       responses:
         '200':
           description: Seven court days on the calendar starting with week, defaulting to Monday of the current week
@@ -214,6 +428,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Unread' }
         '503': { description: Required data or audit service unavailable }
+  /api/v1/party-lists:
+    get:
+      operationId: readPartyLists
+      summary: Party lists with their counts, such as the parties in many cases (since 1.3)
+      responses:
+        '200':
+          description: Party lists with their counts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PartyList' } }
+        '503': { description: Required data unavailable }
+  /api/v1/party-lists/{id}/parties:
+    get:
+      operationId: readPartyList
+      summary: The parties of a list (since 1.3)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: At most 100 parties for each source, those in the most visible cases first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PartySummary' } }
+        '404': { description: Unknown list }
+        '503': { description: Required data unavailable }
   /api/v1/parties/{id}:
     get:
       operationId: readParty
@@ -257,6 +496,11 @@ paths:
     get:
       operationId: workspaceSearch
       summary: Prefix matches on each word, optionally restricted by record kind
+      description: >-
+        Since 1.3, a case is also found by a number from outside the court, such as a citation's, given in full.
+        A party is also found by address when q holds a number and a street and the user has the right
+        search_addresses. Whoever is, or shares a name with someone who is, in a restricted case or one with a
+        protection order is left out, and nothing says so.
       parameters:
         - { in: query, name: q, schema: { type: string, maxLength: 200 } }
         - { in: query, name: kind, schema: { enum: [case, party, task] } }
@@ -283,6 +527,29 @@ paths:
         '503': { description: Required data or audit service unavailable }
 components:
   schemas:
+    CaseDocuments:
+      type: object
+      required: [caseId, caseNumber, caption, lastEntry, lastEntered, documents]
+      properties:
+        caseId: { type: string }
+        caseNumber: { type: string }
+        caption: { type: string, description: The text "Sealed case" when the case is sealed }
+        lastEntry: { type: integer, description: The last visible docket entry's number, or 0 }
+        lastEntered: { type: string, description: The day it was entered, or empty }
+        documents:
+          type: array
+          items:
+            type: object
+            required: [id, title, kind, date, mediaType, confidential, href]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              kind: { type: string, enum: [order, form, filing] }
+              entry: { type: integer, description: The docket entry. A signed order has none until the clerk enters it }
+              date: { type: string, format: date }
+              mediaType: { type: string }
+              confidential: { type: boolean }
+              href: { type: string, description: 'An API path, from /api/v1' }
     Tile:
       type: object
       required: [title, at, icon]
@@ -320,6 +587,7 @@ components:
         statusLabel: { type: string }
         caseNumber: { type: string }
         caseCaption: { type: string }
+        case: { type: object, description: 'The case at the bench, in the detail only: its parties, facts, open deadlines, other hearings, orders, and latest docket entries, without the fields the user''s roles hide on a case' }
     Case:
       type: object
       required: [id, caseNumber, caption, state, revision, definitionVersion, confidential, sealed, docket, parties, deadlines, hearings, orders, fees]
@@ -338,6 +606,39 @@ components:
         hearings: { type: array, items: { $ref: '#/components/schemas/Hearing' } }
         orders: { type: array, items: {} }
         fees: { type: array, items: {} }
+        relatedCases: { type: array, description: Other visible cases of the present parties, items: {} }
+        overdueDeadlines: { type: array, items: {} }
+        hearingsWithoutOutcome: { type: array, description: Past hearings still without an outcome, items: {} }
+        nextHearing: { type: array, maxItems: 1, items: {} }
+        flags: { type: array, maxItems: 3, description: The latest flags, items: {} }
+        charges: { type: array, description: Criminal cases, items: {} }
+        sentences: { type: array, description: Criminal cases, items: {} }
+        excludedTime: { type: array, description: Criminal cases, items: {} }
+        standingOrders: { type: array, description: 'Since 1.3, criminal, family, and probate cases: warrants, bonds, protection orders, and letters, those in effect first', items: {} }
+        warrants: { type: array, description: 'Since 1.3: the warrants in effect', items: {} }
+        sameName: { type: array, description: 'Since 1.3, for court staff: other cases with a different party record of the same name', items: {} }
+        unservedOrders: { type: array, description: 'Since 1.3: protection orders in effect with no service recorded', items: {} }
+        beforeClosing: { type: array, description: 'Since 1.3: what is still open in the case, each with kind, what, and date', items: {} }
+        service: { type: array, description: Civil cases, items: {} }
+        judgments: { type: array, description: Civil cases, items: {} }
+        writs: { type: array, description: Civil cases, items: {} }
+        appointments: { type: array, description: Guardianship and conservatorship cases, items: {} }
+    DeadlineCase:
+      type: object
+      required: [id, caption, caseNumber, practice, ruleLabel, due, responsible, open, group, list, overdue, confidential]
+      properties:
+        id: { type: string }
+        caption: { type: string }
+        caseNumber: { type: string }
+        practice: { type: string }
+        ruleLabel: { type: string }
+        due: { type: string, format: date }
+        responsible: { type: string }
+        open: { type: integer, description: Open deadlines of the case }
+        group: { type: string }
+        list: { enum: [overdue, week, month, later] }
+        overdue: { type: boolean }
+        confidential: { type: boolean }
     Change:
       type: object
       required: [at, user, what]
@@ -375,12 +676,38 @@ components:
       required: [week, items]
       properties:
         week: { type: string, format: date }
+        month: { type: string, description: 'Since 1.3, with ?month=: YYYY-MM' }
         items: { type: array, items: { $ref: '#/components/schemas/Hearing' } }
     Unread:
       type: object
       required: [count]
       properties:
         count: { type: integer }
+    PartyList:
+      type: object
+      required: [id, label, count]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        icon: { type: string }
+        count: { type: integer }
+    PartySummary:
+      type: object
+      required: [id, name, caseCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        caseCount: { type: integer, description: Cases this viewer may see }
+        latestCase: { type: string }
+    Concern:
+      type: object
+      required: [code, text]
+      properties:
+        code: { type: string }
+        text: { type: string }
+        reason: { type: string, description: Why a reviewer cleared it }
+        by: { type: string }
+        at: { type: string, format: date-time }
     Party:
       type: object
       required: [id, name, caseCount, cases]
@@ -403,6 +730,9 @@ components:
         confidential: { type: boolean }
         reviewState: { type: string }
         issueState: { type: string }
+        paused: { type: boolean, description: Set aside by this user, who alone sees it }
+        pausedUntil: { type: string, format: date }
+        pauseReason: { type: string }
     TaskDetail:
       type: object
       required: [id, title, status, items, receipt, receivedAt, history, assignee, reviewLabel]
@@ -411,6 +741,9 @@ components:
         title: { type: string }
         status: { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/Item' } }
+        concerns: { type: array, description: 'Since 1.3: what a filed form shows its reviewer, not yet cleared', items: { $ref: '#/components/schemas/Concern' } }
+        clearedConcerns: { type: array, items: { $ref: '#/components/schemas/Concern' } }
+        hasConcerns: { type: boolean }
         receipt: { type: string }
         receivedAt: { type: string, format: date-time }
         history: { type: array, items: {} }
@@ -440,3 +773,109 @@ components:
         icon: { type: string }
         kindLabel: { type: string }
         caseId: { type: string }
+    Option:
+      type: object
+      description: One choice of a form; held is true for what the record has now.
+      required: [id, label, held]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        held: { type: boolean }
+        group: { type: string }
+    Options: { type: array, items: { $ref: '#/components/schemas/Option' } }
+    AdminChange:
+      type: object
+      required: [at, user, what]
+      properties:
+        at: { type: string, format: date-time }
+        user: { type: string }
+        what: { type: string }
+    AdminOptions:
+      type: object
+      required: [issuer, roleOptions, groupOptions, userOptions, permissionOptions]
+      properties:
+        issuer: { type: string }
+        roleOptions: { $ref: '#/components/schemas/Options' }
+        groupOptions: { $ref: '#/components/schemas/Options' }
+        userOptions: { $ref: '#/components/schemas/Options' }
+        permissionOptions: { $ref: '#/components/schemas/Options' }
+    AdminRow:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        title: { type: string }
+        roleLabel: { type: string }
+        status: { enum: [active, disabled] }
+        disabled: { type: boolean }
+        kind: { enum: [staff, external] }
+        roles: { type: string }
+        members: { type: integer }
+        description: { type: string }
+        users: { type: integer }
+        custom: { type: boolean }
+        builtIn: { type: boolean }
+    AdminUser:
+      type: object
+      required: [id, displayName, initials, roleTitle, email, kind, status, issuer, subject, revision, role, roles, groups, permissions, changes, roleOptions, groupOptions, permissionOptions]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        initials: { type: string }
+        roleTitle: { type: string }
+        email: { type: string }
+        kind: { enum: [staff, external] }
+        status: { enum: [active, disabled] }
+        created: { type: string, format: date-time }
+        issuer: { type: string }
+        subject: { type: string }
+        revision: { type: integer }
+        role: { type: string, description: The user's own role. }
+        roles: { type: array, items: {}, description: Every role held and where it comes from. }
+        groups: { type: array, items: {} }
+        permissions: { type: string }
+        views: { type: string }
+        changes: { type: array, items: { $ref: '#/components/schemas/AdminChange' } }
+        roleOptions: { $ref: '#/components/schemas/Options' }
+        groupOptions: { $ref: '#/components/schemas/Options' }
+        permissionOptions: { $ref: '#/components/schemas/Options' }
+    AdminGroup:
+      type: object
+      required: [id, name, description, revision, roles, members, memberCount, changes, roleOptions, userOptions]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        created: { type: string, format: date-time }
+        revision: { type: integer }
+        roles: { type: string }
+        members: { type: array, items: {} }
+        memberCount: { type: integer }
+        changes: { type: array, items: { $ref: '#/components/schemas/AdminChange' } }
+        roleOptions: { $ref: '#/components/schemas/Options' }
+        userOptions: { $ref: '#/components/schemas/Options' }
+    AdminRole:
+      type: object
+      required: [id, label, description, revision, custom, builtIn, startView, commands, records, users, groups, changes, viewOptions, startOptions, tileOptions, commandOptions, rightOptions, permissionOptions]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        description: { type: string }
+        revision: { type: integer, description: 0 for a built-in role. }
+        custom: { type: boolean }
+        builtIn: { type: boolean }
+        startView: { type: string }
+        views: { type: string }
+        permissions: { type: string }
+        commands: { type: array, items: {} }
+        records: { type: array, items: {} }
+        users: { type: array, items: {} }
+        groups: { type: array, items: {} }
+        changes: { type: array, items: { $ref: '#/components/schemas/AdminChange' } }
+        viewOptions: { $ref: '#/components/schemas/Options' }
+        startOptions: { $ref: '#/components/schemas/Options' }
+        tileOptions: { $ref: '#/components/schemas/Options' }
+        commandOptions: { $ref: '#/components/schemas/Options' }
+        rightOptions: { $ref: '#/components/schemas/Options' }
+        permissionOptions: { $ref: '#/components/schemas/Options' }

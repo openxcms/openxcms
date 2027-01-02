@@ -3,6 +3,7 @@ package uigen
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -36,6 +37,9 @@ var Actions = map[string]bool{
 	"settings": true, "shortcuts": true, "about": true,
 	"toggleTheme": true, // switches between the light and dark themes, remembered by the browser
 	"history":     true, // opens the current view's record history
+	"nextItem":    true, // opens the next record of the current view's list
+	"goToSection": true, // moves to the section bar of the record shown
+	"openWindow":  true, // opens the record shown in a window of its own
 }
 
 // Tones are the semantic colors a badge, flag, or status item may use.
@@ -204,25 +208,49 @@ func (c *checker) dialog(path string, d *Dialog, cmd Command) {
 		if f.Type != "recipients" && f.Lookup != nil {
 			c.fail(fp+".lookup", "is only for recipients fields")
 		}
-		if f.Type != "choice" && (f.Options != nil || f.OptionsFrom != nil) {
+		if f.Type != "choice" && f.Options != nil || f.Type != "choice" && f.Type != "checks" && f.OptionsFrom != nil {
 			c.fail(fp+".options", "are only for choice fields")
+		}
+		if v := f.ValueFrom; v != nil {
+			if !slices.Contains([]string{"text", "textarea", "hidden"}, f.Type) {
+				c.fail(fp+".valueFrom", "is only for text, textarea, and hidden fields")
+			}
+			if (v.Pane == "") == (v.Source == "") || v.Field == "" {
+				c.fail(fp+".valueFrom", "needs field, and either pane or source")
+			}
+			if v.Source != "" {
+				c.apiPath(fp+".valueFrom.source", v.Source, nil)
+			}
+		}
+		if o := f.OptionsFrom; o != nil {
+			if (o.Pane == "") == (o.Source == "") || o.Rows == "" || o.Value == "" || o.Label == "" || o.Empty == "" {
+				c.fail(fp+".optionsFrom", "needs pane, rows, value, label, and empty")
+			}
+			if o.Source != "" {
+				c.apiPath(fp+".optionsFrom.source", o.Source, nil)
+			}
+			if o.Group != "" && f.Type != "checks" {
+				c.fail(fp+".optionsFrom.group", "is only for checks fields")
+			}
 		}
 		switch f.Type {
 		case "textarea", "text", "date":
 		case "choice":
-			switch {
-			case (len(f.Options) > 0) == (f.OptionsFrom != nil):
+			if (len(f.Options) > 0) == (f.OptionsFrom != nil) {
 				c.fail(fp, "a choice field needs either options or optionsFrom")
-			case f.OptionsFrom != nil:
-				o := f.OptionsFrom
-				if o.Pane == "" || o.Rows == "" || o.Value == "" || o.Label == "" || o.Empty == "" {
-					c.fail(fp+".optionsFrom", "needs pane, rows, value, label, and empty")
-				}
 			}
 			for j, o := range f.Options {
 				if o.Value == "" || o.Label == "" {
 					c.fail(fmt.Sprintf("%s.options[%d]", fp, j), "needs a value and a label")
 				}
+			}
+		case "checks":
+			if f.OptionsFrom == nil {
+				c.fail(fp+".optionsFrom", "is required for a checks field")
+			}
+		case "hidden":
+			if f.ValueFrom == nil {
+				c.fail(fp+".valueFrom", "is required for a hidden field")
 			}
 		case "recipients":
 			if f.Lookup == nil {
@@ -231,7 +259,7 @@ func (c *checker) dialog(path string, d *Dialog, cmd Command) {
 				c.lookup(fp+".lookup", f.Lookup)
 			}
 		default:
-			c.fail(fp+".type", "must be text, textarea, recipients, date, or choice, got %q", f.Type)
+			c.fail(fp+".type", "must be text, textarea, recipients, date, choice, checks, or hidden, got %q", f.Type)
 		}
 	}
 }
@@ -248,7 +276,10 @@ func (c *checker) formLink(path string, cmd Command) {
 	if !reHref.MatchString(f.Href) || strings.ContainsAny(f.Href, "#?") {
 		c.fail(path+".href", "must be the forms page as a relative path, a site path, or an https:// address, got %q", f.Href)
 	}
-	if !rePacketCode.MatchString(f.Packet) {
+	if f.Packet == "" && len(f.Values) == 0 {
+		c.fail(path, "needs a packet, or the values the page opens with")
+	}
+	if f.Packet != "" && !rePacketCode.MatchString(f.Packet) {
 		c.fail(path+".packet", "must be a packet code such as GC-ACCOUNT-PACKET, got %q", f.Packet)
 	}
 	for k, v := range f.Values {
@@ -516,9 +547,24 @@ func (c *checker) commands() {
 		if d := cmd.Dialog; d != nil {
 			c.dialog(p+".dialog", d, cmd)
 		}
+		if e := cmd.Each; e != nil {
+			switch {
+			case cmd.API == "" || cmd.Dialog == nil && cmd.Confirm == "":
+				c.fail(p+".each", "needs an api command that asks first, with a dialog or confirm")
+			case cmd.EnabledWhen != nil:
+				c.fail(p+".each", "takes the place of enabledWhen: the command needs a row that meets it")
+			case !paneIDs[e.Pane]:
+				c.fail(p+".each.pane", "no view has a pane %q", e.Pane)
+			}
+			if e.Field != "" {
+				c.fieldPath(p+".each.field", e.Field)
+			}
+		}
 		if w := cmd.EnabledWhen; w != nil {
 			if !paneIDs[w.Pane] {
 				c.fail(p+".enabledWhen.pane", "no view has a pane %q", w.Pane)
+			} else if !selects(c.s, w.Pane) {
+				c.fail(p+".enabledWhen.pane", "%q selects no record; name the list beside it, whose open record is asked too", w.Pane)
 			}
 			if w.Field != "" {
 				c.fieldPath(p+".enabledWhen.field", w.Field)
@@ -832,6 +878,9 @@ func (c *checker) pane(pp string, p Pane) {
 			return
 		}
 		c.fieldPath(pp+".calendar.start", g.Start)
+		if g.Color != "" {
+			c.fieldPath(pp+".calendar.color", g.Color)
+		}
 		if g.Days < 1 || g.Days > 7 {
 			c.fail(pp+".calendar.days", "must be 1 to 7, got %d", g.Days)
 		}
@@ -923,6 +972,36 @@ func (c *checker) pane(pp string, p Pane) {
 	}
 	if p.Type != "nav" && len(p.Items) > 0 {
 		c.fail(pp+".items", "only nav panes have items")
+	}
+	if p.Skip != "" {
+		if p.Type != "list" {
+			c.fail(pp+".skip", "only list panes have a row to skip")
+		}
+		c.fieldPath(pp+".skip", p.Skip)
+	}
+	if p.Type != "detail" && (p.SectionBar || len(p.Attention) > 0) {
+		c.fail(pp, "only detail panes have a sectionBar or attention")
+	}
+	for i, a := range p.Attention {
+		ap := fmt.Sprintf("%s.attention[%d]", pp, i)
+		if (a.Rows == "") == (a.When == "") {
+			c.fail(ap, "needs rows or when, not both")
+		}
+		if a.Rows != "" {
+			c.fieldPath(ap+".rows", a.Rows)
+		}
+		if a.When != "" {
+			c.fieldPath(ap+".when", a.When)
+		}
+		if a.Text == "" {
+			c.fail(ap+".text", "is required")
+		}
+		c.binding(ap+".text", a.Text)
+		c.icon(ap+".icon", a.Icon)
+		c.tone(ap+".tone", a.Tone)
+		if len(a.Open) > 0 {
+			c.opens(ap+".open", a.Open)
+		}
 	}
 	if p.Type != "report" && len(p.Reports) > 0 {
 		c.fail(pp+".reports", "only report panes have reports")
@@ -1033,6 +1112,12 @@ func (c *checker) section(sp string, s Section) {
 	if s.Title == "" {
 		c.fail(sp+".title", "is required")
 	}
+	if s.HideEmpty && s.Rows == "" && s.Items == "" {
+		c.fail(sp+".hideEmpty", "is for a table, timeline, or thread")
+	}
+	if s.Filter != "" && s.Type != "table" {
+		c.fail(sp+".filter", "is for a table")
+	}
 	switch s.Type {
 	case "fields":
 		if len(s.Fields) == 0 {
@@ -1131,4 +1216,16 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// selects tells whether some view's pane of this ID has rows to select.
+func selects(s *Spec, id string) bool {
+	for _, v := range s.Views {
+		for _, p := range v.Panes {
+			if p.ID == id && p.Type != "detail" {
+				return true
+			}
+		}
+	}
+	return false
 }

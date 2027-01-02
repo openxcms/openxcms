@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Workspace case list queries
-  version: 1.2.0
+  version: 1.3.0
 paths:
   /api/v1/case-lists:
     get:
@@ -57,6 +57,9 @@ paths:
                     assignmentState: { type: string, enum: [ready], description: Clerk may assign a judge to this case }
                     stateLabel: { type: string }
                     confidential: { type: boolean }
+                    hasWarrant: { type: boolean, description: 'Since 1.3, for court staff: a warrant is in effect' }
+                    hasBond: { type: boolean, description: 'Since 1.3, for court staff: a bond is in effect' }
+                    hasProtectionOrder: { type: boolean, description: 'Since 1.3, for court staff: a protection order is in effect' }
         '400': { description: Malformed filing date }
         '403': { description: View or requested filter field outside the caller's role }
         '404': { description: Unknown case list }

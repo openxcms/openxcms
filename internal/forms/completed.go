@@ -29,10 +29,14 @@ type Completed struct {
 type Signature struct {
 	UserID string `json:"userId"`
 	Name   string `json:"name"`
-	Date   string `json:"date"` // YYYY-MM-DD, the court's date
-	Time   string `json:"time"` // such as 10:02 AM PDT
-	At     string `json:"at"`   // the instant, RFC 3339
+	Date   string `json:"date"`            // YYYY-MM-DD, the court's date
+	Time   string `json:"time"`            // such as 10:02 AM PDT
+	At     string `json:"at"`              // the instant, RFC 3339
+	Stamp  string `json:"stamp,omitempty"` // the ruling stamped on the order, such as granted
 }
+
+// StampLabels are the rulings a judicial officer may stamp on an order.
+var StampLabels = map[string]string{"granted": "Granted", "granted_in_part": "Granted in part", "denied": "Denied"}
 
 func ReadCompleted(data []byte) (Completed, error) {
 	var d Completed
@@ -48,7 +52,7 @@ func ReadCompleted(data []byte) (Completed, error) {
 		len(d.TransactionID) > 64 || strings.ContainsFunc(d.TransactionID, unicode.IsControl) {
 		return d, errors.New("incomplete .form document")
 	}
-	if s := d.Signature; s != nil && (strings.TrimSpace(s.Name) == "" || s.UserID == "" || s.Date == "" || s.At == "") {
+	if s := d.Signature; s != nil && (strings.TrimSpace(s.Name) == "" || s.UserID == "" || s.Date == "" || s.At == "" || s.Stamp != "" && StampLabels[s.Stamp] == "") {
 		return d, errors.New("incomplete signature")
 	}
 	return d, nil
@@ -166,16 +170,27 @@ func checkAttachments(as []Attachment) []FieldError {
 func CleanFileName(name string) string {
 	name = strings.TrimSpace(path.Base(strings.ReplaceAll(name, `\`, "/")))
 	name = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) { // the latter can hide a file's real ending
 			return -1
 		}
 		return r
 	}, name)
-	if name == "" || name == "." || name == "/" {
+	if name == "" || name == "." || name == ".." || name == "/" {
 		name = "attachment.pdf"
 	}
 	if utf8.RuneCountInString(name) > MaxAttachmentTitle {
 		name = string([]rune(name)[:MaxAttachmentTitle])
 	}
 	return name
+}
+
+// Texts are the document's answers that are plain text, by field.
+func Texts(values map[string]Value) map[string]string {
+	out := make(map[string]string, len(values))
+	for k, v := range values {
+		if v.List == nil {
+			out[k] = v.Text
+		}
+	}
+	return out
 }

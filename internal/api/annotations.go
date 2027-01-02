@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"openxcms/internal/access"
 	"slices"
 	"strings"
 	"time"
@@ -25,7 +26,7 @@ import (
 // who may see the record. Records the stand-in holds keep their notes there.
 
 // annotationCommands are written to the annotation database, not queued.
-var annotationCommands = map[string]bool{"note.add": true, "note.flag": true, "annotation.set": true, "bookmark.set": true}
+var annotationCommands = map[string]bool{"note.add": true, "note.flag": true, "annotation.set": true, "bookmark.set": true, "task.pause": true, "task.resume": true, "concern.clear": true}
 
 // annotationNamespace derives a note's ID from its author and request ID.
 var annotationNamespace = uuid.MustParse("5d0e8f3a-7c21-4b96-a4e8-2f6c9d1b3e57")
@@ -77,7 +78,8 @@ func (s *Server) recordOf(ctx context.Context, v viewer, table, id string) (ref 
 	case "court_case":
 		c, err := pgx.CollectExactlyOneRow(mustQuery(db.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id = $4 AND `+visibleCases, append(v.args(), row)...)), scanCase)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ref, s.exists(ctx, `SELECT EXISTS (SELECT 1 FROM court_case WHERE case_id = $1)`, row), nil
+			found, err := s.exists(ctx, `SELECT EXISTS (SELECT 1 FROM court_case WHERE case_id = $1)`, row)
+			return ref, found, err
 		} else if err != nil {
 			return ref, false, err
 		}
@@ -89,7 +91,8 @@ func (s *Server) recordOf(ctx context.Context, v viewer, table, id string) (ref 
 			LEFT JOIN party_name_current pn ON pn.party_id = p.party_id AND pn.name_type = 'legal' AND upper_inf(pn.valid_during)
 			WHERE p.party_id = $4 AND `+visibleCases+` ORDER BY c.opened_at DESC LIMIT 1`, append(v.args(), row)...).Scan(&name, &caseID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ref, s.exists(ctx, `SELECT EXISTS (SELECT 1 FROM case_participation WHERE party_id = $1)`, row), nil
+			found, err := s.exists(ctx, `SELECT EXISTS (SELECT 1 FROM case_participation WHERE party_id = $1)`, row)
+			return ref, found, err
 		} else if err != nil {
 			return ref, false, err
 		}
@@ -98,7 +101,8 @@ func (s *Server) recordOf(ctx context.Context, v viewer, table, id string) (ref 
 		var caption string
 		err := db.QueryRow(ctx, `SELECT f.caption FROM filing f WHERE f.filing_id = $4 AND `+visibleFilings, append(v.args(), row)...).Scan(&caption)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ref, s.exists(ctx, `SELECT EXISTS (SELECT 1 FROM filing WHERE filing_id = $1)`, row), nil
+			found, err := s.exists(ctx, `SELECT EXISTS (SELECT 1 FROM filing WHERE filing_id = $1)`, row)
+			return ref, found, err
 		} else if err != nil {
 			return ref, false, err
 		}
@@ -124,10 +128,8 @@ func (s *Server) recordOf(ctx context.Context, v viewer, table, id string) (ref 
 	return ref, true, nil
 }
 
-func (s *Server) exists(ctx context.Context, q string, arg any) bool {
-	var ok bool
-	_ = s.cfg.Replica.Pool.QueryRow(ctx, q, arg).Scan(&ok)
-	return ok
+func (s *Server) exists(ctx context.Context, q string, arg any) (ok bool, err error) {
+	return ok, s.cfg.Replica.Pool.QueryRow(ctx, q, arg).Scan(&ok)
 }
 
 // visible: the viewer may see the record found.
@@ -153,6 +155,9 @@ func annotationTarget(c wireCommand) (table, id string, in map[string]any) {
 	id = c.Target["list"]
 	if c.Type == "bookmark.set" {
 		id, _ = in["row"].(string)
+	}
+	if c.Type == "task.pause" || c.Type == "task.resume" || c.Type == "concern.clear" {
+		table = "task"
 	}
 	return table, id, in
 }
@@ -220,6 +225,20 @@ func (s *Server) writeAnnotation(ctx context.Context, v viewer, c wireCommand, r
 	}
 	notify := map[string]any{"table": ref.table, "id": ref.ID, "user": v.ID, "kind": c.Type, "note": id}
 	switch c.Type {
+	case "task.pause", "task.resume":
+		if ref.table != "task" || !ref.visible() {
+			return "Only a task you can see can be set aside.", nil
+		}
+		if why, err := s.pauseTask(ctx, tx, v, c.Type == "task.pause", ref.row, in, id); why != "" || err != nil {
+			return why, err
+		}
+	case "concern.clear":
+		if ref.table != "task" || !ref.visible() {
+			return "Only a filing you can see can be reviewed.", nil
+		}
+		if why, err := s.clearConcern(ctx, tx, v, ref.row, in, id); why != "" || err != nil {
+			return why, err
+		}
 	case "note.add", "note.flag":
 		text, _ := in["text"].(string)
 		text = strings.TrimSpace(text)
@@ -259,7 +278,9 @@ func (s *Server) writeAnnotation(ctx context.Context, v viewer, c wireCommand, r
 		if !ref.visible() {
 			return "Annotations can be added to a known case or party.", nil
 		}
-		if !s.permitted(ctx, v.ID, "annotate") {
+		if ok, err := s.permitted(ctx, v.ID, "annotate"); err != nil {
+			return "", err
+		} else if !ok {
 			return "You do not have the right to annotate.", nil
 		}
 		list, _ := in["changes"].([]any)
@@ -352,7 +373,14 @@ func (s *Server) recipients(ctx context.Context, raw any) ([]recipient, string, 
 		r.Kind, _ = m["kind"].(string)
 		r.ID, _ = m["id"].(string)
 		q := map[string]string{"user": `SELECT EXISTS (SELECT 1 FROM app_user WHERE user_id::text = $1)`, "group": `SELECT EXISTS (SELECT 1 FROM app_group WHERE group_id::text = $1)`}[r.Kind]
-		if q == "" || !s.exists(ctx, q, r.ID) {
+		known := false
+		if q != "" {
+			var err error
+			if known, err = s.exists(ctx, q, r.ID); err != nil {
+				return nil, "", err
+			}
+		}
+		if !known {
 			return nil, "A recipient is not a known user or group.", nil
 		}
 		if !slices.Contains(out, r) {
@@ -362,20 +390,23 @@ func (s *Server) recipients(ctx context.Context, raw any) ([]recipient, string, 
 	return out, "", nil
 }
 
-func (s *Server) permitted(ctx context.Context, user, permission string) bool {
-	var ok bool
-	_ = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_permission WHERE user_id::text = $1 AND permission = $2)`, user, permission).Scan(&ok)
-	return ok
+func (s *Server) permitted(ctx context.Context, user, permission string) (ok bool, err error) {
+	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_permission WHERE user_id::text = $1 AND permission = $2)`, user, permission).Scan(&ok)
+	if err != nil || ok {
+		return ok, err
+	}
+	held, err := access.Of(ctx, s.cfg.Replica.Pool, user) // a role may grant it too
+	return err == nil && held.Role.HasPermission(permission), err
 }
 
 // userNames maps user IDs to display names, and group IDs to group names.
-func (s *Server) userNames(ctx context.Context) map[string]string {
+func (s *Server) userNames(ctx context.Context) (map[string]string, error) {
 	out := map[string]string{}
 	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT user_id::text, display_name FROM app_user UNION ALL SELECT group_id::text, name FROM app_group`)
 	if err != nil {
-		return out
+		return nil, err
 	}
-	_ = forRows(rows, func(r pgx.Rows) error {
+	err = forRows(rows, func(r pgx.Rows) error {
 		var id, name string
 		if err := r.Scan(&id, &name); err != nil {
 			return err
@@ -383,17 +414,16 @@ func (s *Server) userNames(ctx context.Context) map[string]string {
 		out[id] = name
 		return nil
 	})
-	return out
+	return out, err
 }
 
 // groupsOf lists the groups a user belongs to.
-func (s *Server) groupsOf(ctx context.Context, user string) []string {
+func (s *Server) groupsOf(ctx context.Context, user string) ([]string, error) {
 	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT group_id::text FROM user_group WHERE user_id::text = $1`, user)
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	out, _ := pgx.CollectRows(rows, pgx.RowTo[string])
-	return out
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // storedNote is a note or flag as the annotation database keeps it.
@@ -467,7 +497,10 @@ func (s *Server) recordNotes(ctx context.Context, v viewer, table string, row uu
 	if err != nil || len(ns) == 0 {
 		return out, err
 	}
-	names := s.userNames(ctx)
+	names, err := s.userNames(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var unseen []string
 	for _, n := range ns {
 		out = append(out, threadNote{Author: names[n.User], Text: n.Body, At: n.At, Mine: n.User == v.ID, Tag: n.tag(names)})
@@ -489,12 +522,15 @@ func (s *Server) recordAnnotations(ctx context.Context, table string, row uuid.U
 	if s.cfg.Annotation == nil {
 		return out, nil
 	}
+	names, err := s.userNames(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT DISTINCT ON (column_name) column_name, body, user_id::text, created_at FROM user_note
 		WHERE table_name = $1 AND row_id = $2 AND column_name IS NOT NULL ORDER BY column_name, created_at DESC, note_id`, table, row)
 	if err != nil {
 		return nil, err
 	}
-	names := s.userNames(ctx)
 	err = forRows(rows, func(r pgx.Rows) error {
 		var col, value, user string
 		var at time.Time
@@ -577,26 +613,42 @@ func (s *Server) handleDashboardFlags(w http.ResponseWriter, r *http.Request) {
 			s.readFailed(w, err)
 			return
 		}
-		groups, names := s.groupsOf(ctx, v.ID), s.userNames(ctx)
+		groups, err := s.groupsOf(ctx, v.ID)
+		if err != nil {
+			s.readFailed(w, err)
+			return
+		}
+		names, err := s.userNames(ctx)
+		if err != nil {
+			s.readFailed(w, err)
+			return
+		}
 		for _, n := range ns {
 			if len(mine) == dashboardLimit || !n.notifies(v.ID, groups) {
 				continue
 			}
 			ref, _, err := s.recordOf(ctx, v, n.Table, workspaceID(n.Table, n.Row))
-			if err != nil || !ref.visible() {
+			if err != nil {
+				s.readFailed(w, err)
+				return
+			}
+			if !ref.visible() {
 				continue
 			}
-			seen := n.User == v.ID || s.annotationExists(ctx, `SELECT EXISTS (SELECT 1 FROM user_note_seen WHERE note_id::text = $1 AND user_id::text = $2)`, n.ID, v.ID)
+			seen, err := s.annotationExists(ctx, `SELECT EXISTS (SELECT 1 FROM user_note_seen WHERE note_id::text = $1 AND user_id::text = $2)`, n.ID, v.ID)
+			if err != nil {
+				s.readFailed(w, err)
+				return
+			}
+			seen = seen || n.User == v.ID
 			mine = append(mine, tileItem{Kind: ref.Kind, ID: ref.ID, CaseID: ref.CaseID, Title: ref.Title, Text: preview(n.Body), By: names[n.User], At: n.At, Icon: "flag", Unseen: !seen})
 		}
 	}
 	s.mergeTiles(w, r, mine, dashboardLimit)
 }
 
-func (s *Server) annotationExists(ctx context.Context, q string, args ...any) bool {
-	var ok bool
-	_ = s.cfg.Annotation.Pool.QueryRow(ctx, q, args...).Scan(&ok)
-	return ok
+func (s *Server) annotationExists(ctx context.Context, q string, args ...any) (ok bool, err error) {
+	return ok, s.cfg.Annotation.Pool.QueryRow(ctx, q, args...).Scan(&ok)
 }
 
 // fieldLabels name the annotatable fields in the dashboard's words.
@@ -614,13 +666,17 @@ func (s *Server) handleDashboardAnnotations(w http.ResponseWriter, r *http.Reque
 	}
 	mine := []tileItem{}
 	if s.cfg.Annotation != nil && v.staff() {
+		names, err := s.userNames(ctx)
+		if err != nil {
+			s.readFailed(w, err)
+			return
+		}
 		rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT table_name, row_id::text, column_name, body, user_id::text, created_at FROM user_note
 			WHERE column_name IS NOT NULL ORDER BY created_at DESC LIMIT 200`)
 		if err != nil {
 			s.readFailed(w, err)
 			return
 		}
-		names := s.userNames(ctx)
 		type ann struct {
 			table, row, col, value, user string
 			at                           time.Time
@@ -643,7 +699,11 @@ func (s *Server) handleDashboardAnnotations(w http.ResponseWriter, r *http.Reque
 				break
 			}
 			ref, _, err := s.recordOf(ctx, v, a.table, a.row)
-			if err != nil || !ref.visible() {
+			if err != nil {
+				s.readFailed(w, err)
+				return
+			}
+			if !ref.visible() {
 				continue
 			}
 			what := "Annotated " + fieldLabels[a.col] + ": " + preview(a.value)
@@ -699,7 +759,11 @@ func (s *Server) handleBookmarks(w http.ResponseWriter, r *http.Request) {
 		for _, b := range bms {
 			id := workspaceID(b.table, b.row)
 			ref, _, err := s.recordOf(ctx, v, b.table, id)
-			if err != nil || !ref.visible() {
+			if err != nil {
+				s.readFailed(w, err)
+				return
+			}
+			if !ref.visible() {
 				continue
 			}
 			all = append(all, tileItem{Kind: ref.Kind, ID: ref.ID, CaseID: ref.CaseID, Title: ref.Title, At: b.at, Icon: ref.Icon,
@@ -744,12 +808,21 @@ func (s *Server) handleNotices(w http.ResponseWriter, r *http.Request) {
 			s.readFailed(w, err)
 			return
 		}
-		groups := s.groupsOf(ctx, v.ID)
+		groups, err := s.groupsOf(ctx, v.ID)
+		if err != nil {
+			s.readFailed(w, err)
+			return
+		}
 		for _, n := range ns {
 			if !n.notifies(v.ID, groups) {
 				continue
 			}
-			if ref, _, err := s.recordOf(ctx, v, n.Table, workspaceID(n.Table, n.Row)); err == nil && ref.visible() {
+			ref, _, err := s.recordOf(ctx, v, n.Table, workspaceID(n.Table, n.Row))
+			if err != nil {
+				s.readFailed(w, err)
+				return
+			}
+			if ref.visible() {
 				out.Count++
 			}
 		}
@@ -804,6 +877,10 @@ func (s *Server) listenAnnotationsOnce(ctx context.Context) error {
 }
 
 func (s *Server) publishAnnotation(ctx context.Context, table, id, author, kind, noteID string) {
+	if kind == "task.pause" || kind == "task.resume" { // so is what they set aside
+		s.hub.pushChange(author, "", "", []string{"/api/v1/queues", rowPath(table, id)})
+		return
+	}
 	if kind == "bookmark.set" { // a bookmark is its author's alone
 		s.hub.pushChange(author, "", "", []string{"/api/v1/bookmarks"})
 		return
@@ -815,7 +892,11 @@ func (s *Server) publishAnnotation(ctx context.Context, table, id, author, kind,
 			note = &ns[0]
 		}
 	}
-	names := s.userNames(ctx)
+	names, err := s.userNames(ctx)
+	if err != nil {
+		s.cfg.Log.Warn("live updates: names not read", "error", err)
+		note = nil // the change is still pushed, without a notice from nobody
+	}
 	paths := []string{rowPath(table, id), "/api/v1/notices", "/api/v1/dashboard/flags", "/api/v1/dashboard/annotations", "/api/v1/dashboard/changes",
 		"/api/v1/conversations", "/api/v1/conversations/notes"}
 	if table == "court_case" || table == "party" {
@@ -831,7 +912,10 @@ func (s *Server) publishAnnotation(ctx context.Context, table, id, author, kind,
 			continue
 		}
 		s.hub.pushChange(user, table+"/"+id, "", paths)
-		if note != nil && user != author && note.notifies(user, s.groupsOf(ctx, user)) {
+		if note == nil || user == author {
+			continue
+		}
+		if groups, err := s.groupsOf(ctx, user); err == nil && note.notifies(user, groups) {
 			what := names[author] + " added a note to " + ref.Title
 			if note.Flag {
 				what = names[author] + " flagged " + ref.Title + ": " + preview(note.Body)

@@ -165,8 +165,10 @@ func (d Dir) Lookup(_ context.Context, owner, id string) (Upload, error) {
 		return Upload{}, ErrNotFound
 	}
 	b, err := os.ReadFile(filepath.Join(d.stagingPath(id), "upload.json"))
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return Upload{}, ErrNotFound
+	} else if err != nil {
+		return Upload{}, err // the disk's trouble, not a file the user must send again
 	}
 	var u Upload
 	if json.Unmarshal(b, &u) != nil || u.Owner != owner || d.now().Sub(u.At) > UploadTTL {
@@ -184,8 +186,10 @@ func (d Dir) Claim(ctx context.Context, owner, id, sha string) (Upload, Ref, err
 		return Upload{}, "", ErrMismatch
 	}
 	data, err := os.ReadFile(filepath.Join(d.stagingPath(id), "data"))
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return Upload{}, "", ErrNotFound
+	} else if err != nil {
+		return Upload{}, "", err
 	}
 	ref, err := d.Put(ctx, data)
 	if err != nil {

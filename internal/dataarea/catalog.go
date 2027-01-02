@@ -73,7 +73,7 @@ func catalogs(spec, es string) (map[string]*Catalog, error) {
 	if err = json.Unmarshal(raw, &tr); err != nil {
 		return nil, err
 	}
-	queries, err := reportQueries()
+	queries, err := ReportQueries()
 	if err != nil {
 		return nil, err
 	}

@@ -111,9 +111,9 @@ var (
 
 // UseCases are this package's use cases.
 func UseCases() []engine.UseCase {
-	return []engine.UseCase{FileCounts{}, AmendCharge{}, RecordPlea{}, RecordDisposition{}, RecordSentence{}, CheckResolved{}, PayCitation{},
+	return append(releaseUseCases(), []engine.UseCase{FileCounts{}, AmendCharge{}, RecordPlea{}, RecordDisposition{}, RecordSentence{}, CheckResolved{}, PayCitation{},
 		FileCountsV2{}, RecordArrest{}, RecordSentenceV2{}, CheckResolvedV2{},
-		ExcludeTime{}, EndExcludedTime{}, VoidExcludedTime{}}
+		ExcludeTime{}, EndExcludedTime{}, VoidExcludedTime{}}...)
 }
 
 // Counts returns a case's counts by defendant, then number.

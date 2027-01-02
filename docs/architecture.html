@@ -299,6 +299,8 @@
 <tbody>
 <tr><td><code>cmd/api</code></td><td>Authenticates, reads replicas, enqueues commands, writes annotation databases.</td></tr>
 <tr><td><code>cmd/reader</code></td><td>Read-only service for attorneys, limited to their appearances, over the reader replica.</td></tr>
+<tr><td><code>internal/bench</code></td><td>The judges' own notes, work, and orders to sign, in a database of their own that the API serves. <a href="judges-bench.md">The judges' bench</a></td></tr>
+<tr><td><code>cmd/counsel</code></td><td>The attorney offices' own system, over an annotation database they share or have to themselves. <a href="attorney-offices.md">Attorney offices</a></td></tr>
 <tr><td><code>cmd/processor</code></td><td>Claims commands and commits them to the primary.</td></tr>
 <tr><td><code>cmd/delivery</code></td><td>Sends outgoing messages from the queue database.</td></tr>
 <tr><td><code>cmd/uigen</code>, <code>cmd/formgen</code>, <code>cmd/portalgen</code></td><td>Generate the workspace, court forms, and public portal.</td></tr>

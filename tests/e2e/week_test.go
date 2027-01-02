@@ -52,6 +52,18 @@ func TestHearingWeekGrid(t *testing.T) {
 		t.Errorf("an item's accessible name lacks its time: %q", aria)
 	}
 	axeScan(t, ctx, "Hearing week", "#view-week")
+	// Without room for the week's columns the hearings are a list by day.
+	resize(t, ctx, 320, 640)
+	run(t, ctx, chromedp.Evaluate(`document.querySelector('#view-week .pane-back:not([hidden]) button')?.click()`, nil))
+	eventually(t, ctx, "the week as a list", `document.querySelectorAll('#pane-week-list.current .cal-item').length === 4 && !document.querySelector('#pane-week-list .cal-line') && document.querySelectorAll('#pane-week-list .cal-day').length === 1`, 3*time.Second)
+	var cut []string
+	run(t, ctx, chromedp.Evaluate(outside, &cut))
+	if len(cut) > 0 {
+		t.Errorf("the week's list: %v", cut)
+	}
+	axeScan(t, ctx, "Hearing week as a list", "html")
+	shot(t, ctx, "week-agenda")
+	resize(t, ctx, 1440, 900)
 	// Back to this week.
 	run(t, ctx, clickCommand(`#pane-week-list [data-id="cal-nav-0"]`))
 	eventually(t, ctx, "this week again", fmt.Sprintf(`(%s) !== %q`, title, label), 5*time.Second)

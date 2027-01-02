@@ -60,11 +60,11 @@ func LoadFont(path string) (*Font, error) {
 
 // ParseFont parses a TrueType font (glyf outlines; CFF fonts are refused).
 func ParseFont(data []byte) (*Font, error) {
-	f, err := sfnt.Parse(data)
-	if err != nil {
+	if _, err := tableDir(data); err != nil {
 		return nil, err
 	}
-	if _, err := tableDir(data); err != nil {
+	f, err := sfnt.Parse(data)
+	if err != nil {
 		return nil, err
 	}
 	var buf sfnt.Buffer
@@ -82,7 +82,7 @@ func ParseFont(data []byte) (*Font, error) {
 	ft.ascent = ft.thousandths(int(m.Ascent >> 6))
 	ft.descent = -ft.thousandths(int(m.Descent >> 6))
 	ft.capHeight = ft.thousandths(int(m.CapHeight >> 6))
-	if ft.capHeight == 0 {
+	if ft.capHeight <= 0 { // a font that does not say it
 		ft.capHeight = ft.ascent
 	}
 	b, err := f.Bounds(&buf, ppem, font.HintingNone)

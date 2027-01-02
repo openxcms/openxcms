@@ -26,7 +26,7 @@ func TestCheckLink(t *testing.T) {
 			t.Errorf("checkLink(%q, %q) ok = %v", c.issuer, c.subject, got)
 		}
 	}
-	if len(Handlers()) != 4 {
+	if len(Handlers()) != 13 {
 		t.Error("account commands")
 	}
 }

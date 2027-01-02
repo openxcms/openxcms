@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"openxcms/internal/api"
@@ -74,6 +75,7 @@ func TestEditorDesignsArePrivate(t *testing.T) {
 	if err := dataarea.Mount(mux, st.Pool, auth, "../../ui"); err != nil {
 		t.Fatal(err)
 	}
+	pages := sweepAll(t, mux)
 	call := func(user, path string, body any, want int) []byte {
 		t.Helper()
 		method, b := "GET", []byte(nil)
@@ -85,7 +87,7 @@ func TestEditorDesignsArePrivate(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(&http.Cookie{Name: api.DevCookie, Value: user})
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		pages.ServeHTTP(rec, req)
 		if rec.Code != want || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s %s status %d want %d", method, path, rec.Code, want)
 		}
@@ -112,6 +114,36 @@ func TestEditorDesignsArePrivate(t *testing.T) {
 	call(rosaU, "designs", design(map[string]any{"name": "Other", "sql": "DELETE FROM example_case"}), 400)
 	call(rosaU, "attributes", property, 200)
 	call(danielU, "designs", design(nil), 200)
+
+	// A draft is replaced as its author types, and only they get it back.
+	draft := func(sql string) map[string]any {
+		return map[string]any{"key": "caseload", "body": map[string]any{"base": 0, "template": "caseload", "active": 0, "queries": []any{map[string]any{"name": "Example", "sql": sql}}}}
+	}
+	for user, want := range map[string]int{"": 401, fiscalU: 403} {
+		call(user, "drafts?key=caseload", nil, want)
+		call(user, "drafts", draft("SELECT 1"), want)
+	}
+	call(rosaU, "drafts", draft("SELECT 1"), 200)
+	call(rosaU, "drafts", draft("SELECT id FROM example_case"), 200)
+	for _, bad := range []map[string]any{draft("DELETE FROM example_case"), draft("SELECT " + strings.Repeat("1", 9000)), {"key": "caseload", "body": map[string]any{"queries": []any{}}}, {"key": "", "body": nil}, {"key": "caseload", "body": nil, "owner": danielU}} {
+		call(rosaU, "drafts", bad, 400)
+	}
+	if got := string(call(rosaU, "drafts?key=caseload", nil, 200)); !strings.Contains(got, "SELECT id FROM example_case") {
+		t.Fatalf("draft %s", got)
+	}
+	for user, key := range map[string]string{danielU: "caseload", rosaU: "caseflow"} {
+		if got := string(call(user, "drafts?key="+key, nil, 200)); got != "null" {
+			t.Fatalf("another draft: %s", got)
+		}
+	}
+	call(danielU, "drafts", map[string]any{"key": "caseload", "body": nil}, 200)
+	if got := string(call(rosaU, "drafts?key=caseload", nil, 200)); got == "null" {
+		t.Fatal("someone else removed the draft")
+	}
+	call(rosaU, "drafts", map[string]any{"key": "caseload", "body": nil}, 200)
+	if got := string(call(rosaU, "drafts?key=caseload", nil, 200)); got != "null" {
+		t.Fatalf("draft kept: %s", got)
+	}
 	for user, want := range map[string][2]int{rosaU: {2, 1}, danielU: {1, 0}} {
 		var got struct {
 			Columns    []any

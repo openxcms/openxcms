@@ -161,6 +161,7 @@
       recordHead('case', c.caption, c.number),
       factList([[msg('caseNumber'), c.number], [msg('caseType'), c.type], [msg('status'), c.status], [msg('filedOn'), day(c.filed)],
         [msg('countyLabel'), county(c.county)], [msg('judge'), c.judge]]),
+      ...nextDate(c),
       h('h2', null, msg('parties')),
       table(msg('parties'), [msg('name'), msg('role')], c.parties.map(p => [link('party', p.partyId, p.name), p.role])),
       h('h2', null, msg('hearings')),
@@ -181,6 +182,25 @@
         p.cases.map(c => [nw(link('case', c.caseId, c.number)), c.caption, c.role, c.status, nw(day(c.filed)), nw(county(c.county))]))));
   }
 
+  // calendarFile is a hearing as an iCalendar file, made in the page.
+  function calendarFile(x, number, caption) {
+    const esc = s => String(s || '').replace(/[\\;,]/g, c => '\\' + c).replace(/\r?\n/g, '\\n');
+    const stamp = d => new Date(d).toISOString().replace(/[-:]|\.\d+/g, '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OPEN x CMS//Portal//EN', 'BEGIN:VEVENT', 'UID:' + esc(x.id) + '@' + location.hostname,
+      'DTSTAMP:' + stamp(Date.now()), 'DTSTART:' + stamp(x.start), 'SUMMARY:' + esc(`${x.type} · ${number}`), 'LOCATION:' + esc(x.courtroom),
+      'DESCRIPTION:' + esc(caption), 'END:VEVENT', 'END:VCALENDAR', ''];
+    // A line is at most 75 bytes; the rest goes on, after a space.
+    const fold = l => { const out = ['']; let n = 0; for (const c of l) { const b = new TextEncoder().encode(c).length; if (n + b > 73) { out.push(' '); n = 1; } out[out.length - 1] += c; n += b; } return out.join('\r\n'); };
+    return h('a', { href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(lines.map(fold).join('\r\n')), download: 'court-date.ics', class: 'add-date' }, msg('addToCalendar'));
+  }
+  const upcoming = x => x.status === 'Scheduled' && new Date(x.start) > new Date();
+  function nextDate(c) {
+    const x = c.hearings.filter(upcoming).sort((a, b) => new Date(a.start) - new Date(b.start))[0];
+    if (!x) return [];
+    return [h('section', { class: 'notice next-date', 'aria-labelledby': 'next-date' }, h('h2', { id: 'next-date' }, msg('nextDate')),
+      h('p', null, h('strong', null, when(x.start)), ` · ${x.type} · ${x.courtroom}`), h('p', null, calendarFile(x, c.number, c.caption)), h('p', null, msg('dateMayChange')))];
+  }
+
   async function showHearing(id) {
     const x = await get('hearings/' + encodeURIComponent(id));
     if (!x) return notFound();
@@ -188,7 +208,8 @@
     show(h('article', { class: 'record', 'aria-labelledby': 'record-title' },
       recordHead('hearing', x.type, when(x.start)),
       factList([[msg('dateTime'), when(x.start)], [msg('courtroom'), x.courtroom], [msg('judge'), x.judge], [msg('status'), x.status],
-        [msg('countyLabel'), county(x.county)], [msg('case'), link('case', x.caseId, `${x.caseNumber} · ${x.caseCaption}`)]])));
+        [msg('countyLabel'), county(x.county)], [msg('case'), link('case', x.caseId, `${x.caseNumber} · ${x.caseCaption}`)]]),
+      ...(upcoming(x) ? [h('p', null, calendarFile(x, x.caseNumber, x.caseCaption)), h('p', null, msg('dateMayChange'))] : [])));
   }
 
   async function showOrder(number) {

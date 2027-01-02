@@ -25,7 +25,7 @@ func TestDashboardQuickActions(t *testing.T) {
 	base := site(t, true)
 	rosa := browser(t, base, rosaID)
 	eventually(t, rosa, "quick actions", `!!document.querySelector('`+quickActions+` .tile-action')`, 5*time.Second)
-	if got := actionButtons(t, rosa); got != "New filing,Open case,Review filings,Hearing calendar,Take a payment" {
+	if got := actionButtons(t, rosa); got != "New filing, Alt+N,Open case, Ctrl+O,Review filings,Hearing calendar,Take a payment" {
 		t.Fatalf("clerk's quick actions: %s", got)
 	}
 	axeScan(t, rosa, "quick actions", quickActions)
@@ -52,7 +52,7 @@ func TestDashboardQuickActions(t *testing.T) {
 	// The examiner may not file or take payments.
 	daniel := browser(t, base, danielID)
 	eventually(t, daniel, "examiner's quick actions", `!!document.querySelector('`+quickActions+` .tile-action')`, 5*time.Second)
-	if got := actionButtons(t, daniel); got != "Open case,Review filings,Hearing calendar" {
+	if got := actionButtons(t, daniel); got != "Open case, Ctrl+O,Review filings,Hearing calendar" {
 		t.Fatalf("examiner's quick actions: %s", got)
 	}
 }

@@ -1,7 +1,7 @@
 // FiveQL's in-memory SQLite runtime. One database per run, with no connections
 // or stored results. Only rows the API gave this viewer enter the worker.
 "use strict";
-importScripts("sql-asm.js","statement.js");
+importScripts("sql-wasm.js","statement.js");
 onmessage = async ({data: {tables, sql, asOf, zone}}) => {
   try {
     const SQLite = await initSqlJs();
@@ -48,7 +48,9 @@ onmessage = async ({data: {tables, sql, asOf, zone}}) => {
     }
     if (!statements.next().done) throw Error();
     postMessage({names, values});
-  } catch {
-    postMessage(null);
+  } catch (e) {
+    // SQLite's own words, such as "no such column: x". They name parts of the
+    // query, never a row, and stay on this page.
+    postMessage({error:e.message || ""});
   }
 };

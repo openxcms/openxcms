@@ -49,7 +49,7 @@ func fileInBrowser(t *testing.T, loseReply bool) {
 			t.Fatal(err)
 		}
 	}
-	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Forms: wp.lib, Auth: api.DevSessions{Replica: wp.replica}, Objects: wp.objects, Staging: wp.objects})
+	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Forms: wp.lib, Auth: api.DevSessions{Replica: wp.replica}, Objects: shaky{wp.objects}, Staging: shaky{wp.objects}})
 	ctx, cancel := context.WithTimeout(wp.ctx, time.Minute)
 	defer cancel()
 	go srv.Run(ctx)
@@ -64,7 +64,7 @@ func fileInBrowser(t *testing.T, loseReply bool) {
 		mux.ServeHTTP(w, r)
 	}))
 	defer hs.Close()
-	alloc, stop := chromedp.NewExecAllocator(ctx, append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.NoSandbox)...)
+	alloc, stop := chromedp.NewExecAllocator(ctx, append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.NoSandbox, chromedp.WindowSize(1440, 900))...)
 	defer stop()
 	browser, closeBrowser := chromedp.NewContext(alloc)
 	defer closeBrowser()

@@ -175,9 +175,30 @@ func TestMoneyNoticesAndOrders(t *testing.T) {
 			"input": map[string]any{"packet": packet, "lang": "en", "forms": []forms.FormValues{{Code: f.Code, Edition: f.Edition, Values: values}}}})
 		return c.outcome(id)
 	}
+	// A stamp is only for a packet that lists it, and then it is required.
+	ruling := map[string]forms.Value{"moving_party": {Text: "Fictional petitioner"}, "motion_title": {Text: "Motion to continue"}, "proposed_order": {Text: "Fictional: the hearing is continued."},
+		"judge": {Text: "Someone Else"}, "ordered_on": {Text: "2027-01-01"}}
+	stamped := func(req, packet, stamp string, values map[string]forms.Value) map[string]any {
+		p, _ := wp.lib.Packet(packet)
+		f := wp.lib.Forms[p.Forms[0].Form]
+		_, id := judge.command(map[string]any{"type": "order.sign", "requestId": req, "target": map[string]string{"caseId": caseID},
+			"input": map[string]any{"packet": packet, "lang": "en", "stamp": stamp, "forms": []forms.FormValues{{Code: f.Code, Edition: f.Edition, Values: values}}}})
+		return judge.outcome(id)
+	}
+	if ev := sign(judge, "st-0", "RULING-ORDER-PACKET", ruling); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), "ruling") {
+		t.Errorf("signed without a ruling: %v", ev)
+	}
+	if ev := stamped("st-1", "RULING-ORDER-PACKET", "denied", ruling); ev["outcome"] != "committed" || ev["filing"] != "Order on a Motion: Denied" {
+		t.Errorf("stamped: %v", ev)
+	} else { // entered, it waits for no one
+		mustCommit(t, wp, clerk, map[string]any{"type": "order.enter", "requestId": "e-st", "target": map[string]string{"list": caseID}, "input": map[string]any{"orderId": ev["orderId"]}})
+	}
 	fw := map[string]forms.Value{"applicant_name": {Text: fee["payer"].(string)}, "decision": {Text: "granted"}, "judge": {Text: "Someone Else"}, "ordered_on": {Text: "2027-01-01"}}
 	if ev := sign(clerk, "s-0", "FW-ORDER-PACKET", fw); ev["outcome"] != "rejected" {
 		t.Errorf("the clerk signed an order: %v", ev)
+	}
+	if ev := stamped("st-2", "FW-ORDER-PACKET", "granted", fw); ev["outcome"] != "rejected" || !strings.Contains(ev["reason"].(string), "takes no stamp") {
+		t.Errorf("a stamp on an order that takes none: %v", ev)
 	}
 	signed := sign(judge, "s-1", "FW-ORDER-PACKET", fw)
 	if signed["outcome"] != "committed" || signed["caseNumber"] != "GC-CONS-ESTATE-2027-000001" {
@@ -265,7 +286,7 @@ func TestMoneyNoticesAndOrders(t *testing.T) {
 		`SELECT count(*) FROM court_case WHERE case_id = $1 AND state = 'under_supervision'`:                                                       1,
 		`SELECT count(*) FROM gc_appointment WHERE case_id = $1 AND powers = ARRAY['manage_bank_accounts']`:                                        1,
 		`SELECT count(*) FROM deadline WHERE case_id = $1 AND rule = 'annual_accounting_due' AND due = '2028-03-15'`:                               1,
-		`SELECT count(*) FROM docket_entry_document de JOIN court_order o ON o.document_version_id = de.document_version_id WHERE de.case_id = $1`: 1,
+		`SELECT count(*) FROM docket_entry_document de JOIN court_order o ON o.document_version_id = de.document_version_id WHERE de.case_id = $1`: 2,
 		// Counsel is served electronically for the petitioner; the others by mail.
 		`SELECT count(*) FROM party_notice n JOIN service_record s USING (notice_id) WHERE n.case_id = $1 AND n.method = 'electronic' AND n.role = 'counsel'`: 1,
 		`SELECT count(*) FROM party_notice WHERE case_id = $1 AND method = 'mail' AND role = 'proposed_conservator' AND address LIKE 'Test %'`:                1,

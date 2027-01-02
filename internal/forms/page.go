@@ -21,7 +21,9 @@ var formsJS []byte
 var runtimeJS = webclient.WithCommands(formsJS)
 
 //go:embed runtime/forms.css
-var runtimeCSS []byte
+var formsCSS []byte
+
+var runtimeCSS = webclient.WithSessionStyles(formsCSS)
 
 //go:embed runtime/theme.js
 var themeJS []byte
@@ -29,6 +31,15 @@ var themeJS []byte
 // PageMessages are the filing page's own texts. Localize replaces them.
 var PageMessages = map[string]string{
 	"helpClose":             "Close field help",
+	"sessionEnding":         "You will be signed out soon",
+	"sessionEndingText":     "You have not used the system for a while. You will be signed out at {time} unless you stay signed in.",
+	"sessionLimitText":      "This session reaches its time limit at {time}. Sign in again to keep working. Finish or save what you are doing first.",
+	"sessionExtendFailed":   "The court's server did not answer. Trying again.",
+	"staySignedIn":          "Stay signed in",
+	"sessionEnded":          "You were signed out",
+	"sessionEndedText":      "Your session ended. Sign in again to continue where you left off.",
+	"signInAgain":           "Sign in again",
+	"notNow":                "Not now",
 	"pageTitle":             "Court forms",
 	"heading":               "File court forms",
 	"intro":                 "Choose a packet. Fill in every form in it, then submit the packet as one filing. Your draft stays in this tab until you file, close the tab, or change users.",
@@ -90,28 +101,44 @@ var PageMessages = map[string]string{
 	"themeToggle":       "Light or dark theme",
 	"themeLight":        "Light theme",
 	"themeDark":         "Dark theme",
+	// The simple layout (ADR 0061).
+	"layoutSimple": "Simple layout",
+	"layoutPage":   "Page layout",
 }
 
 // OrderPageMessages replace page texts on the judicial officers' order
 // page (PageOptions.Orders, ADR 0032).
 var OrderPageMessages = map[string]string{
-	"pageTitle":     "Court orders",
-	"heading":       "Sign court orders",
-	"intro":         "Open an order from a case in the workspace: select the case, then Sign an order. Complete the order, then sign it. The clerk enters the signed order on the case.",
-	"formsInPacket": "Order",
-	"submit":        "Sign order",
-	"submitting":    "Signing…",
-	"signNote":      "Signing applies your electronic signature, with today's date and time, to this order. You cannot change it afterward.",
-	"rejected":      "The court did not accept the signature: {reason}",
-	"offline":       "Whether the order was signed is unknown. Check your connection and sign again; the same order is never signed twice.",
-	"filed":         "Signed",
-	"receiptIntro":  "The order is signed and waits for the clerk to enter it. Its archival copy is kept as PDF/A.",
-	"receipt":       "Case number",
-	"filingTitle":   "Order",
-	"formsFiled":    "Forms",
-	"fileMore":      "All orders",
-	"noCase":        "Open this order from a case in the workspace, so the court knows which case it is for.",
-	"draftFailed":   "The order's draft could not be loaded. You can still complete it.",
+	"pageTitle":             "Court orders",
+	"heading":               "Sign court orders",
+	"intro":                 "Open an order from a case in the workspace: select the case, then Sign an order. Complete the order, then sign it. The clerk enters the signed order on the case.",
+	"formsInPacket":         "Order",
+	"submit":                "Sign order",
+	"submitting":            "Signing…",
+	"signNote":              "Signing applies your electronic signature, with today's date and time, to this order. You cannot change it afterward.",
+	"stampLabel":            "Stamp the order",
+	"stampChoose":           "Choose a ruling",
+	"stampMissing":          "Choose the ruling to stamp on the order.",
+	"stamp_granted":         "Granted",
+	"stamp_granted_in_part": "Granted in part",
+	"stamp_denied":          "Denied",
+	"rejected":              "The court did not accept the signature: {reason}",
+	"offline":               "Whether the order was signed is unknown. Check your connection and sign again; the same order is never signed twice.",
+	"filed":                 "Signed",
+	"receiptIntro":          "The order is signed and waits for the clerk to enter it. Its archival copy is kept as PDF/A.",
+	"receipt":               "Case number",
+	"filingTitle":           "Order",
+	"formsFiled":            "Forms",
+	"fileMore":              "All orders",
+	"noCase":                "Open this order from a case in the workspace, so the court knows which case it is for.",
+	"draftFailed":           "The order's draft could not be loaded. You can still complete it.",
+	"keep":                  "Keep on the bench",
+	"keepFor":               "On the bench of",
+	"keptReady":             "Kept on the bench of {name}, ready to sign. It is not signed.",
+	"keptPart":              "Kept on the bench of {name}. Answers still needed: {n}. It is not signed.",
+	"keptFailed":            "The order was not kept. Check your connection and try again.",
+	"keptChanged":           "Someone changed this order after you opened it. Open it again from the bench.",
+	"keptMissing":           "This prepared order is no longer on the bench, or you may not see it.",
 }
 
 // BuiltinLogo selects the inline OPEN x CMS mark for the filing page.
@@ -192,6 +219,7 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 	type cfgPacket struct {
 		Code  string    `json:"code"`
 		Title string    `json:"title"`
+		Stamp bool      `json:"stamp,omitempty"`
 		Forms []cfgForm `json:"forms"`
 	}
 	cfg := struct {
@@ -210,7 +238,7 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 		if (p.Order != nil) != opt.Orders {
 			continue
 		}
-		cp := cfgPacket{Code: p.Code, Title: p.Title}
+		cp := cfgPacket{Code: p.Code, Title: p.Title, Stamp: p.Order != nil && len(p.Order.Stamps) > 0}
 		fmt.Fprintf(&picker, `<li class="packet-card"><h2>%s</h2><p>%s</p><ul class="packet-forms">`, esc(p.Title), esc(p.Description))
 		var toc, body strings.Builder
 		for _, pf := range p.Forms {
@@ -253,6 +281,14 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 		submitNote := ""
 		if opt.Orders {
 			submitNote = `<p class="hint sign-note" id="sign-note-` + esc(p.Code) + `">` + m("signNote") + `</p>`
+			if len(p.Order.Stamps) > 0 {
+				options := `<option value="">` + m("stampChoose") + `</option>`
+				for _, s := range p.Order.Stamps {
+					options += `<option value="` + esc(s) + `">` + m("stamp_"+s) + `</option>`
+				}
+				id := "stamp-" + esc(p.Code)
+				submitNote = `<p class="stamp"><label for="` + id + `">` + m("stampLabel") + `</label> <select id="` + id + `" required>` + options + `</select></p>` + submitNote
+			}
 		} else {
 			fmt.Fprintf(&toc, `<li><a href="#%s">%s</a></li>`, att, m("attachments"))
 			fmt.Fprintf(&body, `<section class="attachments" id="%s" aria-labelledby="%s-title"><h2 class="form-title" id="%s-title" tabindex="-1">%s</h2>
@@ -262,18 +298,21 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 <p class="sr-only attach-status" role="status" aria-live="polite"></p></section>
 `, att, att, att, m("attachments"), att, attachIntro, att, m("attachAdd"), att, att, m("attachNone"))
 		}
-		described := ""
+		described, keep := "", ""
 		if opt.Orders {
+			// Shown to those who may add to a judge's bench (ADR 0065).
+			id := "keep-" + esc(p.Code)
+			keep = `<div class="keep" hidden><p class="keep-for"><label for="` + id + `">` + m("keepFor") + `</label> <select id="` + id + `"></select></p><button type="button" class="btn">` + m("keep") + `</button><p class="hint keep-status" role="status"></p></div>`
 			described = ` aria-describedby="sign-note-` + esc(p.Code) + `"`
 		}
 		fmt.Fprintf(&packets, `<section class="packet" id="packet-%s" data-packet="%s" aria-labelledby="packet-%s-title" hidden>
-<div class="packet-head"><a class="btn" href="#">%s</a><h1 id="packet-%s-title">%s</h1></div>
+<div class="packet-head"><a class="btn" href="#">%s</a><h1 id="packet-%s-title">%s</h1><button type="button" class="btn layout-toggle">%s</button></div>
 <div class="packet-body">
 <nav class="toc" aria-label="%s"><ol>%s</ol>
-<div class="toc-actions">%s<button type="button" class="btn primary submit"%s>%s</button><button type="button" class="btn clear">%s</button></div></nav>
+<div class="toc-actions">%s<button type="button" class="btn primary submit"%s>%s</button><button type="button" class="btn clear">%s</button><p class="sr-only submit-status" role="status"></p>%s</div></nav>
 <div class="forms"><div class="errors" role="alert" tabindex="-1" hidden></div>
 %s</div></div></section>
-`, esc(p.Code), esc(p.Code), esc(p.Code), m("allForms"), esc(p.Code), esc(p.Title), m("formsInPacket"), toc.String(), submitNote, described, m("submit"), m("clear"), body.String())
+`, esc(p.Code), esc(p.Code), esc(p.Code), m("allForms"), esc(p.Code), esc(p.Title), m("layoutSimple"), m("formsInPacket"), toc.String(), submitNote, described, m("submit"), m("clear"), keep, body.String())
 	}
 	cfgJSON, err := json.Marshal(cfg)
 	if err != nil {

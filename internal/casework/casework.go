@@ -102,6 +102,7 @@ func Handlers(cfg Config) map[string]processor.Handler {
 		"hearing.outcome":     w.recordHearing,
 		"deadline.satisfy":    w.satisfyDeadline,
 		"deadline.extend":     w.extendDeadline,
+		"deadline.remind":     w.remindDeadlines,
 		"case.seal":           w.sealCase,
 		"case.unseal":         w.unsealCase,
 		"case.expunge":        w.expungeCase,

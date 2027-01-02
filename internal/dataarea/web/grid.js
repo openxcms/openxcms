@@ -5,7 +5,7 @@
 function queryGrid(part, signal, update) {
 let lastControl = "";
 let griddata = [];
-const quoteIdent = name => '"' + String(name).replaceAll('"','""') + '"';
+const quoteIdent = name => statement.quote(String(name));
 const criteriagrid = {
   // Configuration constants
   ROW_HEIGHT: 30,
@@ -784,10 +784,18 @@ const criteriagrid = {
     return knownWidths;
   },
 
-  // Use only results already disclosed to the viewer.
-  distinctValuesFor(field) {
-    const name = field.split('.').pop();
-    return [...new Set(griddata.map(row => row[name]).filter(v => v != null))].slice(0,200);
+  // Up to 200 distinct values of a field: from its table when it is a column,
+  // from the results when it is one of theirs. Only rows this viewer may read.
+  async valuesOf(field) {
+    const name = part.field(field), { tableNames } = this.getQueryTables();
+    let values;
+    if (name) {
+      const table = name.alias || findTableForColumn(name.name, tableNames);
+      if (table) values = await part.values(table, name.name);
+      values ||= griddata.map(row => row[name.name]);
+    }
+    return [...new Set(values || [])].filter(v => v != null && v !== '').sort((a, b) => a < b ? -1 : a > b ? 1 : 0).slice(0, 200)
+      .map(v => ({ value: String(v), sql: typeof v === 'number' ? String(v) : "'" + String(v).replaceAll("'", "''") + "'" }));
   },
 
   // Extract the tables and columns of the current query (used to populate the field
@@ -799,11 +807,14 @@ const criteriagrid = {
     const core = part.core();
     const tableNames = core?.from ? [core.from,...core.joins].map(t => t.alias).filter(Boolean) : [];
     const multi = tableNames.length > 1;
+    // A full outer join keeps unmatched rows of both tables, so neither can
+    // be made to exist.
+    const full = (core?.joins || []).filter(j => /^FULL/.test(j.type)).map(j => j.alias);
     return {
       fromTable: tableNames[0] || '',
       tableNames,
-      joinTables: tableNames.slice(1),
-      allColumns: tableNames.flatMap(t => part.columns(t).map(c => multi ? `${t}.${statement.quote(c)}` : statement.quote(c))).sort()
+      joinTables: tableNames.slice(1).filter(t => !full.includes(t)),
+      allColumns: tableNames.flatMap(t => part.columns(t).map(c => multi ? `${statement.quote(t)}.${statement.quote(c)}` : statement.quote(c))).sort()
     };
   },
 
@@ -1027,466 +1038,82 @@ const criteriagrid = {
       if (!text || text.tagName !== 'text') return;
       const currentText = text.textContent;
 
-      // Get the SVG element to calculate position
-      const svg = document.getElementById('where');
-      const svgRect = svg ? svg.getBoundingClientRect() : { left: 0, top: 0 };
+      const col = Number(colKey.slice(1));
+      const textOf = c => document.querySelector(`rect[data-id="c${c}${rowKey}"]`)?.nextElementSibling;
+      const fieldText = textOf(2), opText = textOf(1), valueText = textOf(0);
+      const operator = opText?.textContent.trim() || '', field = fieldText?.textContent.trim() || '';
+      const exists = valueText?.textContent.trim() === 'Exists' && !operator;
+      // An "<Table> Exists" row has no operator and a fixed value. Change its
+      // field to turn it back into a condition.
+      if (col < 2 && exists) return;
+      const show = (node, value) => { node.textContent = value; node.style.visibility = ''; };
+      const finish = () => { text.style.display = ''; this.regenerateAST(); };
+      const cancel = () => { text.style.display = ''; restoreControl(document.getElementById('where')); };
 
-      // Check if this is the operator column (c1) or field column (c2)
-      const cellId = cell.getAttribute('data-id');
-      const colMatch = cellId.match(/c(\d+)/);
-      const col = colMatch ? parseInt(colMatch[1]) : -1;
-      const isOperatorColumn = col === 1;
-      const isFieldColumn = col === 2;
-      const isValueColumn = col === 0;
-
-      // On an "<Table> Exists" join-type row the value is fixed ("Exists") and there is
-      // no operator, so the value (c0) and operator (c1) cells aren't editable. Change
-      // the join back by editing the field (c2). (Detected via the row's value cell.)
-      if (col === 0 || col === 1) {
-        const rm = cellId.match(/r(\d+)/);
-        const ri = rm ? rm[1] : null;
-        const vCell = ri != null ? document.querySelector(`rect[data-id="c0r${ri}"]`) : null;
-        const vTxt = vCell && vCell.nextElementSibling ? vCell.nextElementSibling.textContent.trim() : '';
-        if (vTxt === 'Exists') return;
-      }
-
-      // If it's the operator column, create a select dropdown instead of text input
-      if (isOperatorColumn) {
-        const select = document.createElement('select');
-        select.classList.add('criteria-editor');
-        const sqlOperators = ['=', '<>', '!=', '<', '>', '<=', '>=', 'LIKE', 'IN', 'BETWEEN', 'IS'];
-
-        // Add options to select
-        sqlOperators.forEach(op => {
-          const option = document.createElement('option');
-          option.value = op;
-          option.textContent = op;
-          if (op === currentText || (op === '!=' && currentText === '<>') || (op === '<>' && currentText === '!=')) {
-            option.selected = true;
-          }
-          select.appendChild(option);
+      if (col === 1) {
+        openOperator(cell, operator, chosen => {
+          if (chosen === null) return cancel();
+          show(opText, chosen);
+          show(valueText, valueForOperator(field, chosen, valueText.textContent.trim()));
+          finish();
         });
-
-        select.style.position = 'absolute';
-
-        // Get computed font properties from SVG text
-        const textStyle = window.getComputedStyle(text);
-        select.style.fontFamily = textStyle.fontFamily;
-        select.style.fontSize = textStyle.fontSize;
-        select.style.fontWeight = textStyle.fontWeight;
-        select.style.fontStyle = textStyle.fontStyle;
-
-        select.style.border = '1px solid #ccc';
-        select.style.outline = 'none';
-        select.style.borderRadius = '2px';
-
-        // Calculate position relative to the grid container
-        const cellX = parseFloat(cell.getAttribute('x'));
-        const cellY = parseFloat(cell.getAttribute('y')) - 2;
-        const cellWidth = parseFloat(cell.getAttribute('width'));
-
-        // Set select width to match cell width
-        const selectWidth = cellWidth - 4;
-        select.style.width = selectWidth + 'px';
-        select.style.height = '24px';
-        select.style.textAlign = 'center';
-        select.style.padding = '0 2px';
-        select.style.backgroundColor = '#fff';
-        select.style.cursor = 'pointer';
-
-        select.style.left = (svgRect.left + cellX + 2) + 'px';
-        select.style.top = (svgRect.top + cellY + (this.ROW_HEIGHT/2) - 12) + 'px';
-
-        // Replace text with select
-        text.style.display = 'none';
-        document.body.appendChild(select);
-        select.focus();
-
-        // Handle selection change
-        const finishEditing = () => {
-          text.textContent = select.value;
-          text.setAttribute("fill", "#000"); // Black color for normal text
-          text.style.display = '';
-          document.body.removeChild(select);
-          // Regenerate AST and execute query after editing
-          this.regenerateAST();
-        };
-
-        select.addEventListener('change', finishEditing);
-        select.addEventListener('blur', finishEditing);
-        select.addEventListener('keypress', (e) => {
-          if (e.key === 'Enter' || e.key === 'Escape') {
-            finishEditing();
-          }
-        });
-        return; // Exit after handling edit
-      }
-
-      // If it's the field column (c2), use an editable combobox: a free-form <input>
-      // plus a caret button that drops down the full list of choices (columns of the
-      // query's tables + the joined table names). Picking a joined table turns the row
-      // into an "<Table> Exists" row that switches that join to INNER (see ui.js walktree).
-      if (isFieldColumn) {
+      } else if (col === 2) {
+        // Columns of the query's tables, after the joined tables. Picking a
+        // table makes an "<Table> Exists" row, whose join turns INNER.
         const { joinTables, allColumns } = this.getQueryTables();
-        const options = joinTables.map(t => ({ value: t, isTable: true }))
-          .concat(allColumns.map(c => ({ value: c, isTable: false })));
-        const currentTextTrimmed = (currentText && currentText.trim() !== 'Add criteria here')
-          ? currentText.trim() : '';
-
-        const cellX = parseFloat(cell.getAttribute('x'));
-        const cellY = parseFloat(cell.getAttribute('y')) - 2;
-        const cellWidth = parseFloat(cell.getAttribute('width'));
-        const boxWidth = Math.max(cellWidth - 4, 150);
-        const boxLeft = svgRect.left + cellX + 2;
-        const boxTop = svgRect.top + cellY + (this.ROW_HEIGHT / 2) - 12;
-
-        // Input (with a caret button) sits in an absolutely-positioned wrapper.
-        const wrap = document.createElement('div');
-        wrap.className = 'criteria-combo';
-        wrap.style.left = boxLeft + 'px';
-        wrap.style.top = boxTop + 'px';
-        wrap.style.width = boxWidth + 'px';
-
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.classList.add('criteria-editor');
-        input.value = currentTextTrimmed;
-        input.setAttribute('autocomplete', 'off');
-        const textStyle = window.getComputedStyle(text);
-        input.style.fontFamily = textStyle.fontFamily;
-        input.style.fontSize = textStyle.fontSize;
-        input.style.fontWeight = textStyle.fontWeight;
-        input.style.fontStyle = textStyle.fontStyle;
-        wrap.appendChild(input);
-
-        const caret = document.createElement('div');
-        caret.className = 'criteria-combo-caret';
-        caret.textContent = '▾'; // ▾
-        wrap.appendChild(caret);
-
-        const list = document.createElement('div');
-        list.className = 'criteria-combo-list';
-        list.style.left = boxLeft + 'px';
-        list.style.top = (boxTop + 24) + 'px';
-        list.style.width = boxWidth + 'px';
-        list.style.display = 'none';
-
-        document.body.appendChild(wrap);
-        document.body.appendChild(list);
-        text.style.display = 'none';
-        input.focus();
-        input.select();
-
-        // Locate this row's value (c0) and operator (c1) text nodes so picking a table
-        // can write "Exists" / blank the operator (and undo it when switching back).
-        const rowMatch = cell.getAttribute('data-id').match(/r(\d+)/);
-        const rowIdx = rowMatch ? rowMatch[1] : null;
-        const valueCell = rowIdx != null ? document.querySelector(`rect[data-id="c0r${rowIdx}"]`) : null;
-        const opCell = rowIdx != null ? document.querySelector(`rect[data-id="c1r${rowIdx}"]`) : null;
-        const valueText = valueCell ? valueCell.nextElementSibling : null;
-        const opText = opCell ? opCell.nextElementSibling : null;
+        const options = joinTables.map(value => ({ value, isTable: true })).concat(allColumns.map(value => ({ value })));
         // A row with a field but no operator holds a whole condition, such as
         // EXISTS (...), and must stay without one.
-        const whole = !!currentTextTrimmed && opText?.textContent.trim() === '' && valueText?.textContent.trim() !== 'Exists';
-
-        let done = false;
-        const cleanup = () => { if (wrap.parentNode) wrap.remove(); if (list.parentNode) list.remove(); };
-
-        const finishEditing = (chosen) => {
-          if (done) return;
-          done = true;
-          const val = (chosen != null ? chosen : input.value || '').trim();
-          if (val) { text.textContent = val; text.setAttribute('fill', '#000'); }
-          const isTable = joinTables.indexOf(val) >= 0;
-          if (isTable) {
-            // "<Table> Exists" join-type row: fixed value, no operator.
-            if (valueText) { valueText.textContent = 'Exists'; valueText.setAttribute('fill', '#000'); }
-            if (opText) opText.textContent = '';
-          } else {
-            // Switched back to a column/expression: clear a leftover Exists value/operator.
-            if (valueText && valueText.textContent.trim() === 'Exists') valueText.textContent = '';
-            if (!whole && opText && opText.textContent.trim() === '') opText.textContent = '=';
+        const whole = !!field && !operator && !exists;
+        openCombo(cell, currentText.trim(), options, { label: messages.field, commit: chosen => {
+          if (chosen === null || chosen === currentText.trim()) return cancel();
+          if (chosen) show(text, chosen);
+          if (joinTables.includes(chosen)) {
+            show(valueText, 'Exists');
+            show(opText, '');
+          } else if (chosen) {
+            if (exists) show(valueText, '');
+            if (!operator && !whole) show(opText, '=');
           }
-          text.style.display = '';
-          cleanup();
-          this.regenerateAST();
-        };
-
-        const renderList = (filter) => {
-          list.replaceChildren();
-          const f = (filter || '').toLowerCase();
-          const matches = options.filter(o => o.value.toLowerCase().includes(f));
-          if (matches.length === 0) { list.style.display = 'none'; return; }
-          matches.forEach(o => {
-            const item = document.createElement('div');
-            item.className = 'criteria-combo-item' + (o.isTable ? ' is-table' : '');
-            item.textContent = o.value;
-            // mousedown (not click) so it fires before the input's blur.
-            item.addEventListener('mousedown', (e) => {
-              e.preventDefault();
-              input.value = o.value;
-              finishEditing(o.value); // immediate: a table fills "Exists" right away
-            });
-            list.appendChild(item);
-          });
-          list.style.display = 'block';
-        };
-
-        caret.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          if (list.style.display === 'none') { renderList(''); input.focus(); }
-          else { list.style.display = 'none'; }
-        });
-        input.addEventListener('input', () => renderList(input.value));
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); finishEditing(); }
-          else if (e.key === 'Escape') { finishEditing(); }
-        });
-        input.addEventListener('blur', () => finishEditing());
-
-        // The caret appears with the field on click; the dropdown list only opens when
-        // the caret is clicked (or as you type) — not before.
-        return; // Exit after handling edit
+          finish();
+        } });
+      } else {
+        // The field's distinct values, read from the rows this viewer may
+        // read. A click completes the row. Ctrl-click takes several, which
+        // become IN (…) when Ctrl is released.
+        const none = ['', '=', '<>', '!='].includes(operator) ? [{ value: '(None)' }] : [];
+        const picked = new Map();
+        const start = operator === 'BETWEEN' && valueText.textContent.includes(' AND ') ? '' : currentText.trim();
+        const combo = openCombo(cell, start, none, { label: messages.criteria, open: true, picked,
+          pick: (option, several) => {
+            if (operator === 'BETWEEN') {
+              const first = combo.input.value.match(/^(.*?)\s+AND\s*$/i)?.[1];
+              if (first) return combo.finish(first + ' AND ' + option.sql);
+              combo.input.value = option.sql + ' AND ';
+              return combo.list();
+            }
+            if (!several || option.value === '(None)') return combo.finish(option.sql ?? option.value, option);
+            if (!picked.delete(option.value)) picked.set(option.value, option.sql);
+            combo.input.value = [...picked.keys()].join(', ');
+            combo.list('');
+          },
+          commit: (chosen, option) => {
+            if (chosen === null) return cancel();
+            if (picked.size) {
+              show(text, '(' + [...picked.values()].join(', ') + ')');
+              show(opText, 'IN');
+            } else if (chosen === currentText.trim() && !option) return cancel();
+            else if (chosen || start) {
+              // A value for a row left without an operator is an equality.
+              const op = operator || '=';
+              show(opText, op);
+              show(text, option?.sql ? plainValue(option.sql, op) : option ? option.value : typedValue(field, op, chosen));
+            }
+            finish();
+          } });
+        this.valuesOf(field).then(values => combo.options(none.concat(values)));
       }
-
-      // If it's the value column (c0), use a value combobox: a free-form <input> + caret
-      // that drops down the DISTINCT values of the row's field. Clicking a value completes
-      // the criteria with "=". Holding CTRL while clicking selects MULTIPLE values (without
-      // completing) — releasing CTRL (or clicking away) then completes the criteria as
-      // "<field> IN (v1, v2, …)" with the operator switched to IN.
-      if (isValueColumn) {
-        const rowMatch = cell.getAttribute('data-id').match(/r(\d+)/);
-        const rowIdx = rowMatch ? rowMatch[1] : null;
-        const fieldCell = rowIdx != null ? document.querySelector(`rect[data-id="c2r${rowIdx}"]`) : null;
-        const opCell = rowIdx != null ? document.querySelector(`rect[data-id="c1r${rowIdx}"]`) : null;
-        const fieldText = (fieldCell && fieldCell.nextElementSibling ? fieldCell.nextElementSibling.textContent : '').trim();
-        const opText = opCell ? opCell.nextElementSibling : null;
-        const currentOp = (opText && opText.textContent ? opText.textContent.trim() : '');
-        const baseValues = (fieldText && fieldText !== 'Add criteria here') ? this.distinctValuesFor(fieldText) : [];
-        // For an (in)equality operator, offer "(None)" (= NULL) as the first choice; selecting
-        // it makes the criterion "<field> IS NULL" ("=") or "<field> IS NOT NULL" ("<>"/"!=")
-        // — see astToWhereClause. Default operator is "=".
-        const offersNone = (currentOp === '' || currentOp === '=' || currentOp === '<>' || currentOp === '!=');
-        const values = offersNone ? ['(None)'].concat(baseValues) : baseValues;
-
-        const cellX = parseFloat(cell.getAttribute('x'));
-        const cellY = parseFloat(cell.getAttribute('y')) - 2;
-        const cellWidth = parseFloat(cell.getAttribute('width'));
-        const boxWidth = Math.max(cellWidth - 4, 160);
-        const boxLeft = svgRect.left + cellX + 2;
-        const boxTop = svgRect.top + cellY + (this.ROW_HEIGHT / 2) - 12;
-
-        const wrap = document.createElement('div');
-        wrap.className = 'criteria-combo';
-        wrap.style.left = boxLeft + 'px';
-        wrap.style.top = boxTop + 'px';
-        wrap.style.width = boxWidth + 'px';
-
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.classList.add('criteria-editor');
-        input.value = (currentText && currentText.trim()) ? currentText.trim() : '';
-        input.setAttribute('autocomplete', 'off');
-        const vts = window.getComputedStyle(text);
-        input.style.fontFamily = vts.fontFamily;
-        input.style.fontSize = vts.fontSize;
-        wrap.appendChild(input);
-
-        const caret = document.createElement('div');
-        caret.className = 'criteria-combo-caret';
-        caret.textContent = '▾'; // ▾
-        wrap.appendChild(caret);
-
-        const list = document.createElement('div');
-        list.className = 'criteria-combo-list';
-        list.style.left = boxLeft + 'px';
-        list.style.top = (boxTop + 24) + 'px';
-        list.style.width = boxWidth + 'px';
-        list.style.display = 'none';
-
-        document.body.appendChild(wrap);
-        document.body.appendChild(list);
-        text.style.display = 'none';
-        input.focus();
-        input.select();
-
-        const picked = new Set();
-        let done = false;
-        let ctrlActive = false; // tracked so a CTRL-click is detected even if e.ctrlKey lies
-        const quoteVal = (v) => {
-          const s = String(v);
-          return /^-?\d+(\.\d+)?$/.test(s) ? s : `'${s.replace(/'/g, "''")}'`;
-        };
-        const onKeyDown = (e) => { if (e.key === 'Control' || e.key === 'Meta') ctrlActive = true; };
-        const onKeyUp = (e) => {
-          if (e.key === 'Control' || e.key === 'Meta') {
-            ctrlActive = false;
-            // Releasing CTRL completes a multi-value selection as an IN (…).
-            if (picked.size > 0) finalize();
-          }
-        };
-        const cleanup = () => {
-          document.removeEventListener('keydown', onKeyDown);
-          document.removeEventListener('keyup', onKeyUp);
-          if (wrap.parentNode) wrap.remove();
-          if (list.parentNode) list.remove();
-        };
-        const finalize = () => {
-          if (done) return;
-          done = true;
-          cleanup();
-          if (picked.size > 0) {
-            // Multiple CTRL-selected values -> "<field> IN (...)".
-            text.textContent = '(' + Array.from(picked).map(quoteVal).join(', ') + ')';
-            text.setAttribute('fill', '#000');
-            if (opText) opText.textContent = 'IN';
-          } else {
-            const v = (input.value || '').trim();
-            if (v) { text.textContent = v; text.setAttribute('fill', '#000'); }
-            // A single (non-list) value uses "="; normalize a leftover blank/IN operator.
-            // But if the value is itself a parenthesized list (e.g. re-editing an existing
-            // IN with no change), leave the operator as-is so IN isn't reverted to "=".
-            const looksLikeList = v.startsWith('(') && v.endsWith(')');
-            if (opText && !looksLikeList) { const o = opText.textContent.trim(); if (o === '' || o === 'IN') opText.textContent = '='; }
-          }
-          text.style.display = '';
-          this.regenerateAST();
-        };
-
-        const renderList = (filter) => {
-          list.replaceChildren();
-          const f = (filter || '').toLowerCase();
-          const matches = values.filter(v => String(v).toLowerCase().includes(f));
-          if (matches.length === 0) { list.style.display = 'none'; return; }
-          matches.forEach(v => {
-            const item = document.createElement('div');
-            item.className = 'criteria-combo-item' + (picked.has(v) ? ' picked' : '');
-            item.textContent = String(v);
-            // mousedown (not click) so it fires before the input's blur.
-            item.addEventListener('mousedown', (e) => {
-              e.preventDefault();
-              // "(None)" (NULL) is always a single selection — it can't be part of an IN list.
-              if (String(v) !== '(None)' && (e.ctrlKey || e.metaKey || ctrlActive)) {
-                // Accumulate a multi-value selection; don't complete until CTRL is released.
-                if (picked.has(v)) picked.delete(v); else picked.add(v);
-                item.classList.toggle('picked');
-                input.value = Array.from(picked).map(String).join(', ');
-                input.focus();
-              } else {
-                picked.clear();
-                input.value = String(v);
-                finalize();
-              }
-            });
-            list.appendChild(item);
-          });
-          list.style.display = 'block';
-        };
-
-        caret.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          if (list.style.display === 'none') { renderList(''); input.focus(); }
-          else { list.style.display = 'none'; }
-        });
-        input.addEventListener('input', () => renderList(input.value));
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); finalize(); }
-          else if (e.key === 'Escape') { if (!done) { done = true; cleanup(); text.style.display = ''; } }
-        });
-        input.addEventListener('blur', () => finalize());
-        document.addEventListener('keydown', onKeyDown);
-        document.addEventListener('keyup', onKeyUp);
-        // Open the value list right away so the distinct values are visible to CTRL-click
-        // (the field combobox waits for the caret, but the value picker is the whole point).
-        if (values.length) renderList('');
-        return; // Exit after handling edit
-      }
-
-      // For non-operator columns, use text input as before
-      // Create input element
-      const input = document.createElement('input');
-      input.classList.add('criteria-editor');
-      input.type = 'text';
-      // If it's placeholder text, clear it so user can type
-      input.value = currentText === "Add criteria here" ? "" : currentText;
-      input.style.position = 'absolute';
-
-      // Get computed font properties from SVG text
-      const textStyle = window.getComputedStyle(text);
-      input.style.fontFamily = textStyle.fontFamily;
-      input.style.fontSize = textStyle.fontSize;
-      input.style.fontWeight = textStyle.fontWeight;
-      input.style.fontStyle = textStyle.fontStyle;
-      input.style.lineHeight = textStyle.lineHeight;
-      input.style.letterSpacing = textStyle.letterSpacing;
-
-      input.style.border = 'none';
-      input.style.outline = 'none';
-
-      // Calculate position relative to the grid container
-      const cellX = parseFloat(cell.getAttribute('x'));
-      const cellY = parseFloat(cell.getAttribute('y'))-2;
-      const cellWidth = parseFloat(cell.getAttribute('width'));
-
-      // Set input width to match cell width with small padding
-      const inputWidth = cellWidth - 4;
-      input.style.width = inputWidth + 'px';
-      input.style.height = '20px';
-      input.style.textAlign = 'center';
-      input.style.padding = '0';
-      input.style.backgroundColor = 'transparent';
-      input.style.overflow = 'hidden';
-      input.style.textOverflow = 'ellipsis';
-      input.style.whiteSpace = 'nowrap';
-
-      input.style.left = (svgRect.left + cellX + 2) + 'px';
-      input.style.top = (svgRect.top + cellY + (this.ROW_HEIGHT/2) - 10) + 'px';
-
-      // Replace text with input
       text.style.display = 'none';
-      document.body.appendChild(input);
-      input.focus();
-      // Select all text if it was placeholder, so user can easily replace it
-      if (currentText === "Add criteria here") {
-        input.select();
-      }
-
-      // Handle input completion
-      const finishEditing = () => {
-        const cellId = cell.getAttribute('data-id');
-        const rowMatch = cellId.match(/r(\d+)/);
-        const colMatch = cellId.match(/c(\d+)/);
-        const row = rowMatch ? parseInt(rowMatch[1]) : -1;
-        const col = colMatch ? parseInt(colMatch[1]) : -1;
-
-        // Get total rows to check if this is the last row
-        const gridRows = document.querySelectorAll('rect[data-id^="c0r"]').length;
-        const isLastRow = row === gridRows - 1;
-        const isFieldColumn = col === 2;
-
-        // If it's the last row, field column, and empty, restore placeholder
-        if (isLastRow && isFieldColumn && (!input.value || input.value.trim() === '')) {
-          text.textContent = "Add criteria here";
-          text.setAttribute("fill", "#999"); // Gray color for placeholder
-        } else {
-          text.textContent = input.value;
-          // If not placeholder, ensure normal text color
-          if (!isLastRow || !isFieldColumn || input.value.trim() !== '') {
-            text.setAttribute("fill", "#000"); // Black color for normal text
-          }
-        }
-        text.style.display = '';
-        document.body.removeChild(input);
-        // Regenerate AST and execute query after editing
-        this.regenerateAST();
-      };
-
-      input.addEventListener('blur', finishEditing);
-      input.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-          finishEditing();
-        }
-      });
       return; // Exit after handling edit
     }
 
@@ -1882,6 +1509,184 @@ const criteriagrid = {
     runQuery();
   }
 };
+// The editors that open over a cell. They sit in <body>, so they close when
+// the query editor does.
+function placed(node, cell, height) {
+  const at = cell.getBoundingClientRect(), width = Math.max(at.width - 4, height ? 160 : 60);
+  Object.assign(node.style, { position: 'absolute', width: width + 'px', height: '24px',
+    left: Math.max(2, Math.min(at.left + 2, innerWidth - width - 4)) + scrollX + 'px', top: at.top + (at.height - 24) / 2 + scrollY + 'px' });
+  document.body.append(node);
+}
+const OPERATORS = ['=', '<>', '!=', '<', '>', '<=', '>=', 'LIKE', 'IN', 'BETWEEN', 'IS'];
+function openOperator(cell, value, commit) {
+  const select = document.createElement('select');
+  select.className = 'criteria-editor criteria-operator';
+  select.setAttribute('aria-label', messages.operator);
+  for (const op of [...(value ? [] : ['']), ...OPERATORS]) select.append(option(op, op, op === value));
+  placed(select, cell);
+  let done = false;
+  const finish = chosen => {
+    if (done) return;
+    done = true;
+    select.remove();
+    if (!signal.aborted) commit(chosen);
+  };
+  // Choosing with the arrow keys changes the value at once in some browsers,
+  // so the choice counts when the list is left.
+  select.addEventListener('blur', () => finish(select.value && select.value !== value ? select.value : null));
+  select.addEventListener('change', () => { if (!select.dataset.keys) finish(select.value); });
+  select.addEventListener('keydown', e => {
+    if (e.key === 'Escape') finish(null);
+    else if (e.key === 'Enter') { e.preventDefault(); finish(select.value && select.value !== value ? select.value : null); }
+    else select.dataset.keys = '1';
+  });
+  select.addEventListener('mousedown', () => { delete select.dataset.keys; });
+  signal.addEventListener('abort', () => finish(null), { once: true });
+  select.focus();
+}
+// A free-form input with a list to pick from. The caret, typing or Down opens
+// the list. commit gets the text once, or null after Escape.
+let combos = 0;
+function openCombo(cell, value, choices, { label, placeholder = '', open = false, picked = new Map(), pick, commit }) {
+  const wrap = document.createElement('div'), input = document.createElement('input');
+  const caret = document.createElement('div'), list = document.createElement('div');
+  wrap.className = 'criteria-combo';
+  input.className = 'criteria-editor';
+  input.value = value;
+  input.placeholder = placeholder;
+  input.autocomplete = 'off';
+  caret.className = 'criteria-combo-caret';
+  caret.textContent = '▾';
+  list.className = 'criteria-combo-list';
+  list.id = 'criteria-list-' + ++combos;
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', label);
+  for (const [k, v] of Object.entries({ role: 'combobox', 'aria-label': label, 'aria-expanded': 'false', 'aria-controls': list.id, 'aria-autocomplete': 'list' })) input.setAttribute(k, v);
+  wrap.append(input, caret);
+  placed(wrap, cell, true);
+  document.body.append(list);
+  let done = false, active = -1, shown = [], filter = '';
+  const close = () => {
+    list.style.display = 'none';
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    active = -1;
+  };
+  function draw(text = filter) {
+    filter = text;
+    shown = choices.filter(o => o.value.toLowerCase().includes(text.toLowerCase()));
+    if (!shown.length || done) return close();
+    list.replaceChildren(...shown.map((o, i) => {
+      const item = document.createElement('div');
+      item.className = 'criteria-combo-item' + (o.isTable ? ' is-table' : '') + (picked.has(o.value) ? ' picked' : '') + (i === active ? ' active' : '');
+      item.id = list.id + '-' + i;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(picked.has(o.value) || i === active));
+      item.textContent = o.value;
+      // mousedown, not click, so it comes before the input's blur.
+      item.addEventListener('mousedown', e => { e.preventDefault(); choose(o, e.ctrlKey || e.metaKey || held); });
+      return item;
+    }));
+    list.style.display = 'block';
+    input.setAttribute('aria-expanded', 'true');
+    const at = wrap.getBoundingClientRect(), below = innerHeight - at.bottom - 6, above = at.top - 6;
+    list.style.maxHeight = Math.min(220, Math.max(below, above)) + 'px';
+    const up = list.offsetHeight > below && above > below;
+    Object.assign(list.style, { left: at.left + scrollX + 'px', width: at.width + 'px', top: (up ? at.top - list.offsetHeight : at.bottom) + scrollY + 'px' });
+    if (active < 0) return input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-activedescendant', list.id + '-' + active);
+    list.children[active]?.scrollIntoView({ block: 'nearest' });
+  }
+  const choose = (o, several) => pick ? pick(o, several) : finish(o.value, o);
+  let held = false;
+  const keys = e => {
+    if (e.key !== 'Control' && e.key !== 'Meta') return;
+    held = e.type === 'keydown';
+    if (!held && picked.size) finish(input.value);
+  };
+  function finish(text, chosen) {
+    if (done) return;
+    done = true;
+    for (const type of ['keydown', 'keyup']) document.removeEventListener(type, keys);
+    wrap.remove();
+    list.remove();
+    if (!signal.aborted) commit(text === null ? null : text.trim(), chosen);
+  }
+  for (const type of ['keydown', 'keyup']) document.addEventListener(type, keys, { signal });
+  caret.addEventListener('mousedown', e => {
+    e.preventDefault();
+    if (list.style.display === 'none') draw(''); else close();
+    input.focus();
+  });
+  input.addEventListener('input', () => { active = -1; picked.clear(); draw(input.value); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active >= 0) choose(shown[active], e.ctrlKey || e.metaKey); else finish(input.value);
+    } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.style.display === 'none') draw('');
+      active = (active + (e.key === 'ArrowDown' ? 1 : active < 0 ? 0 : -1) + shown.length) % (shown.length || 1);
+      draw();
+    }
+  });
+  input.addEventListener('blur', () => finish(input.value));
+  signal.addEventListener('abort', () => finish(null), { once: true });
+  close();
+  input.focus();
+  input.select();
+  if (open) draw('');
+  return { input, finish, list: draw, options(next) { choices = next; if (!done && (open || list.style.display !== 'none')) draw(); } };
+}
+
+// Values as the grid shows them. Text is bare, and quoted when it is written.
+const NUMBER = /^-?\d+(\.\d+)?$/;
+const quotedText = v => /^'(?:[^']|'')*'$/.test(v);
+// A function call, or a column of a table in the query, stands as SQL.
+function isExpression(value) {
+  const l = statement.tokens(value) || [];
+  if (l.length < 3 || !/^[\p{L}_"`[]/u.test(l[0].text)) return false;
+  if (l[1].text === '.') return l.length === 3 && part.columns(statement.unquote(l[0].text)).includes(statement.unquote(l[2].text));
+  if (l[1].text !== '(' || l[1].start !== l[0].end) return false;
+  const after = l[l.findIndex((t, i) => i > 1 && !t.depth) + 1];
+  return !after || /^([+\-*/%]|\|\|)$/.test(after.text);
+}
+const textColumn = field => {
+  const f = part.field(field), table = f && (f.alias || findTableForColumn(f.name, criteriagrid.getQueryTables().tableNames));
+  return !!table && /^(text|uuid|character|date|time)/.test(part.type(table, f.name));
+};
+const isSQL = v => quotedText(v) || (v.startsWith('(') && v.endsWith(')')) || isExpression(v);
+const literal = (field, v) => isSQL(v) || (NUMBER.test(v) && !textColumn(field)) ? v : "'" + v.replaceAll("'", "''") + "'";
+const bounds = v => { const cut = statement.tokens(v) && v.match(/^([\s\S]*?\S)\s+AND\s+(\S[\s\S]*)$/i); return cut ? [cut[1], cut[2]] : null; };
+// What a person typed, made to fit the operator.
+function typedValue(field, op, value) {
+  if (!value || value === '(None)') return value;
+  if (op === 'IN') return value.startsWith('(') && value.endsWith(')') ? value : '(' + statement.commas(value).filter(Boolean).map(v => literal(field, v)).join(', ') + ')';
+  if (op === 'BETWEEN') return bounds(value)?.map(v => literal(field, v)).join(' AND ') || value;
+  if (op === 'IS') return /^(NOT\s+)?(NULL|TRUE|FALSE)$/i.test(value) ? value.toUpperCase() : literal(field, value);
+  return NUMBER.test(value) && textColumn(field) ? literal(field, value) : value;
+}
+// A picked value comes as SQL. The grid shows plain text without its quotes.
+function plainValue(sql, op) {
+  if (op === 'IN') return '(' + sql + ')';
+  if (!quotedText(sql) || op === 'BETWEEN' || op === 'IS') return sql;
+  const plain = sql.slice(1, -1).replaceAll("''", "'");
+  return plain.trim() !== plain || !plain || NUMBER.test(plain) || /^['"(]/.test(plain) || isExpression(plain) ? sql : plain;
+}
+// Carries a value over to another operator: lists and ranges keep their first.
+function valueForOperator(field, op, value) {
+  const equal = ['=', '<>', '!='].includes(op);
+  if (value === '(None)') return equal ? value : op === 'IS' ? 'NULL' : '';
+  if (op === 'IS' || !value) return typedValue(field, op, value);
+  if (/^(NOT\s+)?NULL$/i.test(value)) return equal && !/^NOT/i.test(value) ? '(None)' : '';
+  const isList = value.startsWith('(') && value.endsWith(')') && !/^\(\s*(SELECT|WITH)\b/i.test(value);
+  const range = bounds(value)?.every(isRaw);
+  if ((op === 'IN' && value.startsWith('(')) || (op === 'BETWEEN' && range)) return value;
+  const first = isList ? statement.commas(value.slice(1, -1))[0] || '' : range ? bounds(value)[0] : value;
+  return op === 'IN' ? '(' + literal(field, first) + ')' : op === 'BETWEEN' ? first : plainValue(first, op);
+}
+const isRaw = v => isSQL(v) || NUMBER.test(v);
 function getSVGObject(attributes) {
 	var element;
 	for (const [key, value] of Object.entries(attributes)) if (key === 'type') element = document.createElementNS("http://www.w3.org/2000/svg", value);
@@ -2062,51 +1867,89 @@ function createColumnCombo(value, placeholder, onCommit, onPick) {
 
 	const list = document.createElement('div');
 	list.className = 'criteria-combo-list';
-	list.style.display = 'none';
+	list.id = 'criteria-list-' + ++combos;
+	list.setAttribute('role', 'listbox');
+	list.setAttribute('aria-label', placeholder);
 	wrap.appendChild(list);
+	for (const [k, v] of Object.entries({ role: 'combobox', 'aria-label': placeholder, 'aria-controls': list.id, 'aria-autocomplete': 'list' })) input.setAttribute(k, v);
+	let active = -1;
+	const hide = () => {
+		list.style.display = 'none';
+		active = -1;
+		input.setAttribute('aria-expanded', 'false');
+		input.removeAttribute('aria-activedescendant');
+	};
+	hide();
+	const pickItem = (c) => {
+		if (onPick) {
+			// Append-style pick (GROUP BY): accumulate columns and keep the
+			// dropdown open; commit happens on blur/Enter.
+			onPick(c, input);
+			input.focus();
+			renderList('');
+		} else {
+			// Replace-style pick (HAVING field): set and commit immediately.
+			input.value = c;
+			hide();
+			onCommit(input.value);
+		}
+	};
 
 	const renderList = (filter) => {
 		list.replaceChildren();
 		const f = (filter || '').toLowerCase();
 		const matches = choices.filter((c) => c.toLowerCase().includes(f));
-		if (!matches.length) { list.style.display = 'none'; return; }
-		matches.forEach((c) => {
+		if (!matches.length) { hide(); return; }
+		input.setAttribute('aria-expanded', 'true');
+		active = Math.min(active, matches.length - 1);
+		if (active < 0) input.removeAttribute('aria-activedescendant');
+		else input.setAttribute('aria-activedescendant', list.id + '-' + active);
+		matches.forEach((c, i) => {
 			const item = document.createElement('div');
-			item.className = 'criteria-combo-item';
+			item.className = 'criteria-combo-item' + (i === active ? ' active' : '');
+			item.id = list.id + '-' + i;
+			item.setAttribute('role', 'option');
+			item.setAttribute('aria-selected', String(i === active));
 			item.textContent = c;
 			// mousedown (not click) so it fires before the input's blur.
 			item.addEventListener('mousedown', (e) => {
 				e.preventDefault();
-				if (onPick) {
-					// Append-style pick (GROUP BY): accumulate columns and keep the
-					// dropdown open; commit happens on blur/Enter.
-					onPick(c, input);
-					input.focus();
-					renderList('');
-				} else {
-					// Replace-style pick (HAVING field): set and commit immediately.
-					input.value = c;
-					list.style.display = 'none';
-					onCommit(input.value);
-				}
+				pickItem(c);
 			});
 			list.appendChild(item);
 		});
 		list.style.display = 'block';
+		list.children[active]?.scrollIntoView({ block: 'nearest' });
 	};
 
 	// preventDefault keeps focus on the input so clicking the caret doesn't blur-commit.
 	caret.addEventListener('mousedown', (e) => {
 		e.preventDefault();
 		if (list.style.display === 'none') { renderList(''); input.focus(); }
-		else { list.style.display = 'none'; }
+		else hide();
 	});
-	input.addEventListener('input', () => renderList(input.value));
+	let filter = '';
+	input.addEventListener('input', () => { active = -1; filter = input.value; renderList(filter); });
 	input.addEventListener('keydown', (e) => {
-		if (e.key === 'Enter') { e.preventDefault(); list.style.display = 'none'; onCommit(input.value); input.blur(); }
-		else if (e.key === 'Escape') { list.style.display = 'none'; input.blur(); }
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			if (active >= 0) return pickItem(list.children[active].textContent);
+			hide();
+			onCommit(input.value);
+			input.blur();
+		} else if (e.key === 'Escape') {
+			if (list.style.display === 'none') input.value = value || '';
+			hide();
+		} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			if (list.style.display === 'none') { active = -1; filter = ''; renderList(''); }
+			const n = list.children.length;
+			if (!n) return;
+			active = (active + (e.key === 'ArrowDown' ? 1 : active < 0 ? 0 : -1) + n) % n;
+			renderList(filter);
+		}
 	});
-	input.addEventListener('blur', () => { list.style.display = 'none'; onCommit(input.value); });
+	input.addEventListener('blur', () => { hide(); onCommit(input.value); });
 	return wrap;
 }
 
@@ -2132,7 +1975,11 @@ function renderHavingRow(cond, i) {
 		if (op === cond.operator) o.selected = true;
 		opSel.appendChild(o);
 	});
-	opSel.addEventListener('change', () => { cond.operator = opSel.value; runGroupingQuery(); });
+	opSel.addEventListener('change', () => {
+		cond.value = valInput.value = valueForOperator(cond.field || '', opSel.value, (cond.value || '').trim());
+		cond.operator = opSel.value;
+		runGroupingQuery();
+	});
 	row.appendChild(opSel);
 
 	const valInput = document.createElement('input');
@@ -2142,7 +1989,7 @@ function renderHavingRow(cond, i) {
 	valInput.placeholder = messages.criteria;
 	valInput.setAttribute('aria-label', messages.criteria);
 	opSel.setAttribute('aria-label', messages.operator);
-	const commitVal = () => { if (valInput.value === (cond.value || '')) return; cond.value = valInput.value; runGroupingQuery(); };
+	const commitVal = () => { if (valInput.value === (cond.value || '')) return; cond.value = valInput.value = typedValue(cond.field || '', cond.operator || '=', valInput.value.trim()); runGroupingQuery(); };
 	valInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitVal(); valInput.blur(); } });
 	valInput.addEventListener('blur', commitVal);
 	row.appendChild(valInput);
@@ -2178,7 +2025,7 @@ function renderGrouping() {
 		groupByColumns.join(', '),
 		messages.groupColumns,
 		(val) => {
-			const cols = val.trim() ? val.split(',').map((s) => s.trim()).filter(Boolean) : [];
+			const cols = val.trim() ? statement.commas(val).filter(Boolean) : [];
 			if (sameStringList(cols, groupByColumns)) return;
 			groupByColumns = cols;
 			runGroupingQuery();
@@ -2187,7 +2034,7 @@ function renderGrouping() {
 		// hold several columns) rather than replacing what's there.
 		(chosen, input) => {
 			const cur = input.value.trim();
-			const parts = cur ? cur.split(',').map((s) => s.trim()).filter(Boolean) : [];
+			const parts = cur ? statement.commas(cur).filter(Boolean) : [];
 			if (!parts.some((p) => p.toLowerCase() === chosen.toLowerCase())) parts.push(chosen);
 			input.value = parts.join(', ');
 		}
@@ -2238,8 +2085,8 @@ function conditionToLeaf(text) {
         value = '(None)';
     } else if (/^'(?:[^']|'')*'$/.test(value)) {
         const plain = value.slice(1,-1).replaceAll("''","'");
-        if (plain.trim() === plain && !/^$|^-?\d+(\.\d+)?$|^['"(]/.test(plain) && operator !== 'BETWEEN' && operator !== 'IS') value = plain;
-    } else if (!/^-?\d+(\.\d+)?$/.test(value) && whereStripOuterParens(value) === value && !['BETWEEN','IS'].includes(operator)) return raw;
+        if (plain.trim() === plain && !/^$|^-?\d+(\.\d+)?$|^['"(]/.test(plain) && !isExpression(plain) && plain !== 'Exists' && operator !== 'BETWEEN' && operator !== 'IS') value = plain;
+    } else if (!/^-?\d+(\.\d+)?$/.test(value) && whereStripOuterParens(value) === value && !['BETWEEN','IS'].includes(operator) && !isExpression(value)) return raw;
     return {type:'Expression',operator,left:{type:'Identifier',name:left},right:{type:'Literal',value},not};
 }
 function whereStripOuterParens(str) {
@@ -2296,7 +2143,7 @@ function whereClauseToAST(whereClause) {
 }
 
 function findTableForColumn(columnName, tablesInQuery) {
-    const found = [...tablesInQuery].filter(t => part.columns(t).includes(columnName));
+    const found = [...tablesInQuery].filter(t => part.columns(t).includes(statement.unquote(columnName)));
     return found.length === 1 ? found[0] : null;
 }
 
@@ -2315,7 +2162,7 @@ function qualifyColumnName(columnName, tablesInQuery) {
     // Find which table this column belongs to
     const tableName = findTableForColumn(columnName, tablesInQuery);
     if (tableName) {
-        return `${tableName}.${columnName}`;
+        return `${statement.quote(tableName)}.${columnName}`;
     }
 
     // If we can't find the table, return as-is (might cause ambiguity error, but better than breaking)
@@ -2339,6 +2186,8 @@ function astToWhereClause(ast, tablesInQuery = null) {
         if (!ast.operator) return ast.not ? `NOT (${left})` : left;
         let op = ast.operator;
         let right = ast.right?.value;
+        // A row still without a value filters nothing yet.
+        if (!String(right ?? '').trim() || (op === 'BETWEEN' && !bounds(right))) return '';
         // "(None)" is the NULL sentinel (offered in the value dropdown when the operator is
         // "="). "<field> = (None)" emits "<field> IS NULL"; "<field> <>/!= (None)" emits
         // "<field> IS NOT NULL". (conditionToLeaf maps the reverse direction.)
@@ -2355,7 +2204,7 @@ function astToWhereClause(ast, tablesInQuery = null) {
             !/^-?\d+(\.\d+)?$/.test(right) && op !== 'BETWEEN' && op !== 'IS' &&
             !(right.startsWith("'") && right.endsWith("'")) &&
             !(right.startsWith('"') && right.endsWith('"')) &&
-            !(right.startsWith('(') && right.endsWith(')'))
+            !(right.startsWith('(') && right.endsWith(')')) && !isExpression(right)
         ) {
             right = `'${right.replace(/'/g, "''")}'`;
         }
@@ -2544,88 +2393,13 @@ function renderOrderBySVG(selectStmt) {
 
     addRow('LIMIT:', selectStmt.limit);
 
-    // Editable combobox for the "+" bar: a free-form <input> plus a caret that
-    // drops down the result-column names (reuses the criteria grid's .criteria-combo
-    // styles). Typing commits an expression/column verbatim; picking from the list
-    // commits that column. A typed value matching a result column is quoted as an
-    // identifier; anything else (a function/expression) is emitted raw.
-    function openOrderByCombo(barY, barW) {
+    // The "+" bar's combobox. A result column is sorted by name. Anything else
+    // typed there, such as a function, is written as it stands.
+    function openOrderByCombo(bar) {
         const cols = griddata.length ? Object.keys(griddata[0]) : [];
-        const svgRect = svg.getBoundingClientRect();
-        const boxWidth = Math.max(barW - 4, 150);
-        const boxLeft = svgRect.left + padding + 2;
-        const boxTop = svgRect.top + barY - 1;
-
-        const wrap = document.createElement('div');
-        wrap.className = 'criteria-combo';
-        wrap.style.left = boxLeft + 'px';
-        wrap.style.top = boxTop + 'px';
-        wrap.style.width = boxWidth + 'px';
-
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.classList.add('criteria-editor');
-        input.setAttribute('autocomplete', 'off');
-        input.placeholder = messages.expression;
-        wrap.appendChild(input);
-
-        const caret = document.createElement('div');
-        caret.className = 'criteria-combo-caret';
-        caret.textContent = '▾'; // ▾
-        wrap.appendChild(caret);
-
-        const list = document.createElement('div');
-        list.className = 'criteria-combo-list';
-        list.style.left = boxLeft + 'px';
-        list.style.top = (boxTop + 24) + 'px';
-        list.style.width = boxWidth + 'px';
-        list.style.display = 'none';
-
-        document.body.appendChild(wrap);
-        document.body.appendChild(list);
-        input.focus();
-
-        let done = false;
-        const cleanup = () => { if (wrap.parentNode) wrap.remove(); if (list.parentNode) list.remove(); };
-        const commit = (chosen) => {
-            if (done) return;
-            done = true;
-            const val = (chosen != null ? chosen : input.value || '').trim();
-            cleanup();
-            if (!val) return;
-            const isColumn = cols.some((c) => orderByKey(c) === orderByKey(val));
-            addColumnSort(val, isColumn ? quoteIdent(val) : val);
-        };
-        const cancel = () => { if (done) return; done = true; cleanup(); };
-
-        const renderList = (filter) => {
-            list.replaceChildren();
-            const f = (filter || '').toLowerCase();
-            const matches = cols.filter((c) => c.toLowerCase().includes(f));
-            if (!matches.length) { list.style.display = 'none'; return; }
-            matches.forEach((c) => {
-                const item = document.createElement('div');
-                item.className = 'criteria-combo-item';
-                item.textContent = c;
-                // mousedown (not click) so it fires before the input's blur.
-                item.addEventListener('mousedown', (e) => { e.preventDefault(); input.value = c; commit(c); });
-                list.appendChild(item);
-            });
-            list.style.display = 'block';
-        };
-
-        // preventDefault keeps focus on the input so the caret click doesn't blur-commit.
-        caret.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            if (list.style.display === 'none') { renderList(''); input.focus(); }
-            else { list.style.display = 'none'; }
-        });
-        input.addEventListener('input', () => renderList(input.value));
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') { e.preventDefault(); commit(); }
-            else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-        });
-        input.addEventListener('blur', () => commit());
+        openCombo(bar, '', cols.map(value => ({ value })), { label: messages.sort, placeholder: messages.expression, commit: val => {
+            if (val) addColumnSort(val, cols.some(c => orderByKey(c) === orderByKey(val)) ? quoteIdent(val) : val);
+        } });
     }
 
     // "+" bar to add a new ORDER BY term (mirrors the criteria grid's add bar).
@@ -2650,7 +2424,7 @@ function renderOrderBySVG(selectStmt) {
         bar.setAttribute('pointer-events', 'all');
         bar.addEventListener('mouseenter', () => bar.setAttribute('fill', barHover));
         bar.addEventListener('mouseleave', () => bar.setAttribute('fill', barFill));
-        bar.addEventListener('click', () => openOrderByCombo(barY, barW));
+        bar.addEventListener('click', () => openOrderByCombo(bar));
         control(bar, 'sort+', messages.sort);
         svg.appendChild(bar);
 
@@ -2728,11 +2502,42 @@ function renderOrderBySVG(selectStmt) {
         control(cell,cell.dataset.id,"AND / OR: "+(this.metadata[group].label || "AND"));
       }
     }
+    fitLabels(area);
     restoreControl(area);
   };
+  // A label wider than its cell is drawn shortened, with the full text as its
+  // tooltip. The full text stays in the cell, where the grid reads it. A whole
+  // condition takes the width of its row.
+  function fitLabels(area) {
+    const text = (row,col) => area.querySelector('rect[data-id="c'+col+'r'+row+'"]')?.nextElementSibling;
+    for (const cell of [...area.querySelectorAll("rect[data-id]")]) {
+      const [col,row] = cell.dataset.id.slice(1).split("r").map(Number), label = cell.nextElementSibling;
+      if (col > 2 || !label?.textContent.trim()) continue;
+      const alone = col === 2 && !text(row,1)?.textContent.trim() && !text(row,0)?.textContent.trim();
+      const x = +cell.getAttribute("x"), end = alone ? area.querySelector('rect[data-id="c0r'+row+'"]') : cell;
+      const room = +end.getAttribute("x") + +end.getAttribute("width") - x - (col === 0 || alone ? 24 : 8);
+      if (label.getComputedTextLength() <= room) continue;
+      const short = label.cloneNode(true), full = label.textContent.replace(/\s+/g," ").trim();
+      short.setAttribute("text-anchor","start");
+      short.setAttribute("x",x+5);
+      short.classList.add("short-label");
+      label.style.visibility = "hidden";
+      area.append(short);
+      let low = 0, high = full.length;
+      while (low < high) {
+        const middle = Math.ceil((low+high)/2);
+        short.textContent = full.slice(0,middle)+"…";
+        if (short.getComputedTextLength() <= room) low = middle; else high = middle-1;
+      }
+      short.textContent = full.slice(0,low)+"…";
+      const tip = svg("title",{});
+      tip.textContent = full;
+      cell.append(tip);
+    }
+  }
   // Bind the editor to the SELECT being edited. Only the clauses that changed
   // here are rewritten.
-  let last = {}, lastExists = [];
+  let last = {}, lastExists = [], lastPart;
   function clauses() {
     return {where:astToWhereClause(criteriagrid.ast,new Set(criteriagrid.getQueryTables().tableNames)),
       group:groupByClause(),having:havingClause()};
@@ -2768,11 +2573,16 @@ function renderOrderBySVG(selectStmt) {
     const leaves = !having ? [] : having.marks.includes("OR") ? [conditionToLeaf("("+core.having+")")] : having.parts.map(conditionToLeaf);
     havingConditions = leaves.map(c => c.not ? {field:astToWhereClause(c),operator:"",value:""} : {field:c.left.name,operator:c.operator,value:c.right.value});
     const joined = core?.joins || [];
+    // Unchanged criteria keep their unfinished rows and open connectors.
+    const same = lastPart === part.key() && (core?.where || "") === last.where;
+    lastPart = part.key();
     const absent = joined.filter(j => j.type === "LEFT OUTER JOIN" && (criteriagrid.notExistsTables || []).includes(j.alias)).map(j => j.alias);
     criteriagrid.notExistsTables = absent;
-    criteriagrid.existsTables = [...joined.filter(j => j.type === "INNER JOIN").map(j => j.alias),...absent];
+    // A right outer join already keeps only rows of its table. With every
+    // table shown, that is listed too, though the row changes nothing.
+    criteriagrid.existsTables = [...joined.filter(j => j.type === "INNER JOIN" || (j.type === "RIGHT OUTER JOIN" && part.shownAll())).map(j => j.alias),...absent];
     lastExists = criteriagrid.existsTables.slice();
-    criteriagrid.create(whereClauseToAST(core?.where) || {});
+    criteriagrid.create((same && criteriagrid.ast) || whereClauseToAST(core?.where) || {});
     last = clauses();
     renderGrouping();
     renderOrderBySVG(core);
@@ -2780,6 +2590,7 @@ function renderOrderBySVG(selectStmt) {
   criteriagrid.setupEventListeners();
   return {sync, redraw() { criteriagrid.create(criteriagrid.ast || {}); refreshOrderByArea(); },
     results(rows) { griddata = rows; refreshOrderByArea(); },
+    direction: columnSortDir,
     sort(col) {
       const dir = columnSortDir(col);
       if (dir === "DESC") removeColumnSort(col);

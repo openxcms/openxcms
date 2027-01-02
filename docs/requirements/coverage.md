@@ -21,10 +21,10 @@ Where each [guardianship and conservatorship](guardianship.md), [civil](civil.md
 | GC-11 | Issue letters of office, record each certified copy, and let a third party verify that letters are current. | Pilot | Not built |  |
 | GC-12 | Register and certify professional guardians, and list all their appointments and their reports' status in one place. | Later | Not built |  |
 | GC-20 | Calculate deadlines for the inventory, care plan, annual report on the person, and annual accounting from the appointment date. Send reminders before each is due. | Pilot | Partial | [Annual deadlines](../../tests/integration/proceedings_test.go) use court calendars. Inventory and care plan schedules remain. |
-| GC-21 | Mark overdue reports, notify the appointee, and escalate to an order to show cause. | Pilot | Partial | [Overdue example](../../definitions/examples/substitution-while-overdue.scenario.yaml) preserves the obligation. Reminders and escalation remain. |
+| GC-21 | Mark overdue reports, notify the appointee, and escalate to an order to show cause. | Pilot | Partial | [Overdue example](../../definitions/examples/substitution-while-overdue.scenario.yaml) preserves the obligation. [Reminders](../../tests/integration/proceedings_test.go) go out by a clerk's command, for one case or a whole list. Automatic reminders and escalation remain. |
 | GC-22 | Accept an accounting as structured data (beginning balance, receipts, disbursements, assets, ending balance) as well as a document. Check that it balances and that it continues the prior period. | Pilot | Partial | The [account packet](../../definitions/forms/4-account.packet.yaml) checks figures. Settlement by period remains. |
 | GC-23 | Route each report to an examiner or auditor, record the review result, and let the reviewer ask questions or recommend action. | Pilot | Partial | [Review](../../tests/integration/intake_family_test.go) allows questions and recommendations. Settlement still needs a court decision. |
-| GC-24 | Flag warning signs in reports: large or unusual disbursements, payments to the appointee, missing periods, falling asset values, and changes of residence. | Later | Not built |  |
+| GC-24 | Flag warning signs in reports: large or unusual disbursements, payments to the appointee, missing periods, falling asset values, and changes of residence. | Later | Partial | Payments above receipts, a falling balance, a balance not carried over, and missing days are flagged, and a reviewer clears one with a reason. Payments to the appointee and changes of residence are not checked. [Test](../../tests/integration/intake_family_test.go). |
 | GC-25 | Keep the care plan and the person's medical and financial details confidential, while the docket entry stays public. | Pilot | Partial | [Disclosure](../../tests/integration/access_test.go) protects confidential records. Verify every financial and medical field across all outputs. |
 | GC-26 | Require court approval before certain acts (sale of real property, a change of residence, a move out of state, or fees), and link each approval to its request. | Later | Not built |  |
 | GC-27 | Record the appointee's fee and expense requests and the amounts approved. | Later | Not built |  |
@@ -70,16 +70,16 @@ Both practices run on fictional example case types, which stay separate from the
 | CR-17 | Accept search warrant applications and returns, often outside any case and sealed. | Not built |  |
 | CR-18 | Handle wiretap orders under their own confidentiality rules. | Not built |  |
 | CR-20 | Set release conditions and bail, using the state's bail schedule or pretrial risk assessment, and tie each condition to the judge who set it. | Not built |  |
-| CR-21 | Record bail posted: by whom (the defendant, another person, or a surety company), its type and amount, and to whom it is returned. | Not built |  |
+| CR-21 | Record bail posted: by whom (the defendant, another person, or a surety company), its type and amount, and to whom it is returned. | Partial | Bonds record the defendant, type and amount. Who posted it and who is repaid are not recorded. [Test](../../tests/integration/standing_test.go). |
 | CR-22 | Record a bail forfeiture when the defendant fails to appear. Notify the surety, track the time to set it aside, and enter judgment on the bond. | Not built |  |
 | CR-23 | Apply bail to fines, fees, and restitution in the same or another case, requiring the full amount to be allocated. | Not built |  |
 | CR-24 | Transfer bail between cases and counties. | Not built |  |
 | CR-25 | Warn about liens on bail before it is refunded or forfeited, and file the federal report for large cash bail where required. | Not built |  |
-| CR-26 | Exonerate the bond when the case ends, and refund it. | Not built |  |
+| CR-26 | Exonerate the bond when the case ends, and refund it. | Partial | A bond ends with a reason. No refund is made. [Test](../../tests/integration/standing_test.go). |
 | CR-27 | Report each bail decision to the state within its time limit where the state requires it, and list those not yet sent. | Not built |  |
-| CR-30 | Issue a bench warrant when the defendant fails to appear, and send it to law enforcement and the state warrant registry. | Not built |  |
-| CR-31 | Recall a warrant when the defendant appears or pays, and notify the agency at once. | Not built |  |
-| CR-32 | Record when a warrant is served, and schedule the defendant's appearance. | Not built |  |
+| CR-30 | Issue a bench warrant when the defendant fails to appear, and send it to law enforcement and the state warrant registry. | Partial | A warrant is entered with a signed order and shown on the case and in lists. It is not sent to law enforcement or a registry. [Test](../../tests/integration/standing_test.go). |
+| CR-31 | Recall a warrant when the defendant appears or pays, and notify the agency at once. | Partial | A warrant is recalled with its date and reason. No agency is notified. [Test](../../tests/integration/standing_test.go). |
+| CR-32 | Record when a warrant is served, and schedule the defendant's appearance. | Partial | A warrant ends as served, with its date. No appearance is scheduled. [Test](../../tests/integration/standing_test.go). |
 | CR-33 | Report active warrants and their age. | Not built |  |
 | CR-34 | Exclude time when a warrant was outstanding from case age and speedy trial calculations. | Not built |  |
 | CR-35 | List warrants still active on closed cases, confirm that the agency received each recall, and show an active warrant whenever the person's record is opened. | Not built |  |
@@ -165,7 +165,7 @@ Both practices run on fictional example case types, which stay separate from the
 | CV-52 | Accept name change petitions, with required publication, background checks, and sealing where the petitioner is a survivor of violence. | Not built |  |
 | CV-53 | Report default rates, representation and outcomes by type of filer in debt and eviction cases. | Not built |  |
 | TR-01 | Accept electronic citations from law enforcement in bulk, check them against state edits with local overrides, and fix and resubmit rejected ones. | Not built |  |
-| TR-02 | Record citation details: location, driver or passenger, agency control number, offense codes, vehicle type and plate, commercial vehicle, hazardous materials, driver's license, and speed. | Not built |  |
+| TR-02 | Record citation details: location, driver or passenger, agency control number, offense codes, vehicle type and plate, commercial vehicle, hazardous materials, driver's license, and speed. | Partial | The citation number is recorded, checked, and found in the public search. The other details are not recorded. [Test](../../tests/integration/standing_test.go). |
 | TR-03 | Accept a citation for an offense not yet in the statute table, and resolve it later. | Not built |  |
 | TR-04 | Read driver's license barcodes to fill in the defendant's details. | Not built |  |
 | TR-05 | Track citation books issued to officers. | Not built |  |

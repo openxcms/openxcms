@@ -939,3 +939,32 @@ body.has-list-module { height: 100dvh; display: flex; flex-direction: column; ov
 
 /* An opened group fills the page, so its tiles flow with the window. */
 .frame.is-open { width: 100%; box-sizing: border-box; }
+
+/* A group of more than ten tiles collapses them: one row of text each, only
+   the title. The Docs, Configuration and Data binders all use this rule. */
+.frame:has(.tile:nth-child(11)) .tiles { gap: .35rem .6rem; }
+.frame:has(.tile:nth-child(11)) .tile {
+  grid-column: auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+  padding: .3rem .65rem;
+  border-radius: .45rem;
+}
+.frame.has-pairs:has(.tile:nth-child(11)) .tile { grid-column: span 2; }
+.frame:has(.tile:nth-child(11)) .tile :is(.tile-icon, small) { display: none; }
+.frame:has(.tile:nth-child(11)) .tile .label { display: block; justify-items: stretch; height: auto; text-align: left; }
+.frame:has(.tile:nth-child(11)) .tile strong {
+  overflow: hidden;
+  font-size: .8rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+.frame.is-open:has(.tile:nth-child(11)) .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)) !important;
+}

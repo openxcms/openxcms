@@ -1,6 +1,6 @@
 # 0014. Workspace roles are configuration, enforced by the API
 
-- Status: Accepted, amended by [0015](0015-field-and-record-rights-in-roles.md) (field and record rights; roles held through groups)
+- Status: Accepted, extended by [0057](0057-user-admin.md), amended by [0015](0015-field-and-record-rights-in-roles.md) (field and record rights; roles held through groups)
 - Date: 2026-12-02
 
 ## Context

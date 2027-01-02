@@ -179,7 +179,7 @@ func TestBinderOpensDocumentsWithoutSignIn(t *testing.T) {
 func TestBinderRoadmapAndBacklog(t *testing.T) {
 	hs := binderSite(t)
 	ctx := binderBrowser(t)
-	const roadmap = `.tile[aria-label="Roadmap"]`
+	const roadmap = `.tile[data-title="Roadmap"]`
 	const backlog = `#json-view a[href="#docs/engineering-backlog.md"]`
 	const back = `#json-view a[href="#docs/roadmap.md"]`
 	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"),
@@ -323,9 +323,9 @@ func TestBinderPracticeAreas(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, "home.jpg"), b, 0o644)
 	}
 	// By keyboard: an area is a button, and so is each of its documents.
-	run(t, ctx, chromedp.Focus(`.tile[aria-label="Criminal and Traffic Law"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
+	run(t, ctx, chromedp.Focus(`.tile[data-title="Criminal and Traffic Law"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
 	eventually(t, ctx, "the area alone", `document.querySelectorAll('#groups .frame').length===1 && document.querySelector('#groups .frame').getAttribute('aria-label')==='Criminal and Traffic Law'`, 3*time.Second)
-	eventually(t, ctx, "a reference's title and own description", `(() => { const n = document.querySelector('.tile[aria-label="Criminal and traffic requirements"]'); return !!n && n.textContent.includes('typical life of a felony'); })()`, 3*time.Second)
+	eventually(t, ctx, "a reference's title and own description", `(() => { const n = document.querySelector('.tile[data-title="Criminal and traffic requirements"]'); return !!n && n.textContent.includes('typical life of a felony'); })()`, 3*time.Second)
 	axeScan(t, ctx, "practice area", "main")
 	if dir := os.Getenv("OPENXCMS_SHOTS"); dir != "" {
 		var b []byte
@@ -338,7 +338,7 @@ func TestBinderPracticeAreas(t *testing.T) {
 	run(t, ctx, chromedp.EmulateViewport(700, 900))
 	eventually(t, ctx, "a narrow window fits", clear+` && document.documentElement.scrollWidth <= innerWidth`, 3*time.Second)
 	run(t, ctx, chromedp.EmulateViewport(1440, 900))
-	run(t, ctx, chromedp.Focus(`.tile[aria-label="Criminal and traffic requirements"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
+	run(t, ctx, chromedp.Focus(`.tile[data-title="Criminal and traffic requirements"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
 	eventually(t, ctx, "the document", `document.querySelector('#json-view').textContent.includes('CR-69') && document.querySelector('[aria-current=true]')?.textContent==='Criminal and traffic requirements'`, 5*time.Second)
 	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.nav-tile')].find(n => n.textContent.startsWith('Requirement coverage')).click()`, nil))
 	eventually(t, ctx, "coverage", `document.querySelector('#json-view').textContent.includes('CR-38')`, 5*time.Second)
@@ -350,4 +350,41 @@ func TestBinderPracticeAreas(t *testing.T) {
 	// Home shows every group again.
 	run(t, ctx, chromedp.Click(`#nav-home`, chromedp.ByQuery))
 	eventually(t, ctx, "home", `document.querySelectorAll('#groups .frame').length>5`, 3*time.Second)
+}
+
+// Sources has a page per source with the requirements that cite it. A group
+// of more than ten tiles, such as this one, shows each as one line with only
+// its title; a smaller group keeps its full tiles, and so does a search that
+// leaves ten or fewer.
+func TestBinderSourcesAndCollapsedTiles(t *testing.T) {
+	hs := binderSite(t)
+	ctx := binderBrowser(t)
+	const sources = `document.querySelector('#groups .frame[aria-label="Sources"]')`
+	run(t, ctx, chromedp.Navigate(hs.URL+"/docs/"), chromedp.WaitVisible(`.tile`, chromedp.ByQuery))
+	// Whether each group is collapsed exactly when it has more than ten tiles,
+	// and every collapsed title keeps to one line inside its tile.
+	const shape = `[...document.querySelectorAll('#groups .frame')].every(f => { const tiles = [...f.querySelectorAll('.tile')], many = tiles.length > 10;
+		return tiles.every(n => { const box = n.getBoundingClientRect(), text = n.querySelector('strong').getBoundingClientRect();
+			return many ? box.height < 34 && text.height < 24 && text.left >= box.left && text.right <= box.right && getComputedStyle(n.querySelector('small')).display === 'none' && getComputedStyle(n.querySelector('.tile-icon')).display === 'none'
+				: box.height > 100 && getComputedStyle(n.querySelector('small')).display !== 'none'; }); })`
+	eventually(t, ctx, "large groups collapsed", sources+`?.querySelectorAll('.tile').length > 30 && `+shape, 5*time.Second)
+	eventually(t, ctx, "the tooltip has the whole title", `[...document.querySelectorAll('.tile')].every(n => n.title.startsWith(n.querySelector('strong').textContent))`, time.Second)
+	axeScan(t, ctx, "binder with collapsed groups", "body")
+
+	// A phone shows two columns, and nothing runs off the page.
+	run(t, ctx, chromedp.EmulateViewport(390, 900))
+	eventually(t, ctx, "fits a phone", `[...document.querySelectorAll('#groups .tile')].every(n => n.getBoundingClientRect().right <= innerWidth) && `+shape, 3*time.Second)
+	run(t, ctx, chromedp.EmulateViewport(1440, 900))
+	eventually(t, ctx, "wide again", sources+`.getBoundingClientRect().width > 1000`, 3*time.Second)
+
+	run(t, ctx, chromedp.SendKeys("#search", "garnishment", chromedp.ByQuery))
+	eventually(t, ctx, "a short result is shown in full", `document.querySelectorAll('.tile[data-title="New Mexico: garnishment procedure"]').length===1 && `+shape, 3*time.Second)
+
+	// By keyboard: the source opens, lists its requirement, and links to the
+	// document the requirement is in.
+	run(t, ctx, chromedp.Focus(`.tile[data-title="New Mexico: garnishment procedure"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
+	eventually(t, ctx, "requirement listed", `document.querySelector('#json-view table')?.textContent.includes('CV-44')`, 5*time.Second)
+	axeScan(t, ctx, "a source's page", "body")
+	run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('#json-view a')].find(n => n.textContent==='Civil requirements').click()`, nil))
+	eventually(t, ctx, "requirement document opens", `document.querySelector('#json-view h1')?.textContent==='Civil requirements'`, 5*time.Second)
 }

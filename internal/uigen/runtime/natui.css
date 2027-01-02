@@ -96,7 +96,7 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 
 .views { grid-row: 2; grid-column: 2; display: flex; min-width: 0; min-height: 0; }
 .view { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.commandbar { flex: none; display: flex; align-items: center; height: var(--commandbar-h); background: var(--command-bar); border-bottom: 1px solid var(--border); overflow: hidden; }
+.commandbar { flex: none; display: flex; align-items: center; min-height: var(--commandbar-h); background: var(--command-bar); border-bottom: 1px solid var(--border); overflow: hidden; }
 .commandbar > svg { flex: none; }
 .commandbar > .view-search { flex: 0 1 440px; min-width: 200px; margin-left: 12px; color: var(--text-muted); }
 .view-search:focus-within .search-box { stroke: var(--focus); stroke-width: 2; }
@@ -106,12 +106,12 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 }
 .view-search input::placeholder { color: var(--text-muted); opacity: 1; }
 .panes { display: flex; flex: 1; min-height: 0; }
-.pane { flex: none; overflow-y: auto; overflow-x: hidden; min-height: 0; position: relative; }
+.pane { flex: 0 1 auto; min-width: 160px; overflow-y: auto; overflow-x: hidden; min-height: 0; position: relative; }
 .pane.fill { flex: 1; min-width: 280px; }
 .pane-nav { background: var(--nav-bg); }
 .pane.has-filters { display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
 .list-filters { flex: none; max-height: 60%; overflow: auto; padding: 10px 16px 14px; border-top: 1px solid var(--border); }
-.list-filters h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.list-filters h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .filter-fields { display: grid; gap: 6px; }
 .filter-fields label { display: grid; grid-template-columns: minmax(52px, 1fr) minmax(0, 2fr); gap: 6px; align-items: center; color: var(--text-muted); font-size: 12px; }
 .filter-fields input, .filter-fields select, .list-filters button {
@@ -154,7 +154,12 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .menu-item .shortcut { fill: var(--text-muted); font-size: 12px; }
 .menu-item[aria-disabled="true"] { opacity: 0.45; }
 .menu-sep { stroke: var(--border); }
-.toast rect { fill: var(--card); stroke: var(--border); }
+.toast-layer { z-index: 11; }
+.toast-card { fill: var(--card); stroke: var(--border); }
+.toast.kept .toast-card { stroke: var(--warning); }
+.toast-close { color: var(--text); cursor: pointer; outline: none; }
+.toast-close:hover .hit { fill: var(--hover); }
+.toast-close:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .toast text { fill: var(--text); }
 .dialog-scrim { fill: rgba(0,0,0,.5); }
 .dialog-card + text, .dialog text { fill: var(--text); }
@@ -163,7 +168,8 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .dialog .btn.primary text { fill: var(--accent-text); font-weight: 600; }
 .dialog .btn:focus-visible rect { stroke: var(--focus); stroke-width: 2; }
 .dialog .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
-.dialog-form { display: flex; flex-direction: column; gap: 14px; color: var(--text); font: inherit; }
+.dialog-form { display: flex; flex-direction: column; gap: 14px; color: var(--text); font: inherit; overflow-y: auto; }
+.dialog-form > * { flex-shrink: 0; }
 .dialog-form label { display: block; margin-bottom: 6px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .dialog-form select { display: block; width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--input); color: var(--text); font: inherit; }
 .dialog-form select:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; }
@@ -171,6 +177,15 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .dialog-form textarea { resize: vertical; min-height: 84px; }
 .dialog-form textarea:focus, .dialog-form input:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; }
 .dialog-form ::placeholder { color: var(--text-muted); opacity: 1; }
+.dialog-form .checks { margin: 0; padding: 0; border: 0; min-width: 0; }
+.dialog-form .checks legend { padding: 0; margin-bottom: 6px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.dialog-form .checks-count { font-weight: 400; }
+.dialog-form .checks-list { max-height: 208px; overflow-y: auto; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--input); }
+.dialog-form .checks-group { margin: 8px 0 2px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.dialog-form .checks-group:first-child { margin-top: 0; }
+.dialog-form label.check { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 26px; color: var(--text); font-size: inherit; font-weight: 400; }
+.dialog-form label.check[hidden], .dialog-form .checks-group[hidden] { display: none; }
+.dialog-form label.check input { display: inline-block; flex: none; width: 16px; height: 16px; margin: 2px; padding: 0; accent-color: var(--accent); }
 .dialog-form .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dialog-form .chips:empty { display: none; }
 .dialog-form .chip { padding: 3px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
@@ -227,6 +242,19 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .chip rect { fill: none; }
 .chip text { font-size: 12px; font-weight: 600; }
 .section-card { fill: var(--card); stroke: var(--border); }
+.section:focus, .thread:focus { outline: none; }
+.section:focus > .section-card { stroke: var(--focus); stroke-width: 2; }
+.section-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px; background: var(--reading-bg); border-bottom: 1px solid var(--border); }
+.section-bar button { min-height: 26px; padding: 3px 9px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.section-bar button:hover { background: var(--hover); }
+.section-bar button:focus-visible, .table-tools :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.attention-card { fill: var(--card); stroke: var(--warning); }
+.attention-text { fill: var(--text); font-size: 13.5px; }
+.table-tools { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 13px; color: var(--text-muted); }
+.table-tools input { flex: 0 1 240px; min-width: 0; }
+.table-tools input, .table-tools button { box-sizing: border-box; height: 28px; padding: 2px 8px; border: 1px solid var(--text-muted); border-radius: 4px; background: var(--card); color: var(--text); font: inherit; }
+.table-tools button { flex: none; cursor: pointer; }
+.table-tools button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .section-title { font-size: 12px; font-weight: 600; fill: var(--text-muted); letter-spacing: .04em; text-transform: uppercase; }
 .field-label { fill: var(--text-muted); }
 .field-value, .cell, .tl-text, .body-text { fill: var(--text); }
@@ -253,11 +281,44 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .status-item use { color: inherit; }
 .status-item.tone-success text { fill: var(--text-muted); }
 
+.pane:focus { outline: none; } /* focused for screen readers when it opens, not by the keyboard */
+.pane-back { flex: none; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--command-bar); }
+.pane-back button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pane-back button:hover { background: var(--hover); }
+.pane-back button:focus-visible { outline: 2px solid var(--focus); }
+.pane-back svg { flex: none; color: var(--accent); }
+
+/* A narrow or zoomed window (ADR 0062): one pane at a time, the bars wrap,
+   and the whole page scrolls, so nothing is cut off at 320 pixels. natui.js
+   has the same query. */
+@media screen and (max-width: 959px), screen and (max-height: 419px) {
+  html, body { height: auto; }
+  html { overflow-y: scroll; } /* the width never changes as panes fill */
+  body { position: relative; min-height: 100vh; overflow: visible; }
+  .app { height: auto; min-height: 100vh; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .menubar, .statusbar { flex-wrap: wrap; }
+  .menubar-spacer { display: none; }
+  .menubar-user { order: 1; margin-left: auto; }
+  .menubar-search { order: 3; flex: 1 1 240px; min-width: 0; margin: 0 8px; }
+  .rail-spacer { flex: none; }
+  .commandbar { flex-wrap: wrap; }
+  .commandbar > .view-search { flex: 1 1 100%; min-width: 0; margin: 0 8px; }
+  .panes { display: block; }
+  .splitter, .pane:not(.current) { display: none; }
+  .pane, .pane.fill, .pane.has-filters, .pane.has-compose { width: 100% !important; min-width: 0; overflow: visible; }
+  .pane-scroll { overflow: visible; }
+  .list-filters { max-height: none; overflow: visible; }
+  .section-bar { position: static; padding: 8px 12px; }
+  .overlay:not(.toast-layer) { position: absolute; width: 100%; height: 100%; }
+  .history-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media screen and (max-width: 559px) { .menubar-menus { order: 2; } } /* under the brand and the avatar */
+
 @media (prefers-reduced-motion: no-preference) {
   .row .bg, .hit { transition: fill .08s linear; }
 }
 @media print {
-  .rail, .menubar, .commandbar, .statusbar, .pane-nav, .pane-list, .splitter, .overlay { display: none !important; }
+  .rail, .menubar, .commandbar, .statusbar, .section-bar, .table-tools, .pane-nav, .pane-list, .splitter, .overlay { display: none !important; }
   .app { display: block; height: auto; }
   body { overflow: visible; }
 }
@@ -326,3 +387,15 @@ a.brand-mark:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .bar.series-0 { fill: var(--accent); }
 .bar.series-1 { fill: var(--success); }
 .bar.series-2 { fill: var(--warning); }
+
+/* Calendar colors: a stripe beside the item, named in the key. */
+.cal-cell { fill: none; stroke: var(--border); }
+.cal-nav[aria-checked="true"] rect { fill: var(--selected); stroke: var(--accent); }
+.cal-c0 .cal-color { fill: var(--accent); }
+.cal-c1 .cal-color { fill: var(--warning); }
+.cal-c2 .cal-color { fill: var(--success); }
+.cal-c3 .cal-color { fill: var(--danger); }
+.cal-c4 .cal-color { fill: var(--text-muted); }
+.cal-c5 .cal-color { fill: var(--text); }
+.dialog-form .missing { margin-top: 4px; color: var(--danger); font-size: 13px; }
+.cal-kind { fill: var(--text-muted); font-size: 12px; }

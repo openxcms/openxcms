@@ -1,0 +1,42 @@
+name: An estate from petition to closing
+definition: estate.v1.yaml
+court: { timeZone: America/Los_Angeles, calendar: ../calendars/example.calendar.yaml }
+steps:
+  - event: file_petition
+    actor: clerk
+    at: "2027-03-01T09:00:00-08:00"
+    input:
+      participants:
+        - { id: petitioner, role: petitioner, name: Avery Lark }
+        - { id: decedent, role: decedent, name: Marlow Lark }
+        - { id: rep, role: personal_representative, name: Avery Lark }
+    expect: { state: petition_filed }
+  - event: issue_letters
+    actor: clerk
+    at: "2027-03-20T09:00:00-07:00"
+    input: { participant: petitioner, detail: Full authority, order: { signed: true, document: dv-order } }
+    rejected: use_case
+  - event: issue_letters
+    actor: clerk
+    at: "2027-03-20T09:05:00-07:00"
+    input: { participant: rep, detail: Full authority, order: { signed: true, document: dv-order } }
+    expect: { state: letters_issued, openDeadlines: 1 }
+  - event: close_case
+    actor: clerk
+    at: "2027-05-01T09:00:00-07:00"
+    input: { order: { signed: true, document: dv-close } }
+    rejected: guard
+  - event: file_inventory
+    actor: clerk
+    at: "2027-06-01T09:00:00-07:00"
+    input: {}
+    expect: { openDeadlines: 0 }
+  - event: end_letters
+    actor: clerk
+    at: "2027-10-01T09:00:00-07:00"
+    input: { id: letters-1, reason: discharged, order: { signed: true, document: dv-discharge } }
+  - event: close_case
+    actor: clerk
+    at: "2027-10-01T09:10:00-07:00"
+    input: { order: { signed: true, document: dv-close } }
+    expect: { state: closed }

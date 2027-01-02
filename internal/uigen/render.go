@@ -29,6 +29,18 @@ const (
 // RuntimeMessages are the runtime's own strings. They are localized with the spec.
 var RuntimeMessages = map[string]string{
 	"filter":                "Filter",
+	"sections":              "Sections",
+	"needsAttention":        "Needs attention",
+	"andMore":               "and {count} more",
+	"newestFirst":           "Newest first",
+	"rowsShown":             "{shown} of {total} shown",
+	"noRowsMatch":           "Nothing matches",
+	"eachTitle":             "{title}: {count}",
+	"eachDone":              "{done} of {count} done.",
+	"eachRefused":           "Not done: {what}: {reason}",
+	"eachUnknown":           "The outcome is not known. Run it again to find out.",
+	"noNextItem":            "Nothing else in this list",
+	"dateKeys":              "In a date: T today, Y yesterday, W a week later, Shift+W a week earlier, B or E the first or last day of the month",
 	"reportShowAs":          "Show the report as",
 	"reportDashboard":       "Dashboard",
 	"reportListing":         "Listing",
@@ -47,6 +59,26 @@ var RuntimeMessages = map[string]string{
 	"themeDark":             "Dark theme",
 	"previousWeek":          "Previous week",
 	"nextWeek":              "Next week",
+	"nextMonth":             "Next month",
+	"thisMonth":             "This month",
+	"previousMonth":         "Previous month",
+	"noItemsThisMonth":      "Nothing this month",
+	"calendarView":          "Calendar view",
+	"calendar_week":         "Week",
+	"calendar_month":        "Month",
+	"calendar_agenda":       "Agenda",
+	"colors":                "Colors",
+	"arrange":               "Arrange",
+	"arrangeDone":           "Done",
+	"arrangeReset":          "Reset",
+	"arrangeTile":           "Arrange {title}",
+	"showTile":              "Show {title}",
+	"hide":                  "Hide",
+	"moveEarlier":           "Move {title} earlier",
+	"moveLater":             "Move {title} later",
+	"eachRows":              "Send for",
+	"fillIn":                "Fill in: {label}",
+	"changeIt":              "Change it",
 	"thisWeek":              "This week",
 	"noItemsThisWeek":       "Nothing this week",
 	"loading":               "Loading…",
@@ -71,6 +103,8 @@ var RuntimeMessages = map[string]string{
 	"backToCurrent":         "Show current",
 	"annotate":              "Annotate {title}",
 	"annotateHint":          "Annotations appear in yellow in place of the recorded value. They do not change the court record.",
+	"filterOptions":         "Filter {title}",
+	"chosen":                "{count} chosen",
 	"annotatedBy":           "Annotated by {who}, {when}. Recorded value: {recorded}",
 	"noAnnotatable":         "This record has no fields to annotate.",
 	"save":                  "Save",
@@ -78,6 +112,17 @@ var RuntimeMessages = map[string]string{
 	"reconciliationPending": "Court staff must verify the outcome. Do not submit a new request.",
 	"outcomeUnavailable":    "The outcome of {label} is unknown. Retry to send the same request again.",
 	"retry":                 "Retry",
+	"dismiss":               "Dismiss this message",
+	"backTo":                "Back to {label}",
+	"sessionEnding":         "You will be signed out soon",
+	"sessionEndingText":     "You have not used the system for a while. You will be signed out at {time} unless you stay signed in.",
+	"sessionLimitText":      "This session reaches its time limit at {time}. Sign in again to keep working. Finish or save what you are doing first.",
+	"sessionExtendFailed":   "The court's server did not answer. Trying again.",
+	"staySignedIn":          "Stay signed in",
+	"sessionEnded":          "You were signed out",
+	"sessionEndedText":      "Your session ended. Sign in again to continue where you left off.",
+	"signInAgain":           "Sign in again",
+	"notNow":                "Not now",
 	"submissionFailed":      "Could not submit {label}.",
 	"noMessages":            "No messages yet.",
 	"noMatches":             "No matches",
@@ -342,7 +387,7 @@ func (r *renderer) railItem(i int, it RailItem, top bool) {
 }
 
 func (r *renderer) view(id string, v View) {
-	r.w("<section class=\"view\" id=\"view-%s\" data-view=\"%s\" role=\"tabpanel\" aria-label=\"%s\" hidden>\n", id, id, esc(v.Label))
+	r.w("<section class=\"view\" id=\"view-%s\" data-view=\"%s\" role=\"tabpanel\" aria-label=\"%s\" hidden>\n<h1 class=\"sr-only\">%s</h1>\n", id, id, esc(v.Label), esc(v.Label))
 	if v.Search != nil || len(v.CommandBar) > 0 {
 		r.w("<div class=\"commandbar\">")
 		if sr := v.Search; sr != nil {
@@ -359,6 +404,11 @@ func (r *renderer) view(id string, v View) {
 		}
 		r.w("</div>\n")
 	}
+	// In a narrow window the panes show one at a time (ADR 0062); this leads
+	// back to the one before. The runtime names it.
+	if len(v.Panes) > 1 {
+		r.w("<div class=\"pane-back\" hidden><button type=\"button\"><svg width=\"18\" height=\"18\" aria-hidden=\"true\"><g transform=\"rotate(180 9 9)\">%s</g></svg><span></span></button></div>\n", icon("chevronRight", 0, 0, 18))
+	}
 	r.w("<div class=\"panes\">\n")
 	for i, p := range v.Panes {
 		last := i == len(v.Panes)-1
@@ -374,7 +424,10 @@ func (r *renderer) view(id string, v View) {
 		if p.Filters != nil {
 			cls += " has-filters"
 		}
-		r.w("<div class=\"%s\" id=\"pane-%s-%s\" data-view=\"%s\" data-pane=\"%s\" role=\"region\" aria-label=\"%s\"%s>", cls, id, p.ID, id, p.ID, esc(p.Label), style)
+		r.w("<div class=\"%s\" id=\"pane-%s-%s\" data-view=\"%s\" data-pane=\"%s\" role=\"region\" tabindex=\"-1\" aria-label=\"%s\"%s>", cls, id, p.ID, id, p.ID, esc(p.Label), style)
+		if p.Type == "nav" || p.Type == "list" || p.Type == "calendar" { // the others draw their own headings
+			r.w("<h2 class=\"sr-only pane-heading\">%s</h2>", esc(p.Label))
+		}
 		if p.Compose != nil || p.Filters != nil {
 			r.w("<div class=\"pane-scroll\"><svg class=\"pane-svg\" width=\"100%%\" height=\"100%%\"></svg></div>")
 			if p.Filters != nil {
@@ -396,7 +449,7 @@ func (r *renderer) view(id string, v View) {
 }
 
 func (r *renderer) listFilters(filters *ListFilters) {
-	r.w("<form class=\"list-filters\" aria-label=\"%s\"><h2>%s</h2><div class=\"filter-fields\">", esc(r.messages["filter"]), esc(r.messages["filter"]))
+	r.w("<form class=\"list-filters\" aria-label=\"%s\"><h3>%s</h3><div class=\"filter-fields\">", esc(r.messages["filter"]), esc(r.messages["filter"]))
 	for _, f := range filters.Fields {
 		r.w("<label data-field=\"%s\"><span>%s</span>", esc(f.Field), esc(f.Label))
 		if f.Type == "select" {
@@ -494,7 +547,9 @@ func (r *renderer) overlay() {
 	for _, m := range r.s.Shell.MenuBar {
 		r.menuPopup(m)
 	}
-	r.w("<g id=\"toasts\" role=\"status\" aria-live=\"polite\"></g>\n</svg>\n")
+	r.w("</svg>\n")
+	// Messages stay in the window, whatever scrolls under them.
+	r.w("<svg class=\"overlay toast-layer\"><g id=\"toasts\" role=\"status\" aria-live=\"polite\"></g></svg>\n")
 }
 
 func (r *renderer) menuPopup(m Menu) {
@@ -523,9 +578,9 @@ func (r *renderer) menuPopup(m Menu) {
 			ic = icon(c.Icon, 12, 6, 18)
 		}
 		fmt.Fprintf(&items, "<g class=\"menu-item\" role=\"menuitem\" tabindex=\"-1\" data-command=\"%s\" aria-label=\"%s\"%s transform=\"translate(0,%g)\">"+
-			"<rect class=\"hit\" x=\"4\" y=\"0\" width=\"%g\" height=\"%d\" rx=\"4\"/>%s<text x=\"40\" y=\"19.5\">%s</text>"+
+			"<rect class=\"hit\" x=\"4\" y=\"0\" width=\"%g\" height=\"%d\" rx=\"4\"/>%s<text x=\"40\" y=\"19.5\">%s</text> "+
 			"<text class=\"shortcut\" x=\"%g\" y=\"19.5\" text-anchor=\"end\">%s</text></g>",
-			esc(it.Command), esc(c.Label), keyshortcuts(c.Shortcut), y, width-8, MenuItemHeight, ic, esc(c.Label), width-16, esc(c.Shortcut))
+			esc(it.Command), esc(strings.TrimSuffix(c.Label+", "+c.Shortcut, ", ")), keyshortcuts(c.Shortcut), y, width-8, MenuItemHeight, ic, esc(c.Label), width-16, esc(c.Shortcut))
 		y += MenuItemHeight
 	}
 	r.w("<rect class=\"menu-card\" x=\"0\" y=\"0\" width=\"%g\" height=\"%g\" rx=\"8\"/>%s</g>\n", width, y+6, items.String())

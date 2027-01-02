@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"openxcms/internal/calendar"
 )
@@ -300,7 +301,7 @@ func (v *Version) checkValue(f *Field, typ string, val any, c *Case) (any, error
 		if !ok || strings.TrimSpace(s) == "" {
 			return nil, errors.New("expected text")
 		}
-		if typ == "string" && (len(s) > 500 || strings.ContainsAny(s, "\n\r")) {
+		if typ == "string" && (utf8.RuneCountInString(s) > 500 || strings.ContainsAny(s, "\n\r")) {
 			return nil, errors.New("expected one line of text")
 		}
 		return s, nil
@@ -401,7 +402,7 @@ func (v *Version) effect(ef Effect, c *Case, cmd Command, input map[string]any, 
 			out.Restrictions = append(out.Restrictions, Restriction{Rule: r.Code, Authority: r.Authority, Target: r.Result.Target, Audience: r.Result.Audience})
 		case "requireDocument":
 			if !hasDocument(input, r.Result.Document) {
-				return reject("rule", "A %s is required (%s).", strings.ReplaceAll(r.Result.Document, "_", " "), r.Authority)
+				return reject("rule", "A document is required: %s (%s).", strings.ReplaceAll(r.Result.Document, "_", " "), r.Authority)
 			}
 		case "routeWork":
 			out.OpenTasks = append(out.OpenTasks, Task{Queue: r.Result.Queue, Title: r.Code})

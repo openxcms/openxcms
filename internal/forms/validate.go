@@ -194,7 +194,7 @@ func (c *checker) field(fp string, fd *Field) {
 
 func (c *checker) packet(l *Library, p *Packet) {
 	path := "packet " + p.Code
-	if p.PacketSpec < 1 || p.PacketSpec > 8 {
+	if p.PacketSpec < 1 || p.PacketSpec > 9 {
 		c.fail(path, "unsupported packetSpec")
 	}
 	if p.RequireAssignedJudge && (p.PacketSpec < 6 || len(p.Issues) == 0 || p.Order != nil) {
@@ -488,6 +488,14 @@ func (c *checker) orderPacket(l *Library, p *Packet, path string) {
 	}
 	if p.Filer != KeyJudge || !slices.ContainsFunc(f.AllFields(), func(fd *Field) bool { return fd.Shared == KeyJudge }) {
 		c.fail(path+".filer", "an order's filer is the signing judicial officer, %s, a shared key of its form", KeyJudge)
+	}
+	if len(o.Stamps) > 0 && (p.PacketSpec < 9 || o.Waiver != nil) {
+		c.fail(path+".order.stamps", "needs packetSpec 9, and a fee waiver has its own decision")
+	}
+	for i, s := range o.Stamps {
+		if StampLabels[s] == "" || slices.Contains(o.Stamps[:i], s) {
+			c.fail(path+".order.stamps", "must be granted, granted_in_part, or denied, each once, got %q", s)
+		}
 	}
 	if w := o.Waiver; w != nil {
 		d, ok := f.Field(w.Decision)

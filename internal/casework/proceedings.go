@@ -29,6 +29,7 @@ const MaxReasonRunes = 1000
 type proceedingInput struct {
 	Outcome  string `json:"outcome"`
 	Note     string `json:"note"`
+	Docket   string `json:"docket"`
 	Reason   string `json:"reason"`
 	Date     string `json:"date"`
 	Due      string `json:"due"`
@@ -40,9 +41,9 @@ func readProceeding(env *processor.Env) (proceedingInput, string) {
 	if len(env.Command.Body.Input) > 0 && json.Unmarshal(env.Command.Body.Input, &in) != nil {
 		return in, "The request is not in the expected format."
 	}
-	in.Note, in.Reason = strings.TrimSpace(in.Note), strings.TrimSpace(in.Reason)
-	if utf8.RuneCountInString(in.Note) > MaxReasonRunes || utf8.RuneCountInString(in.Reason) > MaxReasonRunes {
-		return in, fmt.Sprintf("Notes and reasons are limited to %d characters.", MaxReasonRunes)
+	in.Note, in.Reason, in.Docket = strings.TrimSpace(in.Note), strings.TrimSpace(in.Reason), strings.TrimSpace(in.Docket)
+	if utf8.RuneCountInString(in.Note) > MaxReasonRunes || utf8.RuneCountInString(in.Docket) > MaxReasonRunes || utf8.RuneCountInString(in.Reason) > MaxReasonRunes {
+		return in, fmt.Sprintf("Notes, reasons, and docket text are limited to %d characters.", MaxReasonRunes)
 	}
 	return in, ""
 }
@@ -218,7 +219,7 @@ func (w *worker) continueHearing(ctx context.Context, env *processor.Env) (any, 
 }
 
 // recordHearing records that a hearing was held, or that the matter was
-// decided at it (hearing.outcome, input { outcome: held | decided, note }).
+// decided at it (hearing.outcome, input { outcome: held | decided, note, docket }).
 func (w *worker) recordHearing(ctx context.Context, env *processor.Env) (any, string, error) {
 	in, why := readProceeding(env)
 	if why != "" {
@@ -241,6 +242,9 @@ func (w *worker) recordHearing(ctx context.Context, env *processor.Env) (any, st
 	text := fmt.Sprintf("Hearing of %s held.", longDate(h.day))
 	if in.Outcome == "decided" {
 		text = fmt.Sprintf("Hearing of %s held; matter decided.", longDate(h.day))
+	}
+	if in.Docket != "" { // what the clerk adds, in the same entry
+		text += " " + in.Docket
 	}
 	_, n, err := w.outcome(ctx, env, sc, h, in.Outcome, in.Note, text, nil)
 	if err != nil {
@@ -351,4 +355,96 @@ func (w *worker) extendDeadline(ctx context.Context, env *processor.Env) (any, s
 	}
 	return map[string]any{"caseId": sc.id.String(), "state": sc.state, "revision": sc.revision + 1, "deadlineId": next.String(), "docket": []int{n}},
 		"", env.RecordChanged(ctx, "court_case", sc.id.String())
+}
+
+// RemindEvery is how many days pass before the same overdue deadline may be
+// reminded of again, so that two clerks do not both write to a guardian.
+const RemindEvery = 7
+
+// remindDeadlines sends a reminder of each overdue deadline of the case to
+// whoever is responsible for it (deadline.remind, input { note? }): through
+// counsel, or by mail. Each is an event and a docket entry. It changes no
+// due date and is not an order.
+func (w *worker) remindDeadlines(ctx context.Context, env *processor.Env) (any, string, error) {
+	in, why := readProceeding(env)
+	if why != "" {
+		return reject("%s", why)
+	}
+	sc, why, err := w.staffOnCase(ctx, env, "send a reminder in")
+	if sc == nil {
+		return nil, why, err
+	}
+	today, err := sc.court.Calendar.Today(env.Now)
+	if err != nil {
+		why, err := uncovered(err)
+		return nil, why, err
+	}
+	type late struct {
+		openDeadline
+		someone bool
+		last    *time.Time
+	}
+	rows, err := env.Tx.Query(ctx, `SELECT d.deadline_id, d.rule, d.responsible_role, d.responsible_participant, d.due::text,
+			EXISTS (SELECT 1 FROM case_participation p WHERE p.case_id = d.case_id AND p.until_at IS NULL AND p.role = d.responsible_role
+				AND (d.responsible_participant IS NULL OR p.participant_key = d.responsible_participant)),
+			(SELECT max(e.occurred_at) FROM case_event e WHERE e.case_id = d.case_id AND e.event_code = 'deadline.remind' AND e.outcome->>'deadline' = d.deadline_id::text)
+		FROM deadline d WHERE d.case_id = $1 AND d.status = 'open' AND d.due < $2::date ORDER BY d.due, d.rule, d.deadline_id`, sc.id, today.String())
+	if err != nil {
+		return nil, "", err
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (late, error) {
+		var d late
+		var due string
+		err := r.Scan(&d.id, &d.rule, &d.responsible, &d.participant, &due, &d.someone, &d.last)
+		if err == nil {
+			d.due, err = calendar.ParseDate(due)
+		}
+		return d, err
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	if len(list) == 0 {
+		return reject("Nothing in this case is overdue.")
+	}
+	entries := []int{}
+	for _, d := range list {
+		rule := strings.ReplaceAll(d.rule, "_", " ")
+		if !d.someone {
+			why = fmt.Sprintf("The case has no one responsible for the overdue deadline (%s).", rule)
+			continue
+		}
+		if d.last != nil {
+			loc, err := sc.court.Calendar.Location(today)
+			if err != nil {
+				why, err := uncovered(err)
+				return nil, why, err
+			}
+			if on := calendar.DateOf(d.last.In(loc)); on.AddDays(RemindEvery).After(today) {
+				why = fmt.Sprintf("A reminder was already sent on %s. Wait %d days before another.", longDate(on), RemindEvery)
+				continue
+			}
+		}
+		eventID, err := courtEvent(ctx, env, sc, "deadline.remind", map[string]any{"deadline": d.id, "rule": d.rule, "due": d.due.String(), "note": in.Note})
+		if err != nil {
+			return nil, "", err
+		}
+		sc.revision++
+		text := fmt.Sprintf("Reminder: a deadline in this case (%s) passed on %s, and the court's record does not show it as met.", rule, longDate(d.due))
+		if in.Note != "" {
+			text += " " + in.Note
+		}
+		if err := sendNotices(ctx, env, sc.id, eventID, "overdue_reminder", []string{*d.responsible}, d.participant, nil, text, today); err != nil {
+			return nil, "", err
+		}
+		n, err := docket(ctx, env, sc, eventID, fmt.Sprintf("Reminder issued: deadline (%s) passed on %s.", rule, longDate(d.due)))
+		if err != nil {
+			return nil, "", err
+		}
+		entries = append(entries, n)
+	}
+	if len(entries) == 0 {
+		return reject("%s", why)
+	}
+	return Result{CaseID: sc.id.String(), State: sc.state, Revision: sc.revision, Docket: entries}, "", env.RecordChanged(ctx, "court_case", sc.id.String())
 }

@@ -77,11 +77,11 @@ func submit(lib *forms.Library) processor.Handler {
 		// assignments comes with the case engine; any user may file.)
 		var status string
 		err = env.Tx.QueryRow(ctx, `SELECT status FROM app_user WHERE user_id::text = $1`, c.Authority).Scan(&status)
-		if errors.Is(err, pgx.ErrNoRows) || status != "active" {
-			return reject("Your account may not file with the court.")
-		}
-		if err != nil {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", err
+		}
+		if status != "active" {
+			return reject("Your account may not file with the court.")
 		}
 
 		packet, errs := lib.Check(sub)

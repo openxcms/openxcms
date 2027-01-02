@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Judge's bench · OPEN x CMS</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="session.css">
+<link rel="stylesheet" href="office.css">
+<link rel="stylesheet" href="bench.css">
+<script src="commands.js" defer></script>
+<script src="bench.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Skip to content</a>
+<header class="top">
+  <p class="brand"><a href="{{HOME}}" id="home">OPEN x CMS</a></p>
+  <span id="whose"></span>
+  <form id="search" role="search" hidden><input type="search" id="q" autocomplete="off" maxlength="200"></form>
+  <div class="who" id="who"></div>
+</header>
+<nav id="nav" class="nav" hidden></nav>
+<nav id="open" class="open" hidden></nav>
+<p class="toast" id="status" role="status"></p>
+<main id="main" tabindex="-1"></main>
+</body>
+</html>

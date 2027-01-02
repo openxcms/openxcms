@@ -27,6 +27,7 @@ func (s *Server) caseRoutes(b string) {
 	s.mux.HandleFunc("GET "+b+"/hearings/{id}", s.handleHearing)
 	s.mux.HandleFunc("GET "+b+"/case-lists", s.handleCaseLists)
 	s.mux.HandleFunc("GET "+b+"/case-lists/{id}/cases", s.handleCaseList)
+	s.deadlineRoutes(b)
 }
 
 // visibleCases is the SQL condition on court_case c for the viewer's args:
@@ -180,6 +181,10 @@ func (s *Server) handleCaseList(w http.ResponseWriter, r *http.Request) {
 		s.readFailed(w, err)
 		return
 	}
+	if err := s.markStanding(r.Context(), v, out); err != nil {
+		s.readFailed(w, err)
+		return
+	}
 	out = append(out, more...)
 	slices.SortStableFunc(out, func(a, b map[string]any) int {
 		ad, _ := a["opened"].(string)
@@ -187,6 +192,38 @@ func (s *Server) handleCaseList(w http.ResponseWriter, r *http.Request) {
 		return strings.Compare(bd, ad)
 	})
 	writeJSON(w, http.StatusOK, out[:min(len(out), 200)])
+}
+
+// markStanding marks the cases listed that have a warrant, bond, or
+// protection order in effect, for the court's staff. A sealed case's row
+// says nothing about it.
+func (s *Server) markStanding(ctx context.Context, v viewer, rows []map[string]any) error {
+	if !v.staff() || len(rows) == 0 {
+		return nil
+	}
+	today, _, _, err := s.courtToday(ctx, s.cfg.Replica.Pool)
+	if err != nil {
+		return err
+	}
+	byID, ids := map[string]map[string]any{}, []string{}
+	for _, row := range rows {
+		id := row["id"].(string)
+		byID[id], ids = row, append(ids, id)
+	}
+	found, err := s.cfg.Replica.Pool.Query(ctx, `SELECT o.case_id::text, o.kind FROM case_standing o
+		WHERE o.case_id = ANY($4::text[]::uuid[]) AND o.kind IN ('warrant', 'bond', 'protection_order') AND o.ended_on IS NULL AND (o.until_on IS NULL OR o.until_on >= $5::text::date)
+			AND case_disclosure(o.case_id, $1, $2, $3) NOT IN ('hidden', 'sealed')`, append(v.args(), ids, today.String())...)
+	if err != nil {
+		return err
+	}
+	return forRows(found, func(r pgx.Rows) error {
+		var id, kind string
+		if err := r.Scan(&id, &kind); err != nil {
+			return err
+		}
+		byID[id][map[string]string{"warrant": "hasWarrant", "bond": "hasBond", "protection_order": "hasProtectionOrder"}[kind]] = true
+		return nil
+	})
 }
 
 // assignmentChoices supplies the clerk's select control from the replica.
@@ -256,7 +293,11 @@ func (s *Server) handleCase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var filed *time.Time
-	_ = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT f.received_at FROM court_case c JOIN filing f ON f.filing_id = c.filing_id WHERE c.case_id = $1`, id).Scan(&filed)
+	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT f.received_at FROM court_case c JOIN filing f ON f.filing_id = c.filing_id WHERE c.case_id = $1`, id).Scan(&filed)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		s.readFailed(w, err)
+		return
+	}
 	deadlines, err := s.caseDeadlines(ctx, id)
 	if err != nil {
 		s.readFailed(w, err)
@@ -313,6 +354,10 @@ func (s *Server) handleCase(w http.ResponseWriter, r *http.Request) {
 		"confidential": c.Confidential, "parties": parties, "docket": docket, "hearings": hearings, "revision": revision,
 		"deadlines": deadlines, "openDeadlines": open, "notes": notes, "annotations": annotations,
 		"fees": fees, "balanceDue": due, "orders": orders, "pendingOrders": pendingOrders(orders), "notices": notices,
+	}
+	if err := s.caseOverview(ctx, v, id, c.Practice, out); err != nil {
+		s.readFailed(w, err)
+		return
 	}
 	if err := s.assignmentChoices(ctx, v, out); err != nil {
 		s.readFailed(w, err)
@@ -431,6 +476,12 @@ func (s *Server) handleHearing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h["caseCaption"], h["caseNumber"], h["matters"] = c.FullCaption, c.Number, []any{}
+	if v.staff() {
+		if h["case"], err = s.hearingCase(ctx, v, c, id.String()); err != nil {
+			s.readFailed(w, err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, h)
 }
 

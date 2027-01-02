@@ -6,8 +6,11 @@
 // around it adds a part: the second SELECT of a UNION, INTERSECT or EXCEPT, or
 // the SELECT that reads a temporary table, CTE or subquery.
 function queryModel(tables, source, text, changed) {
-  const newDoc = (source,text,link) => ({source,text,link,nodes:new Map(),active:0,pending:""});
+  let made = 0;
+  const newDoc = (source,text,link,name = "") => ({id:++made,source,text,link,name,nodes:new Map(),active:0,pending:""});
   const root = newDoc(source,text,null);
+  // The definition being edited comes first. The others are open beside it.
+  const tabs = [root];
   let doc = root;
   const blank = table => ({distinct:"",items:[],into:"",from:{table,alias:table,sub:""},joins:[],where:"",group:"",having:"",window:"",order:"",limit:""});
   const refs = core => core?.from ? [core.from,...core.joins] : [];
@@ -45,7 +48,49 @@ function queryModel(tables, source, text, changed) {
     return {alias:l.length === 3 ? statement.unquote(l[0].text) : "",name:statement.unquote(name.text)};
   }
 
-  const parse = () => statement.parse(doc.text);
+  // SQL names match in any letter case. The editor compares them as the
+  // schema writes them, so typed names take that form when they are read.
+  const lower = new Map([...tables.keys()].map(t => [t.toLowerCase(),t]));
+  function normal(d) {
+    for (const core of d ? [d.core,...d.panels.map(p => p.core)] : []) {
+      const list = refs(core), alias = new Map(), own = new Map();
+      for (const r of list) {
+        const table = lower.get(r.table.toLowerCase());
+        if (table && table !== r.table) {
+          if (r.alias === r.table) r.alias = table;
+          r.table = table;
+        }
+        alias.set(r.alias.toLowerCase(),r);
+        for (const c of tables.get(r.table)?.columns || []) own.set(c.toLowerCase(),c);
+      }
+      const fix = text => {
+        const l = text && statement.tokens(text);
+        if (!l) return text;
+        let out = "", at = 0;
+        l.forEach((t,i) => {
+          if (!/^[\p{L}_"`[]/u.test(t.text) || l[i+1]?.text === "(") return;
+          const name = statement.unquote(t.text), key = name.toLowerCase(), dotted = l[i-1]?.text === "." && l[i-2];
+          const exact = l[i+1]?.text === "." ? alias.get(key)?.alias :
+            !dotted ? own.get(key) : tables.get(alias.get(statement.unquote(dotted.text).toLowerCase())?.table)?.columns.find(c => c.toLowerCase() === key);
+          if (!exact || exact === name || l[i-1]?.word === "AS") return;
+          out += text.slice(at,t.start)+statement.quote(exact);
+          at = t.end;
+        });
+        return out+text.slice(at);
+      };
+      for (const i of core?.items || []) i.expr = fix(i.expr);
+      for (const j of core?.joins || []) { j.on = fix(j.on); j.using = fix(j.using); }
+      if (core) {
+        const named = new Set(core.items.map(i => i.as)), clause = key => {
+          // A result column's own name wins in these.
+          if (core[key] && ![...named].some(n => n && own.has(n.toLowerCase()) && own.get(n.toLowerCase()) !== n)) core[key] = fix(core[key]);
+        };
+        for (const key of ["where","group","having","order"]) clause(key);
+      }
+    }
+    return d;
+  }
+  const parse = () => normal(statement.parse(doc.text));
   function set(text) {
     doc.text = text;
     // A subquery's text belongs to its column in the query it came from.
@@ -113,6 +158,22 @@ function queryModel(tables, source, text, changed) {
     set source(table) { doc.source = table; },
     get doc() { return doc; },
     get root() { return root; },
+    get tabs() { return tabs; },
+    // The tab a query is in: a subquery belongs to the one it came from.
+    get tab() { let d = doc; while (d.link) d = d.link.doc; return d; },
+    open(name, text = "") {
+      const from = statement.parse(text)?.core?.from?.table || "";
+      tabs.push(doc = newDoc(lower.get(from.toLowerCase()) || "",text,null,name));
+      return doc;
+    },
+    // Closing a tab goes to the one after it, or else before it.
+    close(tab) {
+      const at = tabs.indexOf(tab);
+      if (at < 1) return;
+      const current = this.tab === tab;
+      tabs.splice(at,1);
+      if (current) doc = tabs[Math.min(at,tabs.length-1)];
+    },
     get active() { return Math.min(doc.active,(parse()?.panels.length || 0)+(doc.pending ? 1 : 0)); },
     set active(index) { doc.active = index; },
     get pending() { return doc.pending; },
@@ -194,7 +255,7 @@ function queryModel(tables, source, text, changed) {
       });
     },
     // Opens a scalar subquery as a query of its own, and returns to the outer one.
-    open(part, node) {
+    enter(part, node) {
       const from = statement.parse(node.sql || "")?.core?.from?.table || "";
       node.doc ||= newDoc(from,node.sql ? node.sql+";" : "",{doc,part,node});
       node.doc.link = {doc,part,node};

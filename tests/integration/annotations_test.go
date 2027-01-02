@@ -22,6 +22,7 @@ func TestAnnotationsOnTheWritePath(t *testing.T) {
 		t.Skip("set OPENXCMS_TEST_ANNOTATION_URL (scripts/dev-db.sh env)")
 	}
 	wp.proc.Now = func() time.Time { return pacific("2027-02-01 09:00") }
+	wp.apiNow = wp.proc.Now
 	base := startAPI(t, wp)
 	filer := wp.client(t, base, celia)
 	clerk := wp.client(t, base, rosaU)
@@ -45,6 +46,41 @@ func TestAnnotationsOnTheWritePath(t *testing.T) {
 	}
 	_, id := filer.command(map[string]any{"type": "filing.submit", "requestId": "pet", "input": wp.packet(t, "GC-PETITION-PACKET")})
 	task := "filing-" + filer.outcome(id)["filingId"].(string)
+	// Rosa sets the task aside until Wednesday: last in her list, unchanged
+	// in the examiner's, and back when she takes it up again.
+	mine := func(c *apiClient) map[string]any {
+		t.Helper()
+		var rows []map[string]any
+		c.do("GET", "/queues/intake/tasks", "", nil, &rows)
+		for _, r := range rows {
+			if r["id"] == task {
+				return r
+			}
+		}
+		t.Fatalf("no task in %v", rows)
+		return nil
+	}
+	aside := map[string]any{"until": "2027-02-03", "reason": "Fictional: waiting for the filer."}
+	if ev := run(clerk, "task.pause", "pause0", map[string]string{"list": task}, map[string]any{"until": "2027-02-01"}); ev["outcome"] != "rejected" {
+		t.Errorf("set aside until today: %v", ev)
+	}
+	for range 2 { // the same request again changes nothing
+		if ev := run(clerk, "task.pause", "pause1", map[string]string{"list": task}, aside); ev["outcome"] != "committed" {
+			t.Fatalf("pause %v", ev)
+		}
+	}
+	if r := mine(clerk); r["paused"] != true || r["dueGroup"] != "Set aside" || r["pausedUntil"] != "2027-02-03" {
+		t.Errorf("set aside %v", r)
+	}
+	if r := mine(examiner); r["paused"] != nil {
+		t.Errorf("the examiner sees that Rosa set it aside: %v", r)
+	}
+	if ev := run(clerk, "task.resume", "resume1", map[string]string{"list": task}, nil); ev["outcome"] != "committed" {
+		t.Errorf("resume %v", ev)
+	}
+	if r := mine(clerk); r["paused"] != nil {
+		t.Errorf("still set aside %v", r)
+	}
 	ev := run(clerk, "filing.accept", "acc", map[string]string{"list": task}, nil)
 	caseID, lsn := ev["caseId"].(string), ev["lsn"].(string)
 	clerk.do("GET", "/cases/"+caseID+"?lsn="+lsn, "", nil, nil)

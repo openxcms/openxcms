@@ -45,6 +45,10 @@ func (d Date) t() time.Time { return time.Date(d.Year, d.Month, d.Day, 12, 0, 0,
 
 func (d Date) String() string { return d.t().Format(time.DateOnly) }
 
+// Writable reports whether the date has a four-digit year. A later one could
+// be written but never read back.
+func (d Date) Writable() bool { return d.Year >= 1 && d.Year <= 9999 }
+
 func (d Date) IsZero() bool { return d == Date{} }
 
 // MarshalText and UnmarshalText let a Date be a JSON or YAML string.

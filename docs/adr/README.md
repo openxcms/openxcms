@@ -17,11 +17,11 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0011](0011-bitemporal-historization.md) | Historize changeable attributes with valid time and recorded time | Accepted |
 | [0012](0012-declarative-ui-spec.md) | Generate the UI from a declarative UI spec | Accepted |
 | [0013](0013-annotations-overlay-the-record.md) | Annotations overlay the record; they never change it | Accepted |
-| [0014](0014-workspace-roles-in-configuration.md) | Workspace roles are configuration, enforced by the API | Accepted, amended by 0015 |
+| [0014](0014-workspace-roles-in-configuration.md) | Workspace roles are configuration, enforced by the API | Accepted, amended by 0015; extended by 0057 |
 | [0015](0015-field-and-record-rights-in-roles.md) | Roles give field and record rights, and groups hold roles | Accepted |
 | [0016](0016-public-pages-and-public-projection.md) | Public pages have their own generators and read only the public projection | Accepted |
 | [0017](0017-personalized-windows-court-browser.md) | Issue a personalized Windows court browser with CEF | Accepted |
-| [0018](0018-annotation-databases.md) | Notes, flags, annotations, and bookmarks live in annotation databases, written directly | Accepted |
+| [0018](0018-annotation-databases.md) | Notes, flags, annotations, and bookmarks live in annotation databases, written directly | Accepted, amended by 0059 |
 | [0019](0019-record-change-subscriptions.md) | Displays subscribe to the records they show, and flash when one changes | Accepted |
 | [0020](0020-filing-attachments-and-form-documents.md) | Attachments upload before the filing; completed forms are stored as .form documents | Accepted |
 | [0021](0021-development-databases-without-containers.md) | Development databases run as local PostgreSQL clusters; one migration tool runs every set | Accepted |
@@ -49,7 +49,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0043](0043-payment-and-waiver-authority.md) | Check payment input before queuing and record the scope of a signed waiver | Accepted |
 | [0044](0044-nods-reporting.md) | Map court records to NODS and CSP with versioned reporting rules | Accepted |
 | [0045](0045-clickhouse-reporting.md) | Use a ClickHouse projection for case flow and clearance | Accepted |
-| [0046](0046-data-binder.md) | Save report layouts and sharing rules in the configuration database | Accepted, amended by 0048 and 0052 |
+| [0046](0046-data-binder.md) | Save report layouts and sharing rules in the configuration database | Accepted, amended by 0048, 0052 and 0058 |
 | [0047](0047-clickhouse-hearings.md) | Include hearing settings in the ClickHouse case projection | Accepted |
 | [0048](0048-listing-sql.md) | Run listing SQL over disclosed report rows | Accepted, amended by 0055 |
 | [0049](0049-integration-extracts.md) | Define integration extracts with listing SQL | Accepted, amended by 0053 and 0055 |
@@ -57,7 +57,17 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0052](0052-system-admin.md) | Open the configuration area and the data binder to the System Admin only | Accepted |
 | [0053](0053-integration-pages.md) | Give each integration direction a page with its definition, partner, schedule and runs | Accepted |
 | [0054](0054-successor-versions.md) | Let an open-ended case type version run until its successor starts | Accepted |
-| [0055](0055-queries-over-the-database.md) | Write report and integration queries over the database tables | Accepted |
+| [0055](0055-queries-over-the-database.md) | Write report and integration queries over the database tables | Accepted, extended by 0056 |
+| [0056](0056-query-drafts.md) | Keep unsaved queries as private drafts | Accepted |
+| [0057](0057-user-admin.md) | Maintain users, groups, and the court's own roles in the workspace | Accepted |
+| [0058](0058-modify-original-reports.md) | Modify changes the original report | Accepted |
+| [0059](0059-attorney-offices.md) | Attorney offices share one service and one annotation database, or ask for their own | Accepted |
+| [0060](0060-supervision-offices.md) | Supervision agencies are a type of office, in the same service | Accepted |
+| [0061](0061-accessible-forms.md) | Give every court form a simple layout, and tag its documents | Accepted |
+| [0062](0062-workspace-at-any-width-and-session-warning.md) | Show one pane at a time in narrow windows, and warn before a session ends | Accepted |
+| [0063](0063-practice-facts-and-personal-work-tools.md) | Each practice gives its facts to the case page, and personal work tools stay out of the record | Accepted |
+| [0064](0064-standing-orders-concerns-and-stamps.md) | Keep warrants, bonds, protection orders, and letters in one record, and a reviewer's cleared concerns out of it | Accepted |
+| [0065](0065-judges-bench.md) | Judges have an annotation database of their own | Accepted |
 
 ## Template
 

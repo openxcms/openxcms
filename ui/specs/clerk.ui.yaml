@@ -42,7 +42,13 @@ shell:
         - command: go.payments
         - command: go.reports
         - command: report.binder
+        - command: bench.open
         - command: go.messages
+        - command: go.deadlines
+        - separator: true
+        - command: go.next
+        - command: go.section
+        - command: app.window
         - separator: true
         - command: app.theme
     - id: case
@@ -55,11 +61,13 @@ shell:
         - command: docket.addEntry
         - command: deadline.satisfy
         - command: deadline.extend
+        - command: deadline.remindAll
         - command: filing.account
         - command: service.record
         - separator: true
         - command: order.sign
         - command: order.enter
+        - command: bench.case
         - separator: true
         - command: case.seal
         - command: case.unseal
@@ -69,7 +77,20 @@ shell:
       label: Tools
       items:
         - command: task.assignToMe
+        - command: concern.clear
+        - command: task.pause
+        - command: task.resume
         - command: app.settings
+    - id: userAdmin                 # ADR 0057: only roles that hold these commands see the menu
+      label: User Admin
+      items:
+        - command: go.users
+        - command: go.userGroups
+        - command: go.userRoles
+        - separator: true
+        - command: user.create
+        - command: group.create
+        - command: role.create
     - id: help
       label: Help
       items:
@@ -114,6 +135,10 @@ shell:
       label: Messages
       view: messages
       badge: { source: /api/v1/notices, value: "{count}" }   # unread messages and unseen notes
+    - { id: deadlines, icon: clock, label: Deadlines, view: deadlines }
+    - { id: users, icon: person, label: Users, view: users }
+    - { id: userGroups, icon: assign, label: User groups, view: userGroups }
+    - { id: userRoles, icon: lock, label: Roles, view: userRoles }
   railBottom:
     - { id: theme, icon: theme, label: Light or dark theme, command: app.theme }
     - { id: settings, icon: settings, label: Settings, command: app.settings }
@@ -138,10 +163,17 @@ commands:
   go.queues: { label: Work queues, icon: inbox, view: queues }
   go.cases: { label: Cases, icon: folder, view: cases }
   go.parties: { label: Parties, icon: people, view: parties }
+  go.users: { label: Users, icon: person, view: users }
+  go.userGroups: { label: User groups, icon: assign, view: userGroups }
+  go.userRoles: { label: Roles, icon: lock, view: userRoles }
   go.hearings: { label: Hearings, icon: calendar, view: hearings }
   go.week: { label: Hearing week, icon: grid, view: week }
   go.payments: { label: Payments, icon: cash, view: payments }
+  go.deadlines: { label: Deadlines, icon: clock, view: deadlines }
+  go.next: { label: Next in the list, icon: chevronRight, shortcut: Alt+J, action: nextItem }
+  go.section: { label: Go to a section, icon: grid, shortcut: Alt+G, action: goToSection }
   report.binder: { label: Data binder, icon: chart, href: /data/ }
+  bench.open: { label: "Judge's bench", icon: bench, href: bench/ } # the judges' own notes and work (ADR 0065)
   go.reports: { label: Reports, icon: chart, view: reports }
   go.messages: { label: Messages, icon: chat, view: messages }
 
@@ -153,6 +185,7 @@ commands:
   app.settings: { label: Settings, icon: settings, action: settings }
   app.theme: { label: Light or dark theme, icon: theme, action: toggleTheme }
   app.shortcuts: { label: Keyboard shortcuts, icon: help, shortcut: "Shift+?", action: shortcuts }
+  app.window: { label: Open in a new window, icon: folder, action: openWindow, enabledWhen: { pane: list } }
   app.about: { label: About OPEN x CMS, icon: help, action: about }
 
   # Court commands (sent to the command API)
@@ -275,6 +308,50 @@ commands:
 
   # Flag: a user note marked as a flag, optionally to chosen users or groups
   # (otherwise to all users). One dialog, shared by tasks, cases, and parties.
+  # A user's own reminder: the task goes to the end of their list until a day.
+  # It is kept in the annotation database and changes no due date.
+  task.pause:
+    label: Set aside
+    icon: clock
+    api: task.pause
+    enabledWhen: { pane: list }
+    dialog:
+      title: Set this task aside
+      submit: Set aside
+      fields:
+        - name: until
+          type: date
+          label: Until
+          required: true
+          hint: The task keeps its due date. Only you see that you set it aside.
+        - name: reason
+          type: textarea
+          label: Note to yourself
+          placeholder: Optional, such as what you are waiting for
+  concern.clear:
+    label: Clear a concern
+    icon: check
+    api: concern.clear
+    enabledWhen: { pane: list, field: hasConcerns, truthy: true }
+    dialog:
+      title: Clear a concern
+      submit: Clear
+      fields:
+        - name: concern
+          type: choice
+          label: Concern
+          required: true
+          optionsFrom: { pane: reading, rows: concerns, value: "{code}", label: "{text}", empty: Nothing in this filing is waiting to be cleared. }
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Such as a planned payment the court approved
+          required: true
+  task.resume:
+    label: Take up again
+    icon: refresh
+    api: task.resume
+    enabledWhen: { pane: list, field: paused, truthy: true }
   flag.task:
     label: Flag
     icon: flag
@@ -427,6 +504,11 @@ commands:
     icon: doc
     form: { href: orders/, packet: GC-ORDER-PACKET, values: { case.id: "{id}", case.number: "{caseNumber}" } }
     enabledWhen: { pane: list }
+  bench.case:                       # the case beside the judge's own papers
+    label: Open on the bench
+    icon: bench
+    form: { href: bench/, values: { case: "{id}" } }
+    enabledWhen: { pane: list }
   order.enter:
     label: Enter order
     icon: check
@@ -505,6 +587,53 @@ commands:
           label: Reason
           placeholder: Why the hearing is continued, as it should read on the docket
           required: true
+  # The same command once for each hearing still scheduled on the calendar
+  # shown, as when a judge is away: each has its own outcome and docket entry.
+  hearing.continueAll:
+    label: Continue all
+    icon: calendar
+    api: hearing.continue
+    effect: { object: hearing, action: edit, fields: [start, statusLabel] }
+    each: { pane: list, field: status, in: [scheduled] }
+    dialog:
+      title: Continue hearings still scheduled
+      submit: Continue
+      fields:
+        - name: date
+          type: date
+          label: New date
+          hint: Leave empty for the next setting three weeks out, on a court day.
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Why the hearings are continued, as it should read on each docket
+          required: true
+  hearing.outcomeAll:               # after a session: one outcome for several
+    label: Record outcomes
+    icon: check
+    api: hearing.outcome
+    effect: { object: hearing, action: edit, fields: [statusLabel] }
+    each: { pane: list, field: status, in: [scheduled] }
+    dialog:
+      title: Record one outcome for several hearings
+      submit: Record outcomes
+      fields:
+        - name: outcome
+          type: choice
+          label: What happened
+          required: true
+          options:
+            - { value: held, label: Held }
+            - { value: decided, label: "Held, and the matter decided" }
+        - name: docket
+          type: textarea
+          label: Add to the docket entry
+          placeholder: Optional; goes on the docket of every hearing chosen
+  order.signHearing:                # the same page, from the hearing's case
+    label: Sign an order
+    icon: doc
+    form: { href: orders/, packet: RULING-ORDER-PACKET, values: { case.id: "{caseId}", case.number: "{caseNumber}" } }
+    enabledWhen: { pane: list, field: caseId, truthy: true }
   hearing.outcome:
     label: Record outcome
     icon: check
@@ -526,6 +655,10 @@ commands:
           type: textarea
           label: Note
           placeholder: Optional; kept with the hearing, not on the docket
+        - name: docket
+          type: textarea
+          label: Add to the docket entry
+          placeholder: Optional; what the court ordered, or who did not appear
   deadline.satisfy:
     label: Mark deadline met
     icon: check
@@ -545,6 +678,23 @@ commands:
           type: textarea
           label: Note
           placeholder: Optional, such as the filing that met it
+  # One reminder command for each case of the list that is overdue. The court's
+  # notice goes to whoever is responsible, through counsel or by mail.
+  deadline.remindAll:
+    label: Send reminders
+    icon: send
+    api: deadline.remind
+    effect: { object: docket_entry, action: create }
+    each: { pane: list, field: overdue, in: ["true"] }
+    dialog:
+      title: Send a reminder in overdue cases
+      submit: Send reminders
+      fields:
+        - name: note
+          type: textarea
+          label: Added to each reminder
+          placeholder: Optional, such as how to ask for more time. It is not an order.
+
   deadline.extend:
     label: Extend deadline
     icon: clock
@@ -630,6 +780,341 @@ commands:
           label: Reason
           placeholder: Why you need this restricted case now. Your reason is recorded and reviewed.
           required: true
+
+  # User Admin (ADR 0057): accounts, groups, and the court's own roles
+  user.create:
+    label: New user
+    icon: add
+    api: account.create
+    dialog:
+      title: New user
+      submit: Create
+      fields:
+        - name: displayName
+          type: text
+          label: Name
+          required: true
+        - name: initials
+          type: text
+          label: Initials
+          hint: One to three letters, shown where there is no picture.
+          required: true
+        - name: roleTitle
+          type: text
+          label: Title
+          placeholder: Such as Probate clerk
+          required: true
+        - name: email
+          type: text
+          label: Email
+        - name: kind
+          type: choice
+          label: Kind of account
+          required: true
+          options:
+            - { value: staff, label: Court staff }
+            - { value: external, label: External reader }
+          hint: External readers, such as attorneys, see their own cases elsewhere and hold no role here.
+        - name: issuer
+          type: text
+          label: Sign-in provider
+          hint: The https address of the identity provider.
+          required: true
+          valueFrom: { source: /api/v1/admin/options, field: issuer }
+        - name: subject
+          type: text
+          label: Sign-in ID
+          hint: The provider's own ID for the person (its subject), not a password.
+          required: true
+        - name: role
+          type: choice
+          label: Role
+          placeholder: No role
+          optionsFrom: { source: /api/v1/admin/options, rows: roleOptions, value: "{id}", label: "{label}", empty: There are no roles. }
+        - name: groups
+          type: checks
+          label: Groups
+          hint: A member also holds the roles shown after the group's name.
+          optionsFrom: { source: /api/v1/admin/options, rows: groupOptions, value: "{id}", label: "{label}", empty: There are no groups yet. }
+        - name: permissions
+          type: checks
+          label: Extra permissions
+          optionsFrom: { source: /api/v1/admin/options, rows: permissionOptions, value: "{id}", label: "{label}", empty: There are no permissions to give. }
+  user.edit:
+    label: Edit user
+    icon: edit
+    api: account.update
+    enabledWhen: { pane: list }
+    dialog:
+      title: Edit user
+      submit: Save
+      fields:
+        - name: displayName
+          type: text
+          label: Name
+          required: true
+          valueFrom: { pane: reading, field: displayName }
+        - name: initials
+          type: text
+          label: Initials
+          hint: One to three letters, shown where there is no picture.
+          required: true
+          valueFrom: { pane: reading, field: initials }
+        - name: roleTitle
+          type: text
+          label: Title
+          placeholder: Such as Probate clerk
+          required: true
+          valueFrom: { pane: reading, field: roleTitle }
+        - name: email
+          type: text
+          label: Email
+          valueFrom: { pane: reading, field: email }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  user.access:
+    label: Roles and groups
+    icon: assign
+    api: account.setAccess
+    enabledWhen: { pane: list, field: kind, in: [staff] }
+    dialog:
+      title: Roles and groups
+      submit: Save
+      fields:
+        - name: role
+          type: choice
+          label: Role
+          placeholder: No role
+          optionsFrom: { pane: reading, rows: roleOptions, value: "{id}", label: "{label}", empty: There are no roles., selected: held }
+        - name: groups
+          type: checks
+          label: Groups
+          hint: A member also holds the roles shown after the group's name.
+          optionsFrom: { pane: reading, rows: groupOptions, value: "{id}", label: "{label}", empty: There are no groups yet., selected: held }
+        - name: permissions
+          type: checks
+          label: Extra permissions
+          optionsFrom: { pane: reading, rows: permissionOptions, value: "{id}", label: "{label}", empty: There are no permissions to give., selected: held }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  user.link:
+    label: Change sign-in
+    icon: lock
+    api: account.link
+    enabledWhen: { pane: list }
+    dialog:
+      title: Change sign-in
+      submit: Link
+      fields:
+        - name: issuer
+          type: text
+          label: Sign-in provider
+          hint: The https address of the identity provider.
+          required: true
+          valueFrom: { pane: reading, field: issuer }
+        - name: subject
+          type: text
+          label: Sign-in ID
+          hint: The provider's own ID for the person (its subject), not a password.
+          required: true
+          valueFrom: { pane: reading, field: subject }
+  user.disable:
+    label: Disable user
+    icon: close
+    api: account.disable
+    enabledWhen: { pane: list, field: status, in: [active] }
+    dialog:
+      title: Disable user
+      submit: Disable
+      fields:
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Why the account is disabled. The person is signed out at once.
+          required: true
+  user.enable:
+    label: Enable user
+    icon: check
+    api: account.enable
+    enabledWhen: { pane: list, field: status, in: [disabled] }
+    dialog:
+      title: Enable user
+      submit: Enable
+      fields:
+        - name: reason
+          type: textarea
+          label: Reason
+          placeholder: Why the account is enabled again
+          required: true
+  group.create:
+    label: New group
+    icon: add
+    api: group.create
+    dialog:
+      title: New group
+      submit: Create
+      fields:
+        - name: name
+          type: text
+          label: Name
+          required: true
+        - name: description
+          type: text
+          label: Description
+        - name: roles
+          type: checks
+          label: Roles
+          hint: Every member holds these roles, besides their own.
+          optionsFrom: { source: /api/v1/admin/options, rows: roleOptions, value: "{id}", label: "{label}", empty: There are no roles. }
+        - name: members
+          type: checks
+          label: Members
+          optionsFrom: { source: /api/v1/admin/options, rows: userOptions, value: "{id}", label: "{label}", empty: There are no staff accounts. }
+  group.edit:
+    label: Edit group
+    icon: edit
+    api: group.update
+    enabledWhen: { pane: list }
+    dialog:
+      title: Edit group
+      submit: Save
+      fields:
+        - name: name
+          type: text
+          label: Name
+          required: true
+          valueFrom: { pane: reading, field: name }
+        - name: description
+          type: text
+          label: Description
+          valueFrom: { pane: reading, field: description }
+        - name: roles
+          type: checks
+          label: Roles
+          hint: Every member holds these roles, besides their own.
+          optionsFrom: { pane: reading, rows: roleOptions, value: "{id}", label: "{label}", empty: There are no roles., selected: held }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  group.members:
+    label: Members
+    icon: people
+    api: group.setMembers
+    enabledWhen: { pane: list }
+    dialog:
+      title: Members
+      submit: Save
+      fields:
+        - name: members
+          type: checks
+          label: Members
+          optionsFrom: { pane: reading, rows: userOptions, value: "{id}", label: "{label}", empty: There are no staff accounts., selected: held }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  group.delete:
+    label: Delete group
+    icon: close
+    api: group.delete
+    enabledWhen: { pane: list }
+    confirm: Delete this group? Its members lose the roles it gives. A group that has messages cannot be deleted.
+  role.create:
+    label: New role
+    icon: add
+    api: role.create
+    dialog:
+      title: New role
+      submit: Create
+      fields:
+        - name: from
+          type: choice
+          label: Copy from
+          hint: The new role starts with everything this role may do. Change it afterwards.
+          required: true
+          optionsFrom: { source: /api/v1/admin/options, rows: roleOptions, value: "{id}", label: "{label}", empty: There are no roles. }
+        - name: label
+          type: text
+          label: Name
+          required: true
+        - name: description
+          type: text
+          label: Description
+  role.edit:
+    label: Rename role
+    icon: edit
+    api: role.update
+    enabledWhen: { pane: list, field: custom, truthy: true }
+    dialog:
+      title: Rename role
+      submit: Save
+      fields:
+        - name: label
+          type: text
+          label: Name
+          required: true
+          valueFrom: { pane: reading, field: label }
+        - name: description
+          type: text
+          label: Description
+          valueFrom: { pane: reading, field: description }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  role.views:
+    label: Views
+    icon: grid
+    api: role.update
+    enabledWhen: { pane: list, field: custom, truthy: true }
+    dialog:
+      title: Views
+      submit: Save
+      fields:
+        - name: views
+          type: checks
+          label: Views
+          required: true
+          optionsFrom: { pane: reading, rows: viewOptions, value: "{id}", label: "{label}", empty: There are no views., selected: held }
+        - name: startView
+          type: choice
+          label: Opens first
+          required: true
+          optionsFrom: { pane: reading, rows: startOptions, value: "{id}", label: "{label}", empty: There are no views., selected: held }
+        - name: tiles
+          type: checks
+          label: Dashboard tiles
+          optionsFrom: { pane: reading, rows: tileOptions, value: "{id}", label: "{label}", empty: There are no tiles., selected: held }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  role.commands:
+    label: Commands
+    icon: settings
+    api: role.update
+    enabledWhen: { pane: list, field: custom, truthy: true }
+    dialog:
+      title: Commands
+      submit: Save
+      fields:
+        - name: commands
+          type: checks
+          label: Commands
+          optionsFrom: { pane: reading, rows: commandOptions, value: "{id}", label: "{label}", empty: There are no commands., selected: held, group: group }
+        - name: permissions
+          type: checks
+          label: Permissions
+          optionsFrom: { pane: reading, rows: permissionOptions, value: "{id}", label: "{label}", empty: There are no permissions to give., selected: held }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  role.rights:
+    label: Record rights
+    icon: doc
+    api: role.update
+    enabledWhen: { pane: list, field: custom, truthy: true }
+    dialog:
+      title: Record rights
+      submit: Save
+      fields:
+        - name: rights
+          type: checks
+          label: Record rights
+          hint: A role that may change a field also sees it.
+          optionsFrom: { pane: reading, rows: rightOptions, value: "{id}", label: "{label}", empty: There are no record rights., selected: held, group: group }
+        - { name: expectedRevision, type: hidden, label: Revision, valueFrom: { pane: reading, field: revision } }
+  role.delete:
+    label: Delete role
+    icon: close
+    api: role.delete
+    enabledWhen: { pane: list, field: custom, truthy: true }
+    confirm: Delete this role? Only a role that no user or group has can be deleted.
 
 views:
   dashboard:
@@ -724,6 +1209,7 @@ views:
         width: 380
         source: "/api/v1/queues/{folders.selected.id}/tasks"
         groupBy: dueGroup
+        skip: paused                # Next in the list passes over tasks set aside
         empty: No tasks in this queue
         row:
           primary: "{caseCaption}"
@@ -749,7 +1235,10 @@ views:
           chips:
             - { text: "{statusLabel}", tone: accent }
             - { text: Confidential, tone: warning, when: confidential }
-        actions: [filing.accept, filing.return, flag.task, record.bookmark, review.recommend, review.question, filing.issue, filing.assignJudge, task.assignToMe]
+        actions: [filing.accept, filing.return, flag.task, record.bookmark, review.recommend, review.question, filing.issue, filing.assignJudge, task.assignToMe, concern.clear, task.pause, task.resume]
+        attention:
+          - { when: paused, icon: clock, tone: accent, text: "Set aside until {pausedUntil|date} · {pauseReason}" }
+          - { rows: concerns, icon: alert, tone: warning, text: "{text}" }
         sections:
           - type: fields
             title: Filing
@@ -773,6 +1262,14 @@ views:
               - { label: File, value: "{fileName}", href: "{file}", width: 170 }  # the .form, or the attachment as received
               - { label: Pages, value: "{pages}", width: 60, align: end }
               - { label: Review, value: "{review}", width: 110 }
+          - type: table
+            title: Concerns cleared
+            rows: clearedConcerns
+            hideEmpty: true
+            columns:
+              - { label: Concern, value: "{text}", width: 260 }
+              - { label: Reason, value: "{reason}" }
+              - { label: Cleared, value: "{by} · {at|datetime}", width: 190 }
           - type: timeline
             title: History
             items: history
@@ -830,8 +1327,12 @@ views:
           flags:
             - { when: confidential, icon: lock, tone: warning, label: Confidential }
             - { when: reportOverdue, icon: alert, tone: danger, label: Report overdue }
+            - { when: hasWarrant, icon: flag, tone: danger, label: Warrant in effect }
+            - { when: hasProtectionOrder, icon: people, tone: warning, label: Protection order in effect }
+            - { when: hasBond, icon: cash, tone: accent, label: Bond in effect }
 
-      - id: reading
+      - &caseReading                # the Deadlines view shows the same record
+        id: reading
         type: detail
         label: Case
         source: "/api/v1/cases/{list.selected.id}"
@@ -848,7 +1349,15 @@ views:
           chips:
             - { text: "{stateLabel}", tone: accent }
             - { text: Sealed, tone: warning, when: sealed }
-        actions: [docket.addEntry, case.assignJudge, hearing.set, deadline.satisfy, deadline.extend, filing.account, order.sign, order.enter, service.record, flag.case, record.bookmark, record.annotate, record.history]
+        sectionBar: true
+        attention:                  # what to act on first
+          - { rows: warrants, icon: flag, tone: danger, text: "Warrant in effect since {from|date}: {who} · {detail}" }
+          - { rows: unservedOrders, icon: alert, tone: danger, text: "Protection order not served yet: {who} · {detail}" }
+          - { rows: overdueDeadlines, icon: alert, tone: danger, text: "Overdue since {due|date}: {ruleLabel} · {responsible}" }
+          - { rows: hearingsWithoutOutcome, icon: calendar, tone: warning, text: "{hearingType}, {start|datetime}: no outcome recorded", open: [{ view: hearings, pane: list, id: "{id}" }] }
+          - { rows: flags, icon: flag, tone: warning, text: "{author}: {text}" }
+          - { rows: nextHearing, icon: calendar, tone: accent, text: "Next hearing: {hearingType}, {start|datetime}, {courtroom}", open: [{ view: hearings, pane: list, id: "{id}" }] }
+        actions: [docket.addEntry, case.assignJudge, hearing.set, deadline.satisfy, deadline.extend, filing.account, order.sign, order.enter, bench.case, service.record, flag.case, record.bookmark, record.annotate, record.history]
         sections:
           - type: fields
             title: Case
@@ -859,6 +1368,79 @@ views:
               - { label: Judge, value: "{judge}" }
               - { label: Case type, value: "{caseType}" }
               - { label: State, value: "{stateLabel}" }
+          - type: table                 # criminal
+            title: Charges
+            rows: charges
+            hideEmpty: true
+            columns:
+              - { label: "Count", value: "{count}", width: 52, align: end }
+              - { label: Charge, value: "{statute} · {level} · {defendant}" }
+              - { label: Plea, value: "{plea}", width: 90 }
+              - { label: Result, value: "{result} · {resultOn|date}", width: 220 }
+          - type: table
+            title: Sentences
+            rows: sentences
+            hideEmpty: true
+            columns:
+              - { label: "Count", value: "{count}", width: 52, align: end }
+              - { label: Imposed, value: "{imposed|date}", width: 116 }
+              - { label: Terms, value: "{terms}" }
+          - type: table
+            title: Excluded time
+            rows: excludedTime
+            hideEmpty: true
+            columns:
+              - { label: From, value: "{from|date}", width: 116 }
+              - { label: Through, value: "{through|date}", width: 116 }
+              - { label: Days, value: "{days}", width: 52, align: end }
+              - { label: Reason, value: "{reason} · {defendant}" }
+          - type: table                 # criminal, family, probate
+            title: Orders, bonds, and letters
+            rows: standingOrders
+            hideEmpty: true
+            columns:
+              - { label: Order, value: "{kind}", width: 124 }
+              - { label: For, value: "{who} · {detail}" }
+              - { label: From, value: "{from|date}", width: 110 }
+              - { label: Until, value: "{until|date}", width: 110 }
+              - { label: Amount, value: "{amount|money}", width: 100, align: end }
+              - { label: Status, value: "{status}", width: 90 }
+          - type: table                 # civil
+            title: Service of process
+            rows: service
+            hideEmpty: true
+            columns:
+              - { label: Defendant, value: "{defendant}" }
+              - { label: Served, value: "{served|date} · {method}", width: 190 }
+              - { label: Answered, value: "{answered|date}", width: 110 }
+              - { label: Status, value: "{standing}", width: 100 }
+          - type: table
+            title: Judgments
+            rows: judgments
+            hideEmpty: true
+            columns:
+              - { label: Judgment, value: "{creditor} against {debtors} · {kind}" }
+              - { label: Entered, value: "{entered|date}", width: 110 }
+              - { label: Balance, value: "{balance|money}", width: 100, align: end }
+              - { label: Status, value: "{standing}", width: 110 }
+          - type: table
+            title: Writs
+            rows: writs
+            hideEmpty: true
+            columns:
+              - { label: Writ, value: "{kind}", width: 170 }
+              - { label: Against, value: "{against}" }
+              - { label: Issued, value: "{issued|date}", width: 110 }
+              - { label: Status, value: "{standing}", width: 110 }
+          - type: table                 # guardianship and conservatorship
+            title: Appointments
+            rows: appointments
+            hideEmpty: true
+            columns:
+              - { label: Appointed, value: "{fiduciaries} for {person}" }
+              - { label: Powers, value: "{powers}", width: 170 }
+              - { label: From, value: "{from|date}", width: 110 }
+              - { label: Status, value: "{standing}", width: 100 }
           - type: table
             title: Parties
             rows: parties
@@ -885,6 +1467,7 @@ views:
           - type: table
             title: Docket
             rows: docket
+            filter: Filter the docket
             columns:
               - { label: "No.", value: "{number}", width: 44, align: end }
               - { label: Entered, value: "{entered|date}", width: 116 }
@@ -892,6 +1475,7 @@ views:
           - type: table
             title: Orders
             rows: orders
+            hideEmpty: true
             columns:
               - { label: Order, value: "{title}", href: "{href}" }
               - { label: Signed, value: "{signature}", width: 150 }
@@ -900,19 +1484,47 @@ views:
           - type: table
             title: Fees
             rows: fees
+            hideEmpty: true
             columns:
               - { label: Fee, value: "{description}", open: [{ view: payments, pane: list, id: "{id}" }] }
               - { label: Payer, value: "{payer}", width: 150 }
               - { label: Balance, value: "{balanceDue|money}", width: 100, align: end }
           - type: table
+            title: Before closing     # what is still open in the case
+            rows: beforeClosing
+            hideEmpty: true
+            columns:
+              - { label: Still open, value: "{kind}", width: 130 }
+              - { label: What, value: "{what}" }
+              - { label: Date, value: "{date|date}", width: 116 }
+          - type: table
             title: Notices and service
             rows: notices
+            hideEmpty: true
             columns:
               - { label: Sent, value: "{sent|date}", width: 116 }
               - { label: Recipient, value: "{recipient}" }
               - { label: Notice, value: "{purpose}", width: 130 }
               - { label: Method, value: "{method}", width: 130 }
               - { label: Status, value: "{status}", width: 190 }
+          - type: table
+            title: Related cases      # the parties' other cases, those this user may see
+            rows: relatedCases
+            hideEmpty: true
+            columns:
+              - { label: Case, value: "{caption}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Number, value: "{caseNumber}", width: 130 }
+              - { label: In common, value: "{parties}", width: 190 }
+              - { label: State, value: "{stateLabel}", width: 110 }
+          - type: table
+            title: Same name in other cases   # possible matches; nothing is linked
+            rows: sameName
+            hideEmpty: true
+            columns:
+              - { label: Name, value: "{name}", width: 170, open: [{ view: parties, pane: list, id: "{partyId}" }] }
+              - { label: Case, value: "{caption}", open: [{ view: cases, pane: list, id: "{caseId}" }] }
+              - { label: Number, value: "{caseNumber}", width: 130 }
+              - { label: State, value: "{stateLabel}", width: 110 }
           - type: thread
             title: Notes
             items: notes
@@ -922,6 +1534,38 @@ views:
           placeholder: Add a note to this case
           command: note.add
           input: { table: court_case }
+
+  # Cases by their next open deadline: overdue, then due in 7 and 30 days.
+  deadlines:
+    label: Deadlines
+    commandBar: [deadline.remindAll]
+    panes:
+      - id: lists
+        type: nav
+        label: Deadline lists
+        width: 232
+        source: /api/v1/deadline-lists
+        groupBy: group
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Cases by deadline
+        width: 380
+        source: "/api/v1/deadline-lists/{lists.selected.id}/cases"
+        object: court_case
+        groupBy: group
+        empty: No deadlines in this list
+        row:
+          primary: "{caption}"
+          secondary: "{ruleLabel} · {responsible}"
+          preview: "{caseNumber}"
+          meta: "{due|date}"
+          flags:
+            - { when: overdue, icon: flag, tone: danger, label: Overdue }
+            - { when: confidential, icon: lock, tone: warning, label: Confidential }
+
+      - *caseReading
 
   parties:
     label: Parties
@@ -998,6 +1642,7 @@ views:
 
   hearings:
     label: Hearings
+    commandBar: [hearing.outcomeAll, hearing.continueAll]
     search:                         # this view's records only
       placeholder: Search hearings
       lookup:
@@ -1015,6 +1660,13 @@ views:
         width: 232
         source: /api/v1/calendars
         item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+        filters:
+          optionsSource: /api/v1/calendar-filter-options
+          fields:
+            - { name: judge, label: Judge, field: officer, type: select }
+            - { name: courtroom, label: Courtroom, field: courtroom, type: select }
+            - { name: from, label: From, field: start, type: from }
+            - { name: to, label: To, field: start, type: to }
 
       - id: list
         type: list
@@ -1046,7 +1698,11 @@ views:
           chips:
             - { text: "{statusLabel}", tone: accent }
             - { text: Interpreter needed, tone: warning, when: interpreterNeeded }
-        actions: [hearing.outcome, hearing.continue, hearing.vacate, record.bookmark, record.history]
+        sectionBar: true
+        attention:
+          - { rows: case.overdueDeadlines, icon: alert, tone: danger, text: "Overdue since {due|date}: {ruleLabel} · {responsible}" }
+          - { rows: case.flags, icon: flag, tone: warning, text: "{author}: {text}" }
+        actions: [hearing.outcome, order.signHearing, hearing.continue, hearing.vacate, go.next, record.bookmark, record.history]
         sections:
           - type: fields
             title: Setting
@@ -1062,6 +1718,109 @@ views:
             columns:
               - { label: Matter, value: "{title}" }
               - { label: Filed, value: "{filed|date}", width: 116 }
+          # The case at the bench: what the judge asks for, without leaving
+          # the hearing. A role sees of it what it sees of a case.
+          - type: table
+            title: Parties
+            rows: case.parties
+            hideEmpty: true
+            columns:
+              - { label: Name, value: "{name}", open: [{ view: parties, pane: list, id: "{partyId}" }] }
+              - { label: Role, value: "{role}", width: 170 }
+          - type: table                 # criminal
+            title: Charges
+            rows: case.charges
+            hideEmpty: true
+            columns:
+              - { label: "Count", value: "{count}", width: 52, align: end }
+              - { label: Charge, value: "{statute} · {level} · {defendant}" }
+              - { label: Plea, value: "{plea}", width: 90 }
+              - { label: Result, value: "{result} · {resultOn|date}", width: 220 }
+          - type: table
+            title: Sentences
+            rows: case.sentences
+            hideEmpty: true
+            columns:
+              - { label: "Count", value: "{count}", width: 52, align: end }
+              - { label: Imposed, value: "{imposed|date}", width: 116 }
+              - { label: Terms, value: "{terms}" }
+          - type: table
+            title: Excluded time
+            rows: case.excludedTime
+            hideEmpty: true
+            columns:
+              - { label: From, value: "{from|date}", width: 116 }
+              - { label: Through, value: "{through|date}", width: 116 }
+              - { label: Days, value: "{days}", width: 52, align: end }
+              - { label: Reason, value: "{reason} · {defendant}" }
+          - type: table                 # civil
+            title: Service of process
+            rows: case.service
+            hideEmpty: true
+            columns:
+              - { label: Defendant, value: "{defendant}" }
+              - { label: Served, value: "{served|date} · {method}", width: 190 }
+              - { label: Answered, value: "{answered|date}", width: 110 }
+              - { label: Status, value: "{standing}", width: 100 }
+          - type: table
+            title: Judgments
+            rows: case.judgments
+            hideEmpty: true
+            columns:
+              - { label: Judgment, value: "{creditor} against {debtors} · {kind}" }
+              - { label: Entered, value: "{entered|date}", width: 110 }
+              - { label: Balance, value: "{balance|money}", width: 100, align: end }
+              - { label: Status, value: "{standing}", width: 110 }
+          - type: table
+            title: Writs
+            rows: case.writs
+            hideEmpty: true
+            columns:
+              - { label: Writ, value: "{kind}", width: 170 }
+              - { label: Against, value: "{against}" }
+              - { label: Issued, value: "{issued|date}", width: 110 }
+              - { label: Status, value: "{standing}", width: 110 }
+          - type: table                 # guardianship and conservatorship
+            title: Appointments
+            rows: case.appointments
+            hideEmpty: true
+            columns:
+              - { label: Appointed, value: "{fiduciaries} for {person}" }
+              - { label: Powers, value: "{powers}", width: 170 }
+              - { label: From, value: "{from|date}", width: 110 }
+              - { label: Status, value: "{standing}", width: 100 }
+          - type: table
+            title: Open deadlines
+            rows: case.openDeadlines
+            hideEmpty: true
+            columns:
+              - { label: Due, value: "{due|date}", width: 116 }
+              - { label: Deadline, value: "{ruleLabel}" }
+              - { label: Responsible, value: "{responsible}", width: 150 }
+          - type: table
+            title: Orders
+            rows: case.orders
+            hideEmpty: true
+            columns:
+              - { label: Order, value: "{title}", href: "{href}" }
+              - { label: Signed, value: "{signature}", width: 150 }
+              - { label: Status, value: "{status}", width: 170 }
+          - type: table
+            title: Other hearings
+            rows: case.hearings
+            hideEmpty: true
+            columns:
+              - { label: When, value: "{start|datetime}", width: 190 }
+              - { label: Hearing, value: "{hearingType}", open: [{ view: hearings, pane: list, id: "{id}" }] }
+              - { label: Status, value: "{statusLabel}", width: 100 }
+          - type: table
+            title: Latest docket entries
+            rows: case.docket
+            hideEmpty: true
+            columns:
+              - { label: "No.", value: "{number}", width: 44, align: end }
+              - { label: Entered, value: "{entered|date}", width: 116 }
+              - { label: Entry, value: "{text}" }
 
   week:
     label: Hearing week
@@ -1072,7 +1831,7 @@ views:
         width: 640
         source: /api/v1/hearing-week
         empty: No hearings this week
-        calendar: { start: start, days: 5, firstHour: 8, lastHour: 17, minutes: 30 }
+        calendar: { start: start, color: hearingType, days: 5, firstHour: 8, lastHour: 17, minutes: 30 }
         row:
           primary: "{caseCaption}"
           secondary: "{hearingType} · {courtroom}"
@@ -1666,3 +2425,229 @@ views:
               subtitle: "{subtitle}"
               kind: "{kindLabel}"
               icon: "{icon}"
+
+  users:
+    label: Users
+    commandBar: [user.create]
+    search:                         # this view's records only
+      placeholder: Search users
+      lookup:
+        source: "/api/v1/admin/search?kind=user&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No users match
+      open: [{ view: users, pane: list, id: "{id}" }]
+    panes:
+      - id: lists
+        type: nav
+        label: User lists
+        width: 232
+        source: /api/v1/admin/user-lists
+        groupBy: group
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Users
+        width: 340
+        source: "/api/v1/admin/user-lists/{lists.selected.id}/users"
+        empty: No users in this list
+        row:
+          primary: "{name}"
+          secondary: "{title}"
+          meta: "{roleLabel}"
+          flags:
+            - { when: disabled, icon: lock, tone: warning, label: Disabled }
+
+      - id: reading
+        type: detail
+        label: User
+        source: "/api/v1/admin/users/{list.selected.id}"
+        empty: Select a user
+        header:
+          title: "{displayName}"
+          subtitle: "{roleTitle} · {statusLabel}"
+        actions: [user.edit, user.access, user.link, user.disable, user.enable]
+        sections:
+          - type: fields
+            title: Account
+            fields:
+              - { label: Name, value: "{displayName}" }
+              - { label: Title, value: "{roleTitle}" }
+              - { label: Initials, value: "{initials}" }
+              - { label: Email, value: "{email}" }
+              - { label: Kind of account, value: "{kindLabel}" }
+              - { label: Status, value: "{statusLabel}" }
+              - { label: Created, value: "{created|date}" }
+              - { label: Extra permissions, value: "{permissions}" }
+              - { label: Sign-in provider, value: "{issuer}" }
+              - { label: Sign-in ID, value: "{subject}" }
+          - type: text
+            title: Views it opens
+            text: "{views}"
+          - type: table
+            title: Roles
+            rows: roles
+            columns:
+              - { label: Role, value: "{label}", width: 200, open: [{ view: userRoles, pane: list, id: "{id}" }] }
+              - { label: From, value: "{from}" }
+          - type: table
+            title: Groups
+            rows: groups
+            columns:
+              - { label: Group, value: "{name}", width: 200, open: [{ view: userGroups, pane: list, id: "{id}" }] }
+              - { label: Gives roles, value: "{roles}" }
+          - type: timeline
+            title: Changes
+            items: changes
+            entry: { when: "{at|datetime}", text: "{user}: {what}" }
+
+  userGroups:
+    label: User groups
+    commandBar: [group.create]
+    search:                         # this view's records only
+      placeholder: Search groups
+      lookup:
+        source: "/api/v1/admin/search?kind=group&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No groups match
+      open: [{ view: userGroups, pane: list, id: "{id}" }]
+    panes:
+      - id: lists
+        type: nav
+        label: Group lists
+        width: 232
+        source: /api/v1/admin/group-lists
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Groups
+        width: 340
+        source: "/api/v1/admin/group-lists/{lists.selected.id}/groups"
+        empty: No groups in this list
+        row:
+          primary: "{name}"
+          secondary: "{roles}"
+          meta: "Members: {members}"
+
+      - id: reading
+        type: detail
+        label: Group
+        source: "/api/v1/admin/groups/{list.selected.id}"
+        empty: Select a group
+        header:
+          title: "{name}"
+          subtitle: "Members: {memberCount}"
+        actions: [group.edit, group.members, group.delete]
+        sections:
+          - type: fields
+            title: Group
+            fields:
+              - { label: Name, value: "{name}" }
+              - { label: Description, value: "{description}" }
+              - { label: Gives roles, value: "{roles}" }
+              - { label: Created, value: "{created|date}" }
+          - type: table
+            title: Members
+            rows: members
+            columns:
+              - { label: Name, value: "{name}", width: 200, open: [{ view: users, pane: list, id: "{id}" }] }
+              - { label: Title, value: "{title}" }
+              - { label: Status, value: "{status}", width: 100 }
+          - type: timeline
+            title: Changes
+            items: changes
+            entry: { when: "{at|datetime}", text: "{user}: {what}" }
+
+  userRoles:
+    label: Roles
+    commandBar: [role.create]
+    search:                         # this view's records only
+      placeholder: Search roles
+      lookup:
+        source: "/api/v1/admin/search?kind=role&q={query}"
+        title: "{title}"
+        subtitle: "{subtitle}"
+        kind: "{kindLabel}"
+        icon: "{icon}"
+        empty: No roles match
+      open: [{ view: userRoles, pane: list, id: "{id}" }]
+    panes:
+      - id: lists
+        type: nav
+        label: Role lists
+        width: 232
+        source: /api/v1/admin/role-lists
+        item: { id: "{id}", label: "{label}", count: "{count}", icon: "{icon}" }
+
+      - id: list
+        type: list
+        label: Roles
+        width: 340
+        source: "/api/v1/admin/role-lists/{lists.selected.id}/roles"
+        empty: No roles in this list
+        row:
+          primary: "{name}"
+          secondary: "{description}"
+          meta: "Users: {users}"
+          flags:
+            - { when: builtIn, icon: lock, tone: neutral, label: Built in }
+
+      - id: reading
+        type: detail
+        label: Role
+        source: "/api/v1/admin/roles/{list.selected.id}"
+        empty: Select a role
+        header:
+          title: "{label}"
+          subtitle: "{kindLabel}"
+        actions: [role.edit, role.views, role.commands, role.rights, role.delete]
+        sections:
+          - type: fields
+            title: Role
+            fields:
+              - { label: Name, value: "{label}" }
+              - { label: Description, value: "{description}" }
+              - { label: Kind, value: "{kindLabel}" }
+              - { label: Opens first, value: "{startViewLabel}" }
+              - { label: Permissions, value: "{permissions}" }
+          - type: text
+            title: Views
+            text: "{views}"
+          - type: table
+            title: Users
+            rows: users
+            columns:
+              - { label: Name, value: "{name}", width: 200, open: [{ view: users, pane: list, id: "{id}" }] }
+              - { label: From, value: "{from}" }
+          - type: table
+            title: Groups
+            rows: groups
+            columns:
+              - { label: Group, value: "{name}", open: [{ view: userGroups, pane: list, id: "{id}" }] }
+              - { label: Members, value: "{members}", width: 100 }
+          - type: table
+            title: Record rights
+            rows: records
+            columns:
+              - { label: Record, value: "{record}" }
+              - { label: Sees, value: "{see}", width: 110 }
+              - { label: Changes, value: "{change}", width: 110 }
+              - { label: Creates, value: "{create}", width: 80 }
+              - { label: Deletes, value: "{delete}", width: 80 }
+          - type: table
+            title: Commands
+            rows: commands
+            columns:
+              - { label: Command, value: "{label}" }
+              - { label: Part of the workspace, value: "{area}", width: 200 }
+          - type: timeline
+            title: Changes
+            items: changes
+            entry: { when: "{at|datetime}", text: "{user}: {what}" }

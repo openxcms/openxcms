@@ -156,7 +156,7 @@ type StatusItem struct {
 // the item selected in the enabledWhen pane.
 type FormLink struct {
 	Href   string            `yaml:"href" json:"href"`
-	Packet string            `yaml:"packet" json:"packet"`
+	Packet string            `yaml:"packet" json:"packet,omitempty"`
 	Values map[string]string `yaml:"values" json:"values,omitempty"`
 }
 
@@ -189,6 +189,10 @@ type Command struct {
 	// Effect says what kind of record an api command creates, deletes, or
 	// edits, so that roles can allow it (see Roles and docs/roles.md).
 	Effect *Effect `yaml:"effect" json:"effect,omitempty"`
+	// Each sends the api command once for every row of a list pane that
+	// meets the condition, such as each hearing still scheduled on a
+	// calendar. Every one is a command of its own, with its own outcome.
+	Each *Condition `yaml:"each" json:"each,omitempty"`
 }
 
 // Effect is what a command does to records: create or delete a record of an
@@ -211,7 +215,7 @@ type Dialog struct {
 // field sends a list of the chosen lookup results, as { kind, id }.
 type DialogField struct {
 	Name        string         `yaml:"name" json:"name"`
-	Type        string         `yaml:"type" json:"type"` // textarea, recipients, date, or choice
+	Type        string         `yaml:"type" json:"type"` // text, textarea, recipients, date, choice, checks, or hidden
 	Label       string         `yaml:"label" json:"label"`
 	Placeholder string         `yaml:"placeholder" json:"placeholder,omitempty"`
 	Hint        string         `yaml:"hint" json:"hint,omitempty"`
@@ -219,6 +223,18 @@ type DialogField struct {
 	Lookup      *Lookup        `yaml:"lookup" json:"lookup,omitempty"`
 	Options     []ChoiceOption `yaml:"options" json:"options,omitempty"`         // a choice's fixed options
 	OptionsFrom *OptionsFrom   `yaml:"optionsFrom" json:"optionsFrom,omitempty"` // or its options from a shown record
+	// ValueFrom starts a text, textarea, or hidden field with a value of a
+	// record, for a form that changes it. The field is then always sent, so
+	// it can be emptied.
+	ValueFrom *ValueFrom `yaml:"valueFrom" json:"valueFrom,omitempty"`
+}
+
+// ValueFrom names a value of the record a detail pane of the view shows, or
+// of the API path source. The record is read again when the dialog opens.
+type ValueFrom struct {
+	Pane   string `yaml:"pane" json:"pane,omitempty"`
+	Source string `yaml:"source" json:"source,omitempty"`
+	Field  string `yaml:"field" json:"field"`
 }
 
 // ChoiceOption is one fixed option of a choice field: the value sent, and
@@ -232,11 +248,18 @@ type ChoiceOption struct {
 // current view shows: one option per element of its rows array, such as
 // the open deadlines of the selected case.
 type OptionsFrom struct {
-	Pane  string `yaml:"pane" json:"pane"`   // a detail pane of the view
-	Rows  string `yaml:"rows" json:"rows"`   // field path to an array in its record
-	Value string `yaml:"value" json:"value"` // template for the value sent
-	Label string `yaml:"label" json:"label"` // template for the option's label
-	Empty string `yaml:"empty" json:"empty"` // shown when there are none
+	Pane string `yaml:"pane" json:"pane,omitempty"` // a detail pane of the view
+	// Source is an API path to read instead of a pane, for a form that is
+	// about no selected record.
+	Source string `yaml:"source" json:"source,omitempty"`
+	Rows   string `yaml:"rows" json:"rows"`   // field path to an array in its record
+	Value  string `yaml:"value" json:"value"` // template for the value sent
+	Label  string `yaml:"label" json:"label"` // template for the option's label
+	Empty  string `yaml:"empty" json:"empty"` // shown when there are none
+	// Selected is a row field that is true for what the record has now, and
+	// Group one that heads the rows of a checks field.
+	Selected string `yaml:"selected" json:"selected,omitempty"`
+	Group    string `yaml:"group" json:"group,omitempty"`
 }
 
 // Condition enables a command only when a pane has a selection that matches.
@@ -302,6 +325,27 @@ type Pane struct {
 	// Reports are a report pane's reports, one for each item of the nav
 	// pane before it, by id. The source answers the selected report.
 	Reports []Report `yaml:"reports" json:"reports,omitempty"`
+	// Skip is a list row's field; the nextItem action passes over rows where
+	// it is true, such as tasks the user set aside.
+	Skip string `yaml:"skip" json:"skip,omitempty"`
+	// SectionBar shows a detail pane's sections above it, as buttons that
+	// lead to each one, with how many rows it has.
+	SectionBar bool `yaml:"sectionBar" json:"sectionBar,omitempty"`
+	// Attention lists what to act on first, above a detail pane's sections.
+	Attention []Attention `yaml:"attention" json:"attention,omitempty"`
+}
+
+// Attention is one kind of line at the top of a record: one for each
+// element of Rows, such as the overdue deadlines, or one for the record
+// itself when the field When is true. Text is bound against that element or
+// the record, and Open leads to the related record.
+type Attention struct {
+	Rows string `yaml:"rows" json:"rows,omitempty"`
+	When string `yaml:"when" json:"when,omitempty"`
+	Text string `yaml:"text" json:"text"`
+	Icon string `yaml:"icon" json:"icon"`
+	Tone string `yaml:"tone" json:"tone,omitempty"`
+	Open []Open `yaml:"open" json:"open,omitempty"`
 }
 
 // NavEntry is one entry of a nav pane with fixed items. Group is the
@@ -364,11 +408,12 @@ type ChartSeries struct {
 // given as ?week=YYYY-MM-DD (its first day), or for the current week
 // without it. Items are chosen like a list's rows, by their id.
 type CalendarGrid struct {
-	Start     string `yaml:"start" json:"start"`         // field path to each item's start instant
-	Days      int    `yaml:"days" json:"days"`           // days shown from the week's first, 1 to 7
-	FirstHour int    `yaml:"firstHour" json:"firstHour"` // the first hour row, 0 to 23
-	LastHour  int    `yaml:"lastHour" json:"lastHour"`   // the hour the grid ends, after firstHour
-	Minutes   int    `yaml:"minutes" json:"minutes"`     // how long an item is drawn, in minutes
+	Start     string `yaml:"start" json:"start"`           // field path to each item's start instant
+	Color     string `yaml:"color" json:"color,omitempty"` // field path to what an item's color stands for, such as its type
+	Days      int    `yaml:"days" json:"days"`             // days shown from the week's first, 1 to 7
+	FirstHour int    `yaml:"firstHour" json:"firstHour"`   // the first hour row, 0 to 23
+	LastHour  int    `yaml:"lastHour" json:"lastHour"`     // the hour the grid ends, after firstHour
+	Minutes   int    `yaml:"minutes" json:"minutes"`       // how long an item is drawn, in minutes
 }
 
 // History is a detail pane's change list.
@@ -521,6 +566,12 @@ type Section struct {
 	Entry   *Entry   `yaml:"entry" json:"entry,omitempty"`
 	Text    string   `yaml:"text" json:"text,omitempty"`
 	Empty   string   `yaml:"empty" json:"empty,omitempty"` // shown when a thread has no entries
+	// HideEmpty leaves out a table, timeline, or thread without rows, such
+	// as the charges of a case that is not criminal.
+	HideEmpty bool `yaml:"hideEmpty" json:"hideEmpty,omitempty"`
+	// Filter names a box that narrows a table's rows by their text, beside
+	// a button for the newest rows first, which the browser remembers.
+	Filter string `yaml:"filter" json:"filter,omitempty"`
 }
 
 // Field is one label and value in a fields section. With Open, the value

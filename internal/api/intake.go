@@ -109,7 +109,12 @@ func (s *Server) handleQueues(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var queues []map[string]any
-	if data, status, ok := s.fetchFallback(r); ok && status == http.StatusOK {
+	data, status, ok := s.fetchFallback(r)
+	if status == http.StatusServiceUnavailable {
+		fail(w, status, "the data is not available; try again")
+		return
+	}
+	if ok && status == http.StatusOK {
 		_ = json.Unmarshal(data, &queues)
 	}
 	for _, q := range queues {
@@ -238,9 +243,15 @@ func (s *Server) handleQueueTasks(w http.ResponseWriter, r *http.Request) {
 		s.readFailed(w, err)
 		return
 	}
+	paused, err := s.pausedTasks(ctx, v, ids)
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
 	out := []any{}
 	for _, f := range fs {
 		row := s.row(v, f)
+		paused[f.ID].mark(row)
 		if seen[f.ID] {
 			row["isNew"] = false // this user has opened it
 		}
@@ -248,10 +259,14 @@ func (s *Server) handleQueueTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	data, status, ok := s.fetchFallback(r)
 	switch {
+	case status == http.StatusServiceUnavailable && !ok:
+		fail(w, status, "the data is not available; try again")
+		return
 	case ok && status == http.StatusOK:
 		var more []any
 		_ = json.Unmarshal(data, &more)
 		out = append(out, more...)
+		slices.SortStableFunc(out, func(a, b any) int { return setAsideLast(a) - setAsideLast(b) })
 	case ok && len(out) == 0:
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -305,7 +320,8 @@ func (s *Server) handleTask(w http.ResponseWriter, r *http.Request) {
 		s.readFailed(w, err)
 		return
 	}
-	if level, err := s.filingDisclosure(ctx, v, f.ID); err != nil {
+	level, err := s.filingDisclosure(ctx, v, f.ID)
+	if err != nil {
 		s.readFailed(w, err)
 		return
 	} else if audited(level) && f.SubmittedBy != v.ID && !s.auditRead(w, r, v, f.ID, "filingId", "task", f.ID, level) {
@@ -338,6 +354,12 @@ func (s *Server) handleTask(w http.ResponseWriter, r *http.Request) {
 	if f.Findings != "" {
 		d["reviewLabel"] = d["reviewLabel"].(string) + ": " + f.Findings
 	}
+	paused, err := s.pausedTasks(ctx, v, []uuid.UUID{uuid.MustParse(f.ID)})
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
+	paused[f.ID].mark(d)
 	d["assignee"] = f.Assignee
 	if f.Assignee == "" {
 		d["assignee"] = "Unassigned"
@@ -350,6 +372,9 @@ func (s *Server) handleTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d["items"] = items
+	if !s.addConcerns(w, r, v, f.ID, level, d) {
+		return
+	}
 	hist, err := s.filingHistory(ctx, *f)
 	if err != nil {
 		s.readFailed(w, err)

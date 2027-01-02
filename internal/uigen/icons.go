@@ -19,6 +19,7 @@ var Icons = map[string]string{
 	"check":        `<path d="M5 12.5l4.5 4.5L19 7.5"/>`,
 	"return":       `<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/>`,
 	"close":        `<path d="M6 6l12 12M18 6L6 18"/>`,
+	"bench":        `<path d="M3 20h18M5 20V10M19 20V10M3 10h18M8 10l1.5-5h5L16 10"/>`,
 	"flag":         `<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>`,
 	"clock":        `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`,
 	"doc":          `<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>`,

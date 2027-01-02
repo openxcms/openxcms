@@ -33,17 +33,19 @@ const (
 // database, the primary with its seed users, and the replica that streams
 // the primary.
 type writePath struct {
-	ctx     context.Context
-	primary *store.Primary
-	replica *store.Replica
-	queue   *store.Queue
-	annot   *store.Annotation // the court's annotation database, when OPENXCMS_TEST_ANNOTATION_URL is set
-	public  *store.Public     // the public replica, once subscribePublicReplica sets it
-	schema  string            // the test's own schema, the same name on every database
-	objects objstore.Dir
-	lib     *forms.Library
-	proc    *processor.Processor
-	apiBase string // set by startAPI
+	enforceRoles bool // refuse reads that only hidden views make, as cmd/api does
+	ctx          context.Context
+	primary      *store.Primary
+	replica      *store.Replica
+	queue        *store.Queue
+	annot        *store.Annotation // the court's annotation database, when OPENXCMS_TEST_ANNOTATION_URL is set
+	judges       *store.Annotation // the judges' annotation database (ADR 0065), when a test sets it
+	public       *store.Public     // the public replica, once subscribePublicReplica sets it
+	schema       string            // the test's own schema, the same name on every database
+	objects      objstore.Dir
+	lib          *forms.Library
+	proc         *processor.Processor
+	apiBase      string // set by startAPI
 	// apiNow is the API's clock, if a test moves it with the processor's; nil is the wall clock.
 	apiNow func() time.Time
 }
@@ -78,7 +80,7 @@ func newWritePath(t *testing.T) *writePath {
 	}
 	setup("OPENXCMS_TEST_DATABASE_URL", "primary", "dev-seed")
 	setup("OPENXCMS_TEST_QUEUE_URL", "queue")
-	o := store.Options{SearchPath: schema + ", public"}
+	o := store.Options{SearchPath: schema + ", public", Tracer: faults{}}
 	wp := &writePath{ctx: ctx, objects: objstore.Dir{Root: t.TempDir()}, schema: schema}
 	var err error
 	if wp.primary, err = store.OpenPrimary(ctx, os.Getenv("OPENXCMS_TEST_DATABASE_URL"), o); err != nil {
@@ -101,7 +103,7 @@ func newWritePath(t *testing.T) *writePath {
 	if wp.lib, err = forms.Load("../../definitions/forms"); err != nil {
 		t.Fatal(err)
 	}
-	wp.proc = &processor.Processor{Primary: wp.primary, Queue: wp.queue, Objects: wp.objects, Staging: wp.objects,
+	wp.proc = &processor.Processor{Primary: wp.primary, Queue: wp.queue, Objects: shaky{wp.objects}, Staging: shaky{wp.objects},
 		Handlers: handlers(wp.lib), Worker: "test", Retry: queue.Retry{MaxAttempts: 2, Backoff: func(int) time.Duration { return 0 }}}
 	return wp
 }

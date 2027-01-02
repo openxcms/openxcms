@@ -166,9 +166,12 @@ func (w *worker) setHearing(ctx context.Context, env *processor.Env) (any, strin
 	}
 	purpose := "Hearing"
 	var on *string
-	_ = env.Tx.QueryRow(ctx, `SELECT hearing_on::text FROM filing WHERE case_id = $1 AND hearing_on IS NOT NULL AND hearing_on > $2::date
+	err = env.Tx.QueryRow(ctx, `SELECT hearing_on::text FROM filing WHERE case_id = $1 AND hearing_on IS NOT NULL AND hearing_on > $2::date
 		AND NOT EXISTS (SELECT 1 FROM hearing h WHERE h.case_id = $1) ORDER BY received_at LIMIT 1`,
 		sc.id, today.String()).Scan(&on)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", err
+	}
 	var day calendar.Date
 	if on != nil {
 		purpose = "Hearing on the petition"

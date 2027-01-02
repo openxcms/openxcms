@@ -1,6 +1,6 @@
 # 0046. Save report layouts and sharing rules in the configuration database
 
-- Status: Accepted, amended by [ADR 0052](0052-system-admin.md)
+- Status: Accepted, amended by [ADR 0052](0052-system-admin.md) and [ADR 0058](0058-modify-original-reports.md)
 - Date: 2026-12-22
 - Extends [ADR 0041](0041-configuration-area-and-database.md) and [ADR 0042](0042-reports-as-dashboard-or-listing.md).
 

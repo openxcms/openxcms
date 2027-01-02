@@ -38,6 +38,7 @@ func TestIntegrationPages(t *testing.T) {
 	if err := dataarea.Mount(mux, st.Pool, severalAdmins{configarea.DevAdmin{Replica: wp.replica}}, "../../ui"); err != nil {
 		t.Fatal(err)
 	}
+	pages := sweepAll(t, mux)
 	call := func(user, path, body string, want int) string {
 		t.Helper()
 		method := "GET"
@@ -50,7 +51,7 @@ func TestIntegrationPages(t *testing.T) {
 			req.AddCookie(&http.Cookie{Name: api.DevCookie, Value: user})
 		}
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		pages.ServeHTTP(rec, req)
 		if rec.Code != want || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s %s %s: %d, want %d: %s", method, path, body, rec.Code, want, rec.Body)
 		}

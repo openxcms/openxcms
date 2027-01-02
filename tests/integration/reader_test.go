@@ -1,8 +1,10 @@
 package integration
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -48,7 +50,7 @@ func newReaderEnv(t *testing.T, wp *writePath) *readerEnv {
 	}
 	ext := &store.External{Pool: wp.replica.Pool} // in deployments, a role that may only call external_* functions
 	sessions := &websession.Manager{Provider: p, Queue: wp.queue, Accounts: reader.Accounts{External: ext}, Client: "reader", Origin: hs.URL}
-	hs.Config.Handler = reader.New(reader.Config{Sessions: sessions, External: ext, Queue: wp.queue, Objects: wp.objects})
+	hs.Config.Handler = sweepReads(t, reader.New(reader.Config{Sessions: sessions, External: ext, Queue: wp.queue, Objects: shaky{wp.objects}}))
 	return &readerEnv{&signInEnv{t: t, wp: wp, iss: iss, hs: hs}}
 }
 
@@ -154,13 +156,19 @@ func TestExternalReader(t *testing.T) {
 		t.Errorf("an open case's read was audited: %d", n)
 	}
 	// Its documents download.
+	var documents []string
 	for _, en := range detail.Docket {
 		for _, d := range en["documents"].([]any) {
 			id := d.(map[string]any)["documentId"].(string)
+			documents = append(documents, id)
 			if s, _ := e.get(att, "/api/v1/cases/"+caseID+"/documents/"+id, nil); s != http.StatusOK {
 				t.Errorf("document %s: %d", id, s)
 			}
 		}
+	}
+
+	for _, id := range documents {
+		e.sweepNow(att, "/api/v1/cases/"+caseID+"/documents/"+id)
 	}
 
 	// A document a filing holds as confidential is withheld from counsel.
@@ -195,6 +203,15 @@ func TestExternalReader(t *testing.T) {
 		t.Fatalf("counsel reads the sealed case: %d", s)
 	}
 	eventually(t, "the sealed read's audit", func() bool { return auditCount(t, wp, "read.sealed.case", caseID) >= 1 })
+	e.sweepNow(att, "/api/v1/cases", "/api/v1/cases/"+caseID)
+	for _, path := range []string{"/api/v1/cases/ñ", "/api/v1/cases/" + marcus, "/api/v1/cases/" + caseID + "/documents/ñ", "/api/v1/cases/" + caseID + "/documents/" + marcus} {
+		if s, _ := e.get(att, path, nil); s != http.StatusNotFound {
+			t.Errorf("%s: %d", path, s)
+		}
+	}
+	if s, _ := e.get(att, "/api/v1/cases/%00", nil); s != http.StatusBadRequest {
+		t.Errorf("a null character: %d", s)
+	}
 
 	// Withdrawn, the attorney loses the case at once.
 	refused("appearance.withdraw", "wd-early", map[string]string{"userId": marcus, "endedOn": "2027-01-19"}, "from 2027-01-20 to today")
@@ -242,6 +259,39 @@ func TestExternalReader(t *testing.T) {
 	}
 	if n := wp.count(t, wp.primary.Pool, `SELECT count(*) FROM audit_entry WHERE action = 'account.disable' AND row_id = $1`, marcus); n != 1 {
 		t.Errorf("the disabling was not audited: %d", n)
+	}
+}
+
+// sweepNow repeats a signed-in person's reads with each query failing in
+// turn, while they may still make them: the sweep at a test's end finds
+// nothing to read once the test has ended the account. A sealed case must
+// never be released when its audit was not stored.
+func (e *readerEnv) sweepNow(c *http.Client, paths ...string) {
+	e.t.Helper()
+	if sweepsOff {
+		return
+	}
+	u, _ := url.Parse(e.hs.URL)
+	for _, path := range paths {
+		req := httptest.NewRequest("GET", e.hs.URL+path, nil)
+		for _, k := range c.Jar.Cookies(u) {
+			req.AddCookie(k)
+		}
+		for i := 1; ; i++ {
+			ctx, p := withPlan(context.Background(), i)
+			w := httptest.NewRecorder()
+			e.hs.Config.Handler.ServeHTTP(w, req.Clone(ctx))
+			_, hit := p.queries()
+			if hit == "" {
+				if w.Code != http.StatusOK || i < 3 {
+					e.t.Errorf("%s with nothing failing: %d after %d queries", path, w.Code, i-1)
+				}
+				break
+			}
+			if w.Code < 500 && w.Code != http.StatusUnauthorized { // a session that cannot be read asks to sign in, showing nothing
+				e.t.Errorf("%s, query %d failed: %d (%s)", path, i, w.Code, strings.Join(strings.Fields(hit), " "))
+			}
+		}
 	}
 }
 

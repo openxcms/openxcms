@@ -258,11 +258,10 @@ func (p *Public) Advanced(q AdvancedQuery, limit int) ([]PublicHit, int) {
 				}
 			}
 			return 0, false
-		case "po":
+		default: // a protection order
 			o := p.Orders[e.id]
 			return 0, inRange(o.issued) && (q.County == "" || o.County == q.County)
 		}
-		return 0, false
 	})
 }
 

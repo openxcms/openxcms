@@ -91,7 +91,7 @@ func body(c *apiClient, path string) (int, string) {
 // find nothing on.
 func readPaths(caseID, filingID, partyID, hearingID, number, word string) []string {
 	return []string{
-		"/cases/" + caseID, "/cases/" + caseID + "/history",
+		"/cases/" + caseID, "/cases/" + caseID + "/history", "/cases/" + caseID + "/documents",
 		"/hearings/" + hearingID, "/hearings/" + hearingID + "/history",
 		"/case-lists/recent/cases", "/case-lists/open/cases", "/case-lists/all/cases",
 		"/search?q=" + url.QueryEscape(word), "/search?q=" + url.QueryEscape(number), "/search?kind=party&q=" + url.QueryEscape(word),
@@ -283,7 +283,7 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	closed.Pool.Close()
-	broken := httptestServer(t, api.Config{Queue: closed, Replica: wp.replica, Staging: wp.objects, Objects: wp.objects, Forms: wp.lib, Auth: api.DevSessions{Replica: wp.replica}})
+	broken := httptestServer(t, api.Config{Queue: closed, Replica: wp.replica, Staging: shaky{wp.objects}, Objects: shaky{wp.objects}, Forms: wp.lib, Auth: api.DevSessions{Replica: wp.replica}})
 	bc := &apiClient{t: t, base: broken, user: rosaU}
 	if code, b := body(bc, "/cases/"+caseID); code != 503 || strings.Contains(b, caption) {
 		t.Errorf("unaudited read released: %d %s", code, b)
@@ -387,7 +387,7 @@ func TestAccessSealingAndThePublicProjection(t *testing.T) {
 func httptestServer(t *testing.T, cfg api.Config) string {
 	t.Helper()
 	cfg.ReadWait = 300 * time.Millisecond
-	hs := httptest.NewServer(api.New(cfg))
+	hs := httptest.NewServer(sweepReads(t, api.New(cfg)))
 	t.Cleanup(hs.Close)
 	return hs.URL
 }

@@ -54,13 +54,13 @@ func newSignInEnv(t *testing.T) *signInEnv {
 		t.Fatal(err)
 	}
 	sessions := &websession.Manager{Provider: p, Queue: wp.queue, Accounts: api.StaffAccounts{Replica: wp.replica}, Client: "workspace", Origin: hs.URL, StepUp: 5 * time.Minute}
-	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Staging: wp.objects, Objects: wp.objects, Forms: wp.lib,
+	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Staging: shaky{wp.objects}, Objects: shaky{wp.objects}, Forms: wp.lib,
 		Auth: sessions, ReadWait: 300 * time.Millisecond, SessionRecheck: 100 * time.Millisecond})
 	ctx, cancel := context.WithCancel(wp.ctx)
 	t.Cleanup(cancel)
 	go func() { _ = srv.Run(ctx) }()
 	go func() { _ = wp.proc.Run(ctx) }()
-	hs.Config.Handler = srv
+	hs.Config.Handler = sweepReads(t, srv)
 	return &signInEnv{t: t, wp: wp, iss: iss, hs: hs}
 }
 
@@ -293,6 +293,55 @@ func TestOIDCSignIn(t *testing.T) {
 	idle := e.browser()
 	e.signIn(idle, "rosa.okafor", "")
 	ih := sha256.Sum256([]byte(e.sessionToken(idle)))
+
+	// Asking when it ends does not keep it alive; saying so does, up to the
+	// absolute limit (ADR 0062).
+	left := func(method, origin string) (status, endsIn int, extendable bool) {
+		req, _ := http.NewRequest(method, e.hs.URL+"/api/v1/auth/session", nil)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		res, err := idle.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var body struct {
+			EndsIn     int
+			Extendable bool
+		}
+		_ = json.NewDecoder(res.Body).Decode(&body)
+		return res.StatusCode, body.EndsIn, body.Extendable
+	}
+	set := func(sql string) {
+		t.Helper()
+		if _, err := wp.queue.Pool.Exec(wp.ctx, `UPDATE web_session SET `+sql+` WHERE token_hash = $1`, ih[:]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(`last_seen = now() - interval '29 minutes'`)
+	for range 2 {
+		if s, n, ok := left(http.MethodGet, ""); s != http.StatusOK || n < 50 || n > 60 || !ok {
+			t.Fatalf("a minute before the idle limit: %d, %d s, %v", s, n, ok)
+		}
+	}
+	if s, _, _ := left(http.MethodPost, "https://elsewhere.example.invalid"); s != http.StatusForbidden {
+		t.Fatalf("extended from another site: %d", s)
+	}
+	if s, n, ok := left(http.MethodPost, e.hs.URL); s != http.StatusOK || n < 1790 || !ok {
+		t.Fatalf("extended: %d, %d s, %v", s, n, ok)
+	}
+	set(`expires_at = now() + interval '1 minute'`)
+	if s, n, ok := left(http.MethodPost, e.hs.URL); s != http.StatusOK || n > 60 || ok {
+		t.Fatalf("near the absolute limit: %d, %d s, %v", s, n, ok)
+	}
+	set(`expires_at = now() + interval '1 hour', last_seen = now() - interval '31 minutes'`)
+	for _, m := range []string{http.MethodGet, http.MethodPost} {
+		if s, _, _ := left(m, e.hs.URL); s != http.StatusUnauthorized {
+			t.Fatalf("%s on an ended session: %d", m, s)
+		}
+	}
+	set(`last_seen = now()`)
 	if s, _ := e.get(idle, "/api/v1/me", nil); s != http.StatusOK {
 		t.Fatalf("a new session: %d", s)
 	}

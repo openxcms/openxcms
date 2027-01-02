@@ -1,0 +1,30 @@
+# The attorney office service (cmd/counsel, ADR 0059) behind nginx at
+# openxcms.org/counsel/, with two sample attorney offices and a supervision agency sharing it. It reads the
+# court through the replica's external_* functions and never connects to the
+# primary. Development only: visitors choose which fictional person to be,
+# and it takes no files from them.
+[Unit]
+Description=OPEN x CMS development attorney office service (fictional data)
+Requires=openxcms-dev-db.service
+After=openxcms-dev-db.service
+
+[Service]
+Environment=OPENXCMS_ENV=DEV
+EnvironmentFile=/var/lib/openxcms/dev-db.env
+WorkingDirectory=/root/openxcms
+ExecStart=/root/openxcms/bin/counsel -base /counsel -addr 127.0.0.1:8098 -dev -no-uploads -clock-shift 2472h
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/openxcms/offices
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

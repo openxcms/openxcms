@@ -84,16 +84,4 @@ func wrap(s string, size float64, bold bool, w float64) []string {
 	return lines
 }
 
-// clip shortens s with an ellipsis to fit w.
-func clip(s string, size float64, bold bool, w float64) string {
-	if textWidth(s, size, bold) <= w {
-		return s
-	}
-	for len(s) > 0 && textWidth(s+"…", size, bold) > w {
-		_, n := utf8.DecodeLastRuneInString(s)
-		s = s[:len(s)-n]
-	}
-	return s + "…"
-}
-
 func parseDate(s string) (time.Time, error) { return time.Parse(time.DateOnly, s) }

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,8 +25,11 @@ func (s *Server) readRoutes(b string) {
 	s.mux.HandleFunc("GET "+b+"/cases/{id}/history", s.handleCaseHistory)
 	s.mux.HandleFunc("GET "+b+"/hearings/{id}/history", s.handleHearingHistory)
 	s.mux.HandleFunc("GET "+b+"/calendars", s.handleCalendars)
+	s.mux.HandleFunc("GET "+b+"/calendar-filter-options", s.handleCalendarFilterOptions)
 	s.mux.HandleFunc("GET "+b+"/calendars/{id}/settings", s.handleSettings)
 	s.mux.HandleFunc("GET "+b+"/parties/{id}", s.handleParty)
+	s.mux.HandleFunc("GET "+b+"/party-lists", s.handlePartyLists)
+	s.mux.HandleFunc("GET "+b+"/party-lists/{id}/parties", s.handlePartyList)
 	s.mux.HandleFunc("GET "+b+"/hearing-week", s.handleHearingWeek)
 }
 
@@ -50,6 +54,9 @@ func parseCaseFilters(w http.ResponseWriter, r *http.Request) (caseFilters, bool
 func (s *Server) fallbackJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 	data, status, ok := s.fetchFallback(r)
 	switch {
+	case status == http.StatusServiceUnavailable && !ok:
+		fail(w, status, "the data is not available; try again")
+		return false
 	case ok && status == http.StatusOK:
 		_ = json.Unmarshal(data, out)
 	case ok && status != http.StatusNotFound:
@@ -122,7 +129,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	kind := r.URL.Query().Get("kind")
 	out := []searchResult{}
-	if q != "" && len(q) <= 200 && (kind == "" || kind == "case" || kind == "party" || kind == "task") {
+	if q != "" && utf8.RuneCountInString(q) <= 200 && (kind == "" || kind == "case" || kind == "party" || kind == "task") {
 		v, err := s.viewer(r.Context(), r)
 		if err != nil {
 			s.readFailed(w, err)
@@ -167,7 +174,10 @@ func (s *Server) search(ctx context.Context, v viewer, kind, q string) ([]search
 	args := append(v.args(), pats, searchLimit, strings.TrimSpace(q))
 	if kind == "" || kind == "case" {
 		rows, err := db.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE `+visibleCases+`
-			AND (SELECT bool_and(lower(COALESCE(cap.caption, '') || ' ' || COALESCE(n.number, '')) ~ p) FROM unnest($4::text[]) p)
+			AND ((SELECT bool_and(lower(COALESCE(cap.caption, '') || ' ' || COALESCE(n.number, '')) ~ p) FROM unnest($4::text[]) p)
+				-- or by a number from outside the court, such as a citation's, given in full
+				OR case_disclosure(c.case_id, $1, $2, $3) <> 'sealed' AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(t.definition->'fields') WHEN 'array' THEN t.definition->'fields' ELSE '[]' END) fd
+					WHERE fd->>'publicSearch' = 'true' AND upper(c.fields->>(fd->>'code')) = upper($6)))
 			AND (case_disclosure(c.case_id, $1, $2, $3) <> 'sealed' OR upper(n.number) = upper($6))
 			ORDER BY c.opened_at DESC LIMIT $5`, args...)
 		if err != nil {
@@ -203,6 +213,11 @@ func (s *Server) search(ctx context.Context, v viewer, kind, q string) ([]search
 		if err != nil {
 			return nil, err
 		}
+		at, err := s.searchAddresses(ctx, v, q)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, at...)
 	}
 	if kind == "task" {
 		rows, err := db.Query(ctx, `SELECT f.filing_id::text, f.caption, f.receipt_number FROM filing f
@@ -255,6 +270,7 @@ var courtEventLabels = map[string]string{
 	"hearing.decided":   "Recorded the hearing as held and the matter decided",
 	"deadline.satisfy":  "Marked a deadline met",
 	"deadline.extend":   "Extended a deadline",
+	"deadline.remind":   "Sent a reminder of an overdue deadline",
 }
 
 // caseHistory lists a case's events, newest first: the case type's events
@@ -392,7 +408,8 @@ func humanize(code string) string {
 	if t == "" {
 		return t
 	}
-	return strings.ToUpper(t[:1]) + t[1:]
+	_, n := utf8.DecodeRuneInString(t)
+	return strings.ToUpper(t[:n]) + t[n:]
 }
 
 // sessionLabel names a calendar session: "Department 12 · Mon 22 Feb".
@@ -411,26 +428,34 @@ func (s *Server) handleCalendars(w http.ResponseWriter, r *http.Request) {
 		s.readFailed(w, err)
 		return
 	}
+	filters, ok := parseCalendarFilters(r.URL.Query())
+	if !ok {
+		fail(w, http.StatusBadRequest, "from and to must be dates, YYYY-MM-DD")
+		return
+	}
 	out := []map[string]any{}
 	if v.staff() {
-		rows, err := s.cfg.Replica.Pool.Query(r.Context(), `SELECT cs.session_id::text, cs.location, cs.starts_at, ct.time_zone,
+		rows, err := s.cfg.Replica.Pool.Query(r.Context(), `SELECT cs.session_id::text, cs.location, cs.starts_at, ct.time_zone, COALESCE(u.display_name, ''),
 			count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM hearing_outcome o WHERE o.hearing_id = h.hearing_id))
 			FROM calendar_session cs JOIN court ct USING (court_id) JOIN hearing h USING (session_id) JOIN court_case c ON c.case_id = h.case_id
-			LEFT JOIN filing f ON f.filing_id = c.filing_id
-			WHERE `+visibleCases+` GROUP BY cs.session_id, ct.time_zone ORDER BY cs.starts_at LIMIT 200`, v.args()...)
+			LEFT JOIN filing f ON f.filing_id = c.filing_id LEFT JOIN app_user u ON u.user_id = cs.judicial_officer
+			WHERE `+visibleCases+` GROUP BY cs.session_id, ct.time_zone, u.display_name ORDER BY cs.starts_at`, v.args()...)
 		if err != nil {
 			s.readFailed(w, err)
 			return
 		}
 		err = forRows(rows, func(r pgx.Rows) error {
-			var id, room, zone string
+			var id, room, zone, judge string
 			var start time.Time
 			var n int
-			if err := r.Scan(&id, &room, &start, &zone, &n); err != nil {
+			if err := r.Scan(&id, &room, &start, &zone, &judge, &n); err != nil {
 				return err
 			}
 			if loc, err := time.LoadLocation(zone); err == nil {
 				start = start.In(loc)
+			}
+			if len(out) == 200 || !filters.keep(judge, room, start) {
+				return nil
 			}
 			out = append(out, map[string]any{"id": id, "label": sessionLabel(room, start), "count": n, "icon": "calendar"})
 			return nil
@@ -549,7 +574,11 @@ func (s *Server) handleParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var name string
-	_ = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT full_name FROM party_name_current WHERE party_id = $1 AND upper_inf(valid_during) ORDER BY name_type <> 'legal' LIMIT 1`, id).Scan(&name)
+	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT full_name FROM party_name_current WHERE party_id = $1 AND upper_inf(valid_during) ORDER BY name_type <> 'legal' LIMIT 1`, id).Scan(&name)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		s.readFailed(w, err)
+		return
+	}
 	notes, err := s.recordNotes(ctx, v, "party", id)
 	if err != nil {
 		s.readFailed(w, err)
@@ -576,8 +605,22 @@ func weekStart(r *http.Request, now time.Time, loc *time.Location) (time.Time, b
 	return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7)), true
 }
 
+// monthSpan is the month that holds a day, or now's: its first day and the
+// first day of the next.
+func monthSpan(given string, now time.Time, loc *time.Location) (from, to time.Time, ok bool) {
+	d := now.In(loc)
+	if given != "now" {
+		var err error
+		if d, err = time.ParseInLocation(time.DateOnly, given, loc); err != nil {
+			return from, to, false
+		}
+	}
+	from = time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, loc)
+	return from, from.AddDate(0, 1, 0), true
+}
+
 // handleHearingWeek is the Hearing week view's grid: the hearings of seven
-// days from ?week= (or this week) the viewer may see, the write path's
+// days from ?week= (or this week), or a month with ?month=, the viewer may see, the write path's
 // first, then the stand-in's for the same week.
 func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -603,11 +646,15 @@ func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 		now = s.cfg.Now
 	}
 	from, ok := weekStart(r, now(), loc)
+	to := from.AddDate(0, 0, 7)
+	month := r.URL.Query().Get("month")
+	if month != "" {
+		from, to, ok = monthSpan(month, now(), loc)
+	}
 	if !ok {
-		fail(w, http.StatusBadRequest, "week must be a date, YYYY-MM-DD")
+		fail(w, http.StatusBadRequest, "week and month must be a date, YYYY-MM-DD")
 		return
 	}
-	to := from.AddDate(0, 0, 7)
 	items := []map[string]any{}
 	if v.staff() {
 		span := "[" + from.Format(time.RFC3339) + "," + to.Format(time.RFC3339) + ")"
@@ -633,7 +680,13 @@ func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 	week := from.Format(time.DateOnly)
 	fr := r.Clone(ctx)
 	q := fr.URL.Query()
-	q.Set("week", week)
+	out := map[string]any{"week": week}
+	if month != "" {
+		q.Set("month", week)
+		out["month"] = week[:7]
+	} else {
+		q.Set("week", week)
+	}
 	fr.URL.RawQuery = q.Encode()
 	var more struct {
 		Items []map[string]any `json:"items"`
@@ -642,5 +695,6 @@ func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items = append(items, more.Items...)
-	writeJSON(w, http.StatusOK, map[string]any{"week": week, "items": items})
+	out["items"] = items
+	writeJSON(w, http.StatusOK, out)
 }

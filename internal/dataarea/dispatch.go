@@ -67,7 +67,7 @@ func (s Scheduler) adopt(ctx context.Context, now time.Time, staff []configarea.
  SELECT copy_id,revision+1,$1::uuid,template,name,initial_view,figures,charts,columns_shown,
  view_roles,edit_roles,$1::uuid,$3,gen_random_uuid(),'',listing_sql,backlinks,integration_id,standalone
  FROM (SELECT DISTINCT ON (copy_id) * FROM report_copy ORDER BY copy_id,revision DESC) c
- WHERE owner_id<>ALL($2::text[]::uuid[]) ON CONFLICT DO NOTHING`, admins[0], admins, now)
+ WHERE owner_id<>ALL($2::text[]::uuid[]) AND copy_id<>ALL($4::text[]::uuid[]) ON CONFLICT DO NOTHING`, admins[0], admins, now, originalIDs())
 	return err
 }
 

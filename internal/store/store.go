@@ -109,6 +109,9 @@ type Annotation struct {
 type Options struct {
 	SearchPath string
 	MaxConns   int32
+	// Tracer sees every query before it is sent. The integration tests use
+	// one to make a chosen query fail.
+	Tracer pgx.QueryTracer
 
 	afterConnect func(context.Context, *pgx.Conn) error
 }
@@ -125,6 +128,7 @@ func open(ctx context.Context, url string, o Options) (*pgxpool.Pool, *pgxpool.C
 		cfg.MaxConns = o.MaxConns
 	}
 	cfg.AfterConnect = o.afterConnect
+	cfg.ConnConfig.Tracer = o.Tracer
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, nil, err
@@ -184,8 +188,9 @@ func (q *Queue) Listen(ctx context.Context) (*pgx.Conn, error) {
 	return pgx.ConnectConfig(ctx, q.cfg.ConnConfig.Copy())
 }
 
-// OpenAnnotation connects to an organization's annotation database. Only
-// the API calls it, for the signed-in user's organization.
+// OpenAnnotation connects to an organization's annotation database, or to
+// the one attorney offices share (ADR 0059). Only the API calls it, for the
+// court's staff, and cmd/counsel, for the signed-in person's office.
 func OpenAnnotation(ctx context.Context, organization, url string, o Options) (*Annotation, error) {
 	pool, cfg, err := open(ctx, url, o)
 	if err != nil {

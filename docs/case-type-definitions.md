@@ -18,6 +18,7 @@ Definitions are YAML files, one case type version per file, kept in a state's co
 | `roles` | Role codes and their kind: `staff`, `judicial_officer`, `participant`, `appearance`, or `system`. |
 | `codeLists` | Local code values, each optionally mapped to a statewide or national reporting code. The original local value is always preserved. |
 | `fields` | Typed case fields. Values are stored in validated JSONB on the case. Identity and relationships stay relational. |
+| `fields[].publicSearch` | On a text field, `true` lets the [public search](sealing-and-public-access.md#the-public-portal) find a public case by the value, such as a citation number. The value itself is not shown. |
 | `states` | Case-level states, with a meaning and a `terminal` flag. |
 | `events` | Permitted actions: source states, resulting state or `keep`, permitted actor roles, input form, field bindings, guard, and ordered effects. An empty `from` list means the event creates the case. |
 | `rules` | Named rules with an authority reference, optional condition, and a typed result. |

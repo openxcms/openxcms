@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-04
+- Extended by: [ADR 0059](0059-attorney-offices.md) (the attorney office service answers the reader's endpoints too)
 
 ## Context
 
@@ -56,5 +57,5 @@ Roadmap step 6 also asks for a read-only external query service for attorneys, l
 
 - An attorney's access follows the docket: it starts when the appearance is entered and ends when it is withdrawn, through the same rule every read path applies.
 - The reader service can run on infrastructure outside the court's network with a role that cannot read any table. Its data still comes from a full streaming replica. A separate attorney read model, if the court wants one, remains open (authentication.md).
-- Account enrollment has commands but no workspace screen yet. Account managers send the commands through the API.
+- Account enrollment has a workspace screen since [ADR 0057](0057-user-admin.md). Account managers may still send the commands through the API.
 - The development deployment does not run the reader service, since it has no development identity provider exposed. It runs in the integration tests, against `internal/oidc/devissuer`.

@@ -281,8 +281,8 @@ func (st *state) check(e Expect, at time.Time, env engine.Env, when string, fail
 
 func brief(m map[string]any) string {
 	s := fmt.Sprint(m)
-	if len(s) > 400 {
-		s = s[:400] + "…"
+	if r := []rune(s); len(r) > 400 {
+		s = string(r[:400]) + "…"
 	}
 	return s
 }

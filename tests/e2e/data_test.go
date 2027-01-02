@@ -80,7 +80,8 @@ func dataSite(t *testing.T) (string, *store.Config, context.Context) {
 	}
 	dataarea.MountResults(mux, devStaff{}, address)
 	mux.Handle("/", results)
-	server := httptest.NewServer(mux)
+	// The same browser protections as cmd/configsvc.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { configarea.ServeProtected(w, r, mux) }))
 	t.Cleanup(server.Close)
 	ctx := binderBrowser(t)
 	run(t, ctx, chromedp.ActionFunc(func(ctx context.Context) error {
@@ -189,7 +190,7 @@ func TestDataArea(t *testing.T) {
 	run(t, ctx, chromedp.Focus(`a[href="#caseFlow"]`, q), chromedp.KeyEvent("\r"), chromedp.WaitVisible(".metric svg", q))
 	axeScan(t, ctx, "data dashboard", "body")
 	run(t, ctx, chromedp.Focus("[data-mode=listing]", q), chromedp.KeyEvent("\r"), chromedp.WaitVisible("tbody td", q),
-		chromedp.Focus("#query", q), chromedp.KeyEvent("\r"), chromedp.Click("#tab-sql", q), chromedp.Click("#build", q), chromedp.WaitVisible("#sqlstmt", q))
+		chromedp.Focus("#clone", q), chromedp.KeyEvent("\r"), chromedp.Click("#tab-sql", q), chromedp.Click("#build", q), chromedp.WaitVisible("#sqlstmt", q))
 	eventually(t, ctx, "chart titles", `document.querySelector('input[name=charts]').parentElement.textContent==="Filings and dispositions by practice"`, 3*time.Second)
 	axeScan(t, ctx, "clone report", "body")
 	run(t, ctx, chromedp.SetValue("#sqlstmt", "SELECT month, COUNT(filed) AS result FROM caseFlow WHERE month LIKE '%' GROUP BY month", q), chromedp.Click("#tab-grouping", q), chromedp.Click("#tab-data", q))
@@ -287,7 +288,7 @@ func TestDataEditorTools(t *testing.T) {
 	// grouping and the sort, and a tick then changes only its own column.
 	run(t, ctx, typed("select p.id, count(*) n, case when p.id = 'p1' then 'first' else 'later' end as seat, (select count(*) from example_case) as cases, c.caption from example_party p left join example_case c on p.case_id = c.id where c.caption like 'Example%' and (p.id = 'p1' or p.id <> 'p9') group by p.id having count(*) >= 1 order by n desc, p.id limit 9 -- fictional"))
 	eventually(t, ctx, "typed query runs", cells+`==="p1,1,first,2,Example Estate|p2,1,later,2,Example Estate|p3,1,later,2,Example Guardianship"`, 5*time.Second)
-	eventually(t, ctx, "typed query in the editor", `document.querySelector("#extract-source").value==="example_party" && `+box("example_party.id")+`.checked && `+box("n")+`.checked && `+box("seat")+`.checked && `+box("cases")+`.checked && document.querySelector("#tvw").textContent.includes("WHEN p.id = 'p1' THEN 'first'") && [...document.querySelectorAll("#where text")].map(n => n.textContent).join("|").includes("c.caption|LIKE|Example%") && document.querySelector("#orderby").textContent.includes("nDESC") && document.querySelector("#orderby").textContent.includes("p.idASC") && document.querySelector("#grouping input").value==="p.id"`, 2*time.Second)
+	eventually(t, ctx, "typed query in the editor", `document.querySelector("#extract-source").value==="example_party" && `+box("example_party.id")+`.checked && `+box("n")+`.checked && `+box("seat")+`.checked && `+box("cases")+`.checked && document.querySelector("#tvw").textContent.includes("p.id = 'p1'first") && [...document.querySelectorAll("#where text")].map(n => n.textContent).join("|").includes("c.caption|LIKE|Example%") && document.querySelector("#orderby").textContent.includes("nDESC") && document.querySelector("#orderby").textContent.includes("p.idASC") && document.querySelector("#grouping input").value==="p.id"`, 2*time.Second)
 	axeScan(t, ctx, "typed query", "body")
 	run(t, ctx, check("example_party.case_id"))
 	eventually(t, ctx, "tick keeps typed SQL", sql+`==="SELECT p.id, count(*) AS n, case when p.id = 'p1' then 'first' else 'later' end AS seat, (select count(*) from example_case) AS cases, c.caption, p.case_id FROM example_party AS p LEFT OUTER JOIN example_case AS c ON p.case_id = c.id WHERE c.caption like 'Example%' and (p.id = 'p1' or p.id <> 'p9') GROUP BY p.id HAVING count(*) >= 1 ORDER BY n desc, p.id LIMIT 9;"`, 2*time.Second)
@@ -300,9 +301,10 @@ func TestDataEditorTools(t *testing.T) {
 
 	// Function, CASE and subquery columns.
 	run(t, ctx, typed("SELECT id FROM example_party"), chromedp.Click("#create-function", q), property("Expression", "UPPER(id)"), check("Expression1"),
-		chromedp.Click("#create-case", q), chromedp.Click(`#tvw [data-object$=".when0"]`, q), property("Condition", "id = 'p1'"), property("Then", "'one'"),
-		chromedp.Click("#create-case", q), property("Condition", "id = 'p2'"), property("Then", "'two'"),
-		chromedp.Click(`#tvw [data-object$=".else"]`, q), property("Then", "'other'"), check("Case1"))
+		chromedp.Click("#create-case", q), chromedp.Click(`#tvw [data-object$=".when0"]`, q), property("Expression", "id = 'p1'"), property("Label", "'one'"),
+		chromedp.Click("#create-case", q), property("Expression", "id = 'p2'"), property("Label", "'two'"),
+		chromedp.Click(`#tvw [data-object$=".else"]`, q), property("Label", "'other'"), check("Case1"))
+	eventually(t, ctx, "case branches without keywords", `[...document.querySelectorAll('#tvw [data-object*=".when"], #tvw [data-object$=".else"]')].map(n => [...n.children].map(c => c.textContent).join("|")).join(" / ")==="id = 'p1'|one / id = 'p2'|two / other" && ![...document.querySelectorAll("#tvw .tree-item, #propbox")].some(n => /\b(WHEN|THEN|ELSE)\b/i.test(n.textContent))`, 2*time.Second)
 	eventually(t, ctx, "function and case", sql+`==="SELECT id, UPPER(id) AS Expression1, CASE WHEN id = 'p1' THEN 'one' WHEN id = 'p2' THEN 'two' ELSE 'other' END AS Case1 FROM example_party;" && `+cells+`==="p1,P1,one|p2,P2,two|p3,P3,other"`, 5*time.Second)
 	run(t, ctx, chromedp.Click("#create-subquery", q), chromedp.WaitVisible("#close-query", q), check("example_case.caption"))
 	eventually(t, ctx, "subquery on its own", sql+`==="SELECT caption FROM example_case;" && document.querySelector("#extract-source").value==="example_party"`, 2*time.Second)
@@ -352,7 +354,7 @@ func TestCriteriaKeepTheQuery(t *testing.T) {
 	leave := chromedp.Tasks{chromedp.WaitVisible("body > .criteria-combo input", q), chromedp.KeyEvent(kb.Enter)}
 	want := func(name, where string) {
 		t.Helper()
-		eventually(t, ctx, name, `document.querySelector("#sqlstmt").value.replace(/\s+/g," ")===`+strconv.Quote("SELECT id FROM example_party "+where+";"), 3*time.Second)
+		eventually(t, ctx, name, `document.querySelector("#sqlstmt").value.replace(/\s+/g," ").replace(/;$/,"")===`+strconv.Quote("SELECT id FROM example_party "+where), 3*time.Second)
 	}
 	run(t, ctx, chromedp.Navigate(base+"/data/#outgoing/efiling/definition"), chromedp.WaitVisible("#tvw", q))
 
@@ -368,7 +370,9 @@ func TestCriteriaKeepTheQuery(t *testing.T) {
 	run(t, ctx, typed("WHERE id = 'p1' OR id = 'p2'"), cell("criteria+"), cell("c2r2"), leave)
 	want("a blank row leaves OR", "WHERE id = 'p1' OR id = 'p2'")
 	run(t, ctx, cell("criteria+"), cell("c2r2"), chromedp.WaitVisible("body > .criteria-combo input", q), chromedp.KeyEvent("case_id"), chromedp.KeyEvent(kb.Enter))
-	want("a filled row joins with OR", "WHERE (id = 'p1' OR id = 'p2' OR case_id = '')")
+	want("a row without a value filters nothing", "WHERE id = 'p1' OR id = 'p2'")
+	run(t, ctx, cell("c0r2"), chromedp.WaitVisible("body > .criteria-combo input", q), chromedp.KeyEvent("c1"), chromedp.KeyEvent(kb.Enter))
+	want("a filled row joins with OR", "WHERE (id = 'p1' OR id = 'p2' OR case_id = 'c1')")
 	run(t, ctx, typed("WHERE (id = 'p1' OR id = 'p2') AND case_id = 'c1'"), cell("criteria+"), cell("c2r3"), leave)
 	want("a blank row leaves the groups", "WHERE (id = 'p1' OR id = 'p2') AND case_id = 'c1'")
 

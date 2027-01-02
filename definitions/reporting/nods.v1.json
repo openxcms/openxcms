@@ -8,6 +8,8 @@
     "felony": {"pending":"pending", "plea_review":"pending"},
     "counts": {"charged":"pending", "closed":"closed"},
     "citation": {"issued":"pending", "hearing_requested":"pending", "closed":"closed"},
+    "dependency": {"petition_filed":"pending", "dependent":"review", "closed":"closed"},
+    "estate": {"petition_filed":"pending", "letters_issued":"pending", "closed":"closed"},
     "generated": {
       "Open":"pending", "Pending":"pending", "Pre-arraignment":"pending", "Pending trial":"pending",
       "Pending service":"pending", "At issue":"pending", "Temporary orders":"pending",
@@ -25,9 +27,12 @@
     {"practice":"criminal","code":"CR-FELONY","version":1,"states":"felony","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
     {"practice":"criminal","code":"CR-FELONY-COUNTS","version":1,"states":"counts","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
     {"practice":"criminal","code":"CR-FELONY-COUNTS","version":2,"states":"counts","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
+    {"practice":"criminal","code":"CR-FELONY-COUNTS","version":3,"states":"counts","category":"criminal","element":"1.9","type":"felony","csp":"Felony"},
     {"practice":"criminal","code":"TR-CITATION","version":1,"states":"citation","category":"traffic","element":"1.11","type":"non-criminal traffic violation","csp":"Non-Criminal Traffic"},
+    {"practice":"criminal","code":"TR-CITATION","version":2,"states":"citation","category":"traffic","element":"1.11","type":"non-criminal traffic violation","csp":"Non-Criminal Traffic"},
+    {"practice":"family","code":"JV-DEPENDENCY","version":1,"states":"dependency","category":"dependency","element":"1.8","type":"Dependency","csp":"Dependency"},
     {"practice":"family","code":"FL-DISSOLUTION","version":1,"states":"petition","category":"domestic","element":"1.10","type":"dissolution/divorce","csp":"Dissolution/Divorce"},
-    {"practice":"probate","code":"PR-ESTATE","version":1,"states":"petition","category":"probate","element":"1.7","type":"Estates","csp":"Probate/Wills/Intestate"}
+    {"practice":"probate","code":"PR-ESTATE","version":1,"states":"estate","category":"probate","element":"1.7","type":"Estates","csp":"Probate/Wills/Intestate"}
   ],
   "demo": {
     "Conservatorship of the estate":"GC-CONS-ESTATE",

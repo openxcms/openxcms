@@ -1,0 +1,15 @@
+# Court order packet (packetSpec 9): a proposed order on a motion, for any
+# case type. The judicial officer stamps it Granted, Granted in part, or
+# Denied and signs it. Only a court whose rules allow a stamp lists stamps.
+# Entering the order records it on the docket.
+packetSpec: 9
+code: RULING-ORDER-PACKET
+title: Stamp and sign a proposed order on a motion
+description: Rule on a motion. Stamp the proposed order Granted, Granted in part, or Denied, then sign it. The clerk enters the signed order.
+caption: "Order on {motion.title}"
+filer: court.judge
+queue: probate_clerk
+order:
+  stamps: [granted, granted_in_part, denied]
+forms:
+  - form: RULING-ORDER

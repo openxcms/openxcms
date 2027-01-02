@@ -89,7 +89,7 @@ func (s *Server) onObligation(r *http.Request, me string, c wireCommand) (string
 		return "", nil, errElsewhere
 	case err != nil:
 		s.cfg.Log.Error("obligation lookup failed", "error", err)
-		return "", nil, errors.New("the account could not be read; try again")
+		return "", nil, errNotRead
 	}
 	return caseID, map[string]string{"caseId": caseID, "obligationId": id.String()}, nil
 }
@@ -160,7 +160,12 @@ func (s *Server) handleLedgers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var ledgers []map[string]any
-	if data, status, ok := s.fetchFallback(r); ok && status == http.StatusOK {
+	data, status, ok := s.fetchFallback(r)
+	if status == http.StatusServiceUnavailable && !ok {
+		fail(w, status, "the data is not available; try again")
+		return
+	}
+	if ok && status == http.StatusOK {
 		_ = json.Unmarshal(data, &ledgers)
 	}
 	found := false
@@ -202,7 +207,12 @@ func (s *Server) handleLedgerAccounts(w http.ResponseWriter, r *http.Request) {
 			out = append(out, a)
 		}
 	}
-	if data, status, ok := s.fetchFallback(r); ok && status == http.StatusOK {
+	data, status, ok := s.fetchFallback(r)
+	if status == http.StatusServiceUnavailable && !ok {
+		fail(w, status, "the data is not available; try again")
+		return
+	}
+	if ok && status == http.StatusOK {
 		var more []any
 		_ = json.Unmarshal(data, &more)
 		out = append(out, more...)
@@ -443,7 +453,12 @@ func (s *Server) handleOrderDraft(w http.ResponseWriter, r *http.Request) {
 	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT v.storage_ref FROM filing_document d JOIN filing f USING (filing_id) JOIN document_version v USING (document_version_id)
 		WHERE f.case_id = $1 AND d.kind = 'issued' AND d.form_code = $2 ORDER BY f.received_at DESC, d.position DESC LIMIT 1`, id, form).Scan(&storage)
 	if err == nil && s.cfg.Objects != nil {
-		if data, err := s.cfg.Objects.Get(ctx, objstore.Ref(storage)); err == nil {
+		data, err := s.cfg.Objects.Get(ctx, objstore.Ref(storage))
+		if err != nil && !errors.Is(err, objstore.ErrNotFound) {
+			s.readFailed(w, err) // not an empty draft, which would drop what was already filled in
+			return
+		}
+		if err == nil {
 			if doc, err := forms.ReadCompleted(data); err == nil && doc.Name == form {
 				for k, val := range doc.Values {
 					if val.List != nil {
@@ -459,7 +474,11 @@ func (s *Server) handleOrderDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var number string
-	_ = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT number FROM case_number WHERE case_id = $1 ORDER BY issued_at LIMIT 1`, id).Scan(&number)
+	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT number FROM case_number WHERE case_id = $1 ORDER BY issued_at LIMIT 1`, id).Scan(&number)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		s.readFailed(w, err)
+		return
+	}
 	var judge string
 	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT u.display_name FROM judicial_assignment a JOIN app_user u ON u.user_id=a.judge_id WHERE a.case_id=$1 AND a.until_at IS NULL`, id).Scan(&judge)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

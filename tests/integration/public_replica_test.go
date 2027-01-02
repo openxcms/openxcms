@@ -66,7 +66,7 @@ func subscribePublicReplica(t *testing.T, wp *writePath) {
 	if err := publicreplica.Subscribe(ctx, conn, name, name, os.Getenv("OPENXCMS_TEST_PUBLICATION_SOURCE")); err != nil {
 		t.Fatal(err)
 	}
-	if wp.public, err = store.OpenPublic(ctx, os.Getenv("OPENXCMS_TEST_PUBLIC_URL"), store.Options{SearchPath: name}); err != nil {
+	if wp.public, err = store.OpenPublic(ctx, os.Getenv("OPENXCMS_TEST_PUBLIC_URL"), store.Options{SearchPath: name, Tracer: faults{}}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(wp.public.Pool.Close)

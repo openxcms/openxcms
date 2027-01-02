@@ -3,6 +3,7 @@ package devserver
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -62,6 +63,9 @@ func (s *Server) setupRoles() error {
 
 // roleNames are the roles a user holds: their own, then their groups'.
 func (s *Server) roleNames(u user) []string {
+	if u.fromAPI {
+		return u.Roles
+	}
 	names := []string{u.Role}
 	for _, g := range s.groups {
 		if slices.Contains(g.Members, u.UserID) {
@@ -81,14 +85,22 @@ func (s *Server) accessOf(u user) *access {
 	if u.UserID != "" {
 		names = s.roleNames(u)
 	}
-	key := strings.Join(names, ",")
+	key, config := strings.Join(names, ","), s.cfg.Roles
+	if len(u.RoleDefinitions) > 0 {
+		def, _ := json.Marshal(u.RoleDefinitions)
+		key += string(def)
+		c := *config
+		c.Roles = maps.Clone(c.Roles)
+		maps.Copy(c.Roles, u.RoleDefinitions)
+		config = &c
+	}
 	s.access.mu.Lock()
 	defer s.access.mu.Unlock()
 	if a, ok := s.access.m[key]; ok {
 		return a
 	}
-	role, held := s.cfg.Roles.Effective(s.cfg.Spec, names)
-	_, denied := role.CommandTypes(s.cfg.Spec, s.cfg.Roles)
+	role, held := config.Effective(s.cfg.Spec, names)
+	_, denied := role.CommandTypes(s.cfg.Spec, config)
 	a := &access{role: role, held: held, denied: denied, reads: role.ForbiddenReads(s.cfg.Spec)}
 	s.access.m[key] = a
 	return a

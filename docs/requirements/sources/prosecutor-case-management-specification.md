@@ -1,0 +1,64 @@
+# Prosecutor case management: national specification
+
+SEARCH and the National District Attorneys Association, Prosecutor Case Management System Functional Requirements, September 2018.
+
+**What it contributed.** The fullest public list of what a prosecutor's system must and should do, in 47 sections. Cited by section, such as PCMS-5a for discovery.
+
+- **Cited as:** PCMS
+- **How much was read:** Read
+- **Read it:** [Functional requirements](https://www.search.org/files/pdf/PCMS_Functional_Specifications.pdf)
+
+## Requirements from this source (44)
+
+### Attorney office requirements (44)
+
+From [Attorney office requirements](../attorney-offices.md).
+
+| ID | Requirement | Cited as |
+| --- | --- | --- |
+| AO-01 | Open a matter for any kind of case, criminal or not, before or without a court case, with the office's own number. | PCMS-1a |
+| AO-02 | Record who referred the matter and when, and accept, decline, or return the referral with a reason. | PCMS-1a |
+| AO-03 | Decide each referred charge: accept, change, add, hold, divert, or decline, with the reason and date. Keep what was referred. | PCMS-1a |
+| AO-05 | Follow a charge from arrest to filing to final disposition and sentence. | PCMS-3a |
+| AO-07 | Link related matters: codefendants, the same incident, the same person, an appeal. | PCMS-1a |
+| AO-09 | Close a matter with an outcome, and reopen it without losing its history. | PCMS-3a |
+| AO-11 | Handle asset forfeiture, protection orders, and juvenile matters. | PCMS-4c, PCMS-4d, PCMS-6a |
+| AO-12 | Handle warrants, extradition, jury selection, and jury instructions. | PCMS-2a, PCMS-2c, PCMS-6b, PCMS-6c |
+| AO-21 | Record each person's role in a matter: defendant, victim, witness, officer, expert, counsel, and others. | PCMS-5g |
+| AO-22 | Search for conflicts of interest before accepting a matter, matching other names and near spellings. Keep the search and the decision. | PCMS-6d |
+| AO-24 | Screen a member from a matter so that they cannot find out it exists. | PCMS-6d |
+| AO-25 | Protect a victim's identity and details, and use a pseudonym. | PCMS-5e |
+| AO-26 | Warn that a witness has credibility information to disclose (Brady and Giglio material). | PCMS-5a, PCMS-5g |
+| AO-27 | Show a person's earlier matters and charges. | PCMS-1a |
+| AO-30 | Assign a lead and a team, and keep who had the matter when. | PCMS-7c |
+| AO-31 | Transfer a caseload from one member to another, with the open work. | PCMS-7c |
+| AO-32 | Weigh matters, and compare caseloads. | PCMS-7c |
+| AO-33 | Make tasks and deadlines by themselves when a matter reaches a stage. | PCMS-7c |
+| AO-36 | Require a second person to approve expenses, requests, and the destruction of evidence. | PCMS-5b, PCMS-7c |
+| AO-37 | Tell members about deadlines and assignments by email or text message. | PCMS-7c |
+| AO-41 | Point out when someone is due in two places. | PCMS-7c |
+| AO-51 | Keep every version, and lock a final document. | PCMS-7b |
+| AO-52 | Draft Word documents from the office's templates without typing the facts again: subpoenas, notices, letters, plea agreements, charging documents. | PCMS-7b |
+| AO-54 | Track service of subpoenas and notices: method, attempts, result, and date. | PCMS-5g |
+| AO-55 | Search the text inside documents. | PCMS-7b |
+| AO-56 | Track motions: who filed, response due, hearing, ruling. | PCMS-5d |
+| AO-57 | Sign documents electronically. | PCMS-7b |
+| AO-60 | List evidence with its source, place, and status, and keep a chain of custody that cannot be rewritten. | PCMS-5b |
+| AO-61 | Mark each item as to be disclosed or not, and keep work product out of anything sent. | PCMS-5a |
+| AO-62 | Number what is produced, log what was sent to whom and when, and keep it exactly as sent. | PCMS-5a |
+| AO-63 | Give discovery to the other side electronically. | PCMS-5a |
+| AO-65 | Redact documents. | PCMS-5a |
+| AO-66 | Track requests to investigators, experts, and laboratories. | PCMS-5c |
+| AO-70 | Record services to victims: information, notices, accompaniment, compensation claims, referrals. | PCMS-5e |
+| AO-71 | Record whether a victim wants notices, and how. | PCMS-5e |
+| AO-72 | Track restitution claimed, ordered, and paid. | PCMS-5f |
+| AO-73 | Track diversion, deferred prosecution, bail, probation, and protection orders by condition. | PCMS-5h, PCMS-6a |
+| AO-80 | Record time by matter and category. | PCMS-7d |
+| AO-83 | Report on caseload, charging decisions, outcomes, deadlines, time, cost, and services. | PCMS-7e |
+| AO-92 | Receive arrest reports and custody status from police and jails. | PCMS-1c, PCMS-7a |
+| AO-102 | Give each role its rights, and restrict sensitive matters to their team. | PCMS-8a |
+| AO-103 | Log who changed what, and what it said before. | PCMS-7b, PCMS-8b |
+| AO-106 | Take the office's data out. | PCMS-7e |
+| AO-108 | Destroy or seal the office's records when a court orders expungement. | PCMS-7b |
+
+This page is generated by `go run ./cmd/sourcegen`. Change the requirement documents or [sources.yaml](../sources.yaml), not this page.

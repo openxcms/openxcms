@@ -8,12 +8,12 @@ For the guardianship pilot, require two independent proofs before accepting a us
 | Attorneys and other approved external readers | Ordinary browser, separately registered OIDC application and MFA | Read-only access through the external query API. Each attorney sees only the records and fields the court permits for their active appearances. Other readers need their own court-approved relationship. |
 | General public | Ordinary browser, anonymous public portal | Only the public projection. The portal ignores any staff or attorney session, and guardianship records are confidential by default. [Public portal decision](adr/0016-public-pages-and-public-projection.md) |
 
-**Built (ADR 0029):** the workspace's OIDC sign-in in `cmd/api -auth oidc` (`internal/oidc`). It uses the authorization code flow with PKCE, verifies issuer, audience, expiry, nonce and signature, and checks the configured `acr` or `amr` assurance. It keeps a server-side session with idle and absolute timeouts and same-origin checks for every write, and asks for a fresh sign-in before break-glass access. Sockets close with their session. Sign out is in the workspace's File menu.
+**Built (ADR 0029):** the workspace's OIDC sign-in in `cmd/api -auth oidc` (`internal/oidc`). It uses the authorization code flow with PKCE, verifies issuer, audience, expiry, nonce and signature, and checks the configured `acr` or `amr` assurance. It keeps a server-side session with idle and absolute timeouts and same-origin checks for every write, and asks for a fresh sign-in before break-glass access. When a session cannot be read, because a database is down, the answer is 503 "try again", never "sign in". Sockets close with their session. The page warns two minutes before a session ends and offers to stay signed in, up to the absolute limit ([ADR 0062](adr/0062-workspace-at-any-width-and-session-warning.md)). Sign out is in the workspace's File menu.
 
 **Built (ADR 0030):**
 - The external reader service, `cmd/reader`. It has its own OIDC client and only external accounts sign in. It reads only cases with an active appearance, through `external_*` database functions, as a role that can read no table, and audits restricted reads before releasing them.
 - Appearances of counsel, entered and withdrawn as court events.
-- Account enrollment and linking by issuer and subject (`account.*` commands).
+- Account enrollment and linking by issuer and subject (`account.*` commands), from the workspace's [User Admin](roles.md#user-admin).
 
 **Not built (deferred):** the court browser's workstation key, client certificate, and mTLS binding described below. Until it is built, any browser with a valid staff session can send commands, so production writes must not be enabled.
 
@@ -42,6 +42,12 @@ Give the external query service a read-only database role. Initially it can use 
 The query service must still check the reader's current court, case relationship and effective restrictions at every disclosure. For example, counsel with an active appearance on one guardianship case may see its hearing date while a confidential care plan remains withheld. Apply the decision to search suggestions, docket and history, calendars, exports, websocket messages and downloads, including previously issued document links. Keep the anonymous public projection separate. [Disclosure rules](sealing-and-public-access.md) · [Canonical access rule](court-domain-model.md)
 
 On sealing or withdrawal of an appearance, invalidate affected grants, cached results and download access. Track the last applied restriction change against a trusted checkpoint of committed changes. Withhold protected results when freshness cannot be established, including during replay, rebuild or failover. A read requiring audit may release data only after the server's audit command commits to the queue database. Give the external service a narrowly scoped way to enqueue that audit event with server-derived fields. The reader has no general command endpoint. [Audited reads](adr/0002-command-processor-owns-the-primary.md)
+
+### Attorney offices
+
+The [judges' bench](judges-bench.md) uses the workspace's own sign-in. A bench belongs to a holder of the judge role, and only that judge can let someone else in.
+
+The [attorney office service](attorney-offices.md) signs people in the same way, with its own OIDC client and MFA. The court says who the person is and which cases they may read. The office says who its members are and their roles. [Supervision agencies](supervision-agencies.md) use the same sign-in. A supervised person signs in too, and an officer gives their account access to one case.
 
 ## Operate and verify the pilot
 

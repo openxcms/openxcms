@@ -1,0 +1,160 @@
+# Fictional development example only. A juvenile dependency case and its time
+# limits, all counted from the day the child was placed out of the home
+# (docs/requirements/family.md: JV-08). The limits follow the usual shape of
+# state law, not any one state's. Placements, findings by parent, tribal
+# notice, and termination of rights are not modeled yet.
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: JV-DEPENDENCY
+  practiceArea: family
+  title: Juvenile dependency
+version:
+  number: 1
+  effective: { from: "2027-01-01" }
+  initialState: petition_filed
+  changeNote: Time limits for the probable cause hearing, adjudication, reviews and permanency hearings, and protection orders.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: agency, kind: participant }
+  - { code: child, kind: participant }
+  - { code: parent, kind: participant }
+  - { code: counsel, kind: appearance }
+
+fields:
+  - { code: placed_on, type: date, label: Placed out of the home on }
+
+states:
+  - { code: petition_filed, name: Petition filed, meaning: "The child is placed out of the home, and the court has not decided the petition." }
+  - { code: dependent, name: Dependent, meaning: "The court found the child dependent and reviews the case until the child has a permanent home." }
+  - { code: closed, name: Closed, meaning: "The petition was dismissed, or the child has a permanent home.", terminal: true }
+
+events:
+  - code: file_petition
+    name: File the dependency petition
+    from: []
+    to: petition_filed
+    actors: [clerk]
+    fieldBindings:
+      - { field: placed_on, access: required, roles: [clerk] }
+    guard: >-
+      input.participants.exists(p, p.role == 'child') &&
+      input.participants.exists(p, p.role == 'agency')
+    effects:
+      - { type: docketEntry, text: Dependency petition filed., documents: none }
+      - { type: deadline, rule: probable_cause_due, responsible: agency }
+      - { type: deadline, rule: adjudication_due, responsible: agency }
+      - { type: deadline, rule: permanency_due, responsible: agency }
+
+  - code: hold_probable_cause_hearing
+    name: Record the probable cause hearing
+    from: [petition_filed]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: satisfyDeadline, rule: probable_cause_due }
+      - { type: docketEntry, text: Probable cause hearing held., documents: none }
+
+  - code: enter_adjudication
+    name: Enter the order finding the child dependent
+    from: [petition_filed]
+    to: dependent
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: satisfyDeadline, rule: adjudication_due }
+      - { type: deadline, rule: review_due, responsible: agency }
+      - { type: docketEntry, text: Adjudication order entered., documents: order }
+
+  - code: hold_review
+    name: Record a review hearing
+    from: [dependent]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: satisfyDeadline, rule: review_due }
+      - { type: deadline, rule: review_due, responsible: agency }
+      - { type: docketEntry, text: Review hearing held., documents: none }
+
+  - code: hold_permanency_hearing
+    name: Record a permanency hearing
+    from: [dependent]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: satisfyDeadline, rule: permanency_due }
+      - { type: deadline, rule: next_permanency_due, responsible: agency }
+      - { type: docketEntry, text: Permanency hearing held., documents: none }
+
+  - code: hold_later_permanency_hearing
+    name: Record a later permanency hearing
+    from: [dependent]
+    to: keep
+    actors: [clerk]
+    guard: case.deadlines.exists(d, d.rule == 'next_permanency_due')
+    effects:
+      - { type: satisfyDeadline, rule: next_permanency_due }
+      - { type: deadline, rule: next_permanency_due, responsible: agency }
+      - { type: docketEntry, text: Permanency hearing held., documents: none }
+
+  - code: issue_protection_order
+    name: Enter a protection order against a parent
+    from: [petition_filed, dependent]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: family.IssueProtectionOrder, useCaseVersion: 1 }
+      - { type: docketEntry, text: Protection order entered., documents: order }
+
+  - code: serve_protection_order
+    name: Record that a protection order was served
+    from: [petition_filed, dependent]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: family.ServeProtectionOrder, useCaseVersion: 1 }
+      - { type: docketEntry, text: Proof of service of the protection order filed., documents: none }
+
+  - code: end_protection_order
+    name: End a protection order
+    from: [petition_filed, dependent, closed]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: family.EndProtectionOrder, useCaseVersion: 1 }
+      - { type: docketEntry, text: Protection order ended., documents: order }
+
+  - code: close_case
+    name: Close the case
+    from: [petition_filed, dependent]
+    to: closed
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: satisfyDeadline, rule: probable_cause_due }
+      - { type: satisfyDeadline, rule: adjudication_due }
+      - { type: satisfyDeadline, rule: review_due }
+      - { type: satisfyDeadline, rule: permanency_due }
+      - { type: satisfyDeadline, rule: next_permanency_due }
+      - { type: docketEntry, text: Case closed., documents: order }
+
+rules:
+  - code: probable_cause_due
+    authority: Fictional Riverbend Juvenile Rule 5
+    result: { type: dueDate, from: input.placed_on, add: { courtDays: 3 }, calendar: court, roll: next_court_day }
+  - code: adjudication_due
+    authority: Fictional Riverbend Juvenile Rule 6
+    result: { type: dueDate, from: input.placed_on, add: { days: 60 }, calendar: court, roll: previous_court_day }
+  - code: review_due
+    authority: Fictional Riverbend Juvenile Rule 8
+    result: { type: dueDate, from: today, add: { months: 6 }, calendar: court, roll: previous_court_day }
+  - code: permanency_due
+    authority: Fictional Riverbend Juvenile Rule 9
+    result: { type: dueDate, from: input.placed_on, add: { months: 12 }, calendar: court, roll: previous_court_day }
+  - code: next_permanency_due
+    authority: Fictional Riverbend Juvenile Rule 9
+    result: { type: dueDate, from: today, add: { months: 12 }, calendar: court, roll: previous_court_day }

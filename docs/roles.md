@@ -13,24 +13,42 @@ A user holds a role of their own and may hold more through their **groups**. The
 | Schema | [`schemas/ui-roles.v2.schema.json`](../schemas/ui-roles.v2.schema.json) |
 | Loading, validation, combining roles, and derived limits (Go) | `internal/uigen/roles.go` |
 | Runtime (hiding, field filtering, and layout) | `internal/uigen/runtime/natui.js`, section "roles" |
+| Joining the file with the court's own roles, and enforcement at commit | `internal/access`, `cmd/processor` |
+| The court's own roles | `workspace_role` table ([migration 0027](../migrations/primary/0027_user_admin.sql)) |
 | API enforcement (development server) | `internal/devserver/roles.go` |
 | A user's own role | `user_role` table ([migration 0008](../migrations/primary/0008_user_role.sql)); the preview data's `role` field |
 | Roles held through groups | `group_role` table ([migration 0009](../migrations/primary/0009_group_role.sql)); the development server's group seed; the preview data's `roles` field |
 
 A role gives what a user may do in the workspace. It does not give case-level authority. That still comes from `CaseParticipant`, `Appearance`, `JudicialAssignment`, staff assignment, and sealing ([domain model](court-domain-model.md), rule 3). A judge who may open Cases still sees only the cases they are allowed to see.
 
+## User Admin
+
+The **User Admin** menu opens three views, for roles that have them. Now only `system_admin` does ([ADR 0057](adr/0057-user-admin.md)).
+
+| View | What it does |
+| --- | --- |
+| Users | Add an account, edit its details, set its role, groups, and extra permissions, link another sign-in, and disable or enable it. Accounts are never deleted. |
+| User groups | Add, edit, and delete groups, their members, and the roles they give. A group with messages cannot be deleted. |
+| Roles | See what every role may do. Copy a role to make one of the court's own, then choose its views, start view, tiles, commands, permissions, and record rights. Built-in roles (the role file's) cannot be changed here. A role in use cannot be deleted. |
+
+Each record lists its changes: who, when, and what. Changes are queued commands, stored on the primary in `app_user`, `app_group`, `user_group`, `user_role`, `group_role`, `user_permission`, and `workspace_role`. They apply to the user's next request; an open page shows its new menus after a reload.
+
+To let another role use part of it, add the views (`users`, `userGroups`, `userRoles`) and commands (`user.*`, `group.*`, `role.*`) to that role in the role file, or to a custom role on the Roles view. Only a System Admin may give, change, or take away a role that administers the system. One active System Admin always remains.
+
+A few case actions ask for a built-in role by name, such as `clerk` for assigning a judge. A copied role does not pass those checks.
+
 ## The roles
 
 | Role | Start view | Views | What they do |
 | --- | --- | --- | --- |
-| `clerk` | Dashboard | All: Dashboard, Work queues, Cases, Parties, Hearings, Payments, Reports, Messages | Process the work queues. They accept and return filings, issue the court's documents, and start new filings. They set and vacate hearings, add docket entries, record payments, flag, note, annotate, and message. They view and edit every field. |
+| `clerk` | Dashboard | All: Dashboard, Work queues, Cases, Parties, Hearings, Payments, Reports, Messages, Deadlines | Process the work queues. They accept and return filings, issue the court's documents, and start new filings. They send reminders of overdue deadlines, set and vacate hearings, add docket entries, record payments, flag, note, annotate, and message. They view and edit every field, and may find a party by address. |
 | `examiner` | Dashboard | All but Payments | Review filings in the queues: recommend approval of an account or ask its filer questions (`review.*`). They assign tasks to themselves, flag, note, and message. They do not accept, return, or issue, and do not take payments. They may correct a case's judge and state, and a party's address and phone. |
-| `judge` | Hearings | Dashboard, Hearings, Cases, Parties, Reports, Messages | Work from the calendar and the case record. They continue hearings (editing their start and status), view history, flag, note, and message. They have no work queues and do not annotate. They do not see a party's address or phone. Their dashboard shows messages, flags, and changes. |
-| `court_investigator` | Cases | Dashboard, Cases, Parties, Hearings, Reports, Messages | Visit proposed conservatees and wards for guardianship and conservatorship petitions and report to the court. They read the case record and the calendar, may correct a party's address and phone, flag, note, annotate, and message. They have no work queues, do not docket, and take no payments. |
-| `courtroom_clerk` | Hearings | Dashboard, Hearings, Cases, Parties, Reports, Messages | Work in the courtroom: record hearing outcomes, continue hearings, and edit a hearing's courtroom, officer, interpreter, and remote link. They add minutes as docket entries, record service, and enter signed orders. They do not set or vacate hearings, have no work queues, and take no payments. |
+| `judge` | Hearings | Dashboard, Hearings, Cases, Parties, Reports, Messages, Deadlines | Work from the calendar and the case record. They continue one hearing or a whole calendar (editing their start and status), view history, flag, note, and message. They have no work queues and do not annotate. Their own notes, work, and orders to sign are on the [judges' bench](judges-bench.md), where the judge, not a role, decides who else may look. They do not see a party's address or phone. Their dashboard shows messages, flags, and changes. |
+| `court_investigator` | Cases | Dashboard, Cases, Parties, Hearings, Reports, Messages, Deadlines | Visit proposed conservatees and wards for guardianship and conservatorship petitions and report to the court. They read the case record and the calendar, may correct a party's address and phone, flag, note, annotate, and message. They have no work queues, do not docket, and take no payments. |
+| `courtroom_clerk` | Hearings | Dashboard, Hearings, Cases, Parties, Reports, Messages, Deadlines | Work in the courtroom: record hearing outcomes, continue one hearing or a whole calendar, and edit a hearing's courtroom, officer, interpreter, and remote link. They add minutes as docket entries, record service, and enter signed orders. They do not set or vacate hearings, have no work queues, and take no payments. |
 | `fiscal_clerk` | Payments | Dashboard, Payments, Cases, Parties, Messages | Keep the court's money for every case type: take payments, record fee waivers, and reverse payments in the ledger. They read cases and parties, flag, note, and message. They have no work queues and do not docket or set hearings. |
 | `hearing_coordinator` | Hearings | Hearings | Usually **held through a group**. Set, continue, and vacate hearings, and edit their courtroom, officer, interpreter, and remote link. |
-| `system_admin` | Dashboard | Dashboard, Hearings, Cases, Parties, Payments, Reports, Messages | The only role that opens the [configuration area](configuration-area.md) and the [data binder](data-area.md). They read the record and messages, and change no court record. |
+| `system_admin` | Dashboard | Dashboard, Hearings, Cases, Parties, Payments, Reports, Messages, Users, User groups, Roles | Manages accounts in [User Admin](#user-admin). The only role that opens the [configuration area](configuration-area.md) and the [data binder](data-area.md). They read the record and messages, and change no court record. |
 | `observer` | Dashboard | Dashboard, Messages | The **default role**, for a user with no known role. They see messages only, and no records. |
 
 ### Development users
@@ -105,7 +123,7 @@ The first three come from the dev-seed migrations `0001_users.sql` and `0004_rol
 | `views` | The views the role can open. Their order on screen follows the spec's rail. |
 | `commands` | Command ids from the spec. `prefix.*` matches every command whose id starts with `prefix.`, and `*` matches all. A command that opens a view (such as `go.queues`) also needs that view. A command with an `effect` also needs the record rights for it. |
 | `tiles` | Optional. The dashboard tiles shown, by id. If omitted, the role sees every tile whose `view` it can open, plus tiles that have no view. |
-| `permissions` | Optional. Rights the role grants, such as `annotate`. A user has these in addition to their own grants (`user_permission`). `enabledWhen.permission` in the spec checks them. |
+| `permissions` | Optional. Rights the role grants: `annotate`, and `search_addresses` to find a party by address. A user has these in addition to their own grants (`user_permission`). `enabledWhen.permission` in the spec checks them. |
 | `objects.<type>.view` | The fields the role sees, or `["*"]` for all. Fields not listed are left out of every API response. |
 | `objects.<type>.edit` | The fields the role may change, or `["*"]` for every editable field. Each must also be viewed. |
 | `objects.<type>.create`, `.delete` | Whether the role may create, or delete, records of the type. |
@@ -249,5 +267,6 @@ Validation reports every problem at once. It rejects:
 | `internal/uigen/uigen_test.go` | Every development user's roles exist in the role file and in the `user_role` seed. The spec rejects malformed effects and pane objects. |
 | `internal/devserver/roles_test.go` | `/me` returns the roles and the permissions they grant. Forbidden reads get 403, and commands outside the roles are rejected. The judge reads a party without address or phone, in the record, its history, its annotations, and the change feed. The examiner can correct a case's judge but not its type. Only roles with the right can vacate or set a hearing, and the judge can continue one. A group's role takes effect, and adding a user to the group gives it to them. Only the fiscal clerk reads the ledgers; the court investigator corrects a party's phone but not a case's judge; the courtroom clerk continues a hearing but cannot set or vacate one. A request with no session gets the default role. |
 | `internal/devserver/server_test.go` | The groups and group roles in the SQL seed match the development server's. |
+| `tests/e2e/glance_test.go` | The Deadlines view, the hearing filters, the case beside a hearing, and continuing a whole calendar, as users whose roles allow them. |
 | `tests/e2e/roles_test.go` | **Judge:** opens on Hearings with a five-icon rail and no gaps, and the shortcuts follow the new order. The Case menu offers only Seal case, Lift seal, and Break-glass access; the File and View menus are trimmed, and the hearing bar keeps Continue but not Set hearing or Vacate. A `#view=queues` link is refused. The dashboard has five tiles, and Quick actions offers only Open case and Hearing calendar. The party detail has no Address or Phone. The axe-core scans pass, and the API returns 403 for the queue. **Clerk:** has the queue and every filing command. **Examiner:** has the queue without filing commands, and the command bar closes up. Through his group he can set and vacate hearings. Annotate offers him only Judge and State. **Court investigator, courtroom clerk, fiscal clerk:** each opens on its own start view with only its views on the rail, has no New filing, and passes the axe-core scan. |
 | `tests/integration` | `user_role` accepts one role per user and refuses malformed role names. `group_role` refuses malformed names, unknown groups, and duplicates. A user's roles are their own plus their groups'. |

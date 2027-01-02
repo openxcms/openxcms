@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -315,14 +316,22 @@ type Retry struct {
 // DefaultRetry tries five times, waiting 1, 2, 4, 8 seconds.
 var DefaultRetry = Retry{MaxAttempts: 5, Backoff: func(n int) time.Duration { return time.Second << min(n-1, 10) }}
 
+// ErrorText is an error's message as the database can store it: valid UTF-8
+// without null bytes, and at most 2,000 characters. A message it refused
+// would lose the attempt, and the work would be tried without end.
+func ErrorText(err error) string {
+	s := strings.ReplaceAll(strings.ToValidUTF8(err.Error(), "\uFFFD"), "\x00", "\uFFFD")
+	if r := []rune(s); len(r) > 2000 {
+		s = string(r[:2000])
+	}
+	return s
+}
+
 // Fail records a failed attempt. After the last attempt the command is
 // dead: reconciliation work, never discarded (ADR 0003). It reports whether
 // the command died.
 func Fail(ctx context.Context, q *store.Queue, c Command, generation int64, cause error, r Retry) (bool, error) {
-	msg := cause.Error()
-	if len(msg) > 2000 {
-		msg = msg[:2000]
-	}
+	msg := ErrorText(cause)
 	if c.Attempts >= r.MaxAttempts {
 		_, err := q.Pool.Exec(ctx, `UPDATE command_status SET state = 'dead', last_error = $2, finished_at = now() WHERE command_id = $1 AND state = 'pending' AND generation = $3`, c.ID, msg, generation)
 		return true, err

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"openxcms/internal/access"
 	"openxcms/internal/accounts"
 	"os"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"openxcms/internal/domain/civil"
 	"openxcms/internal/domain/criminal"
 	"openxcms/internal/domain/guardianship"
+	"openxcms/internal/domain/standing"
 	"openxcms/internal/engine"
 	"openxcms/internal/forms"
 	"openxcms/internal/intake"
@@ -29,14 +31,15 @@ import (
 // handlers are every command the processor runs in production.
 func handlers(lib *forms.Library) map[string]processor.Handler {
 	hs := intake.Handlers(lib)
-	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}, civil.ServiceStore{}, civil.JudgmentStore{}, civil.WritStore{}, criminal.Store{}, criminal.ExcludedStore{}},
+	for k, h := range casework.Handlers(casework.Config{UseCases: domain.UseCases(), Stores: []casework.RecordStore{guardianship.Store{}, civil.ServiceStore{}, civil.JudgmentStore{}, civil.WritStore{}, criminal.Store{}, criminal.ExcludedStore{}, standing.Store{}},
 		Calendars: casework.CalendarDir("../../definitions/calendars"), Forms: lib, Court: "EXAMPLE-PROBATE", Fees: testFees, Fonts: testFonts}) {
 		hs[k] = h
 	}
+	hs = access.Enforce(hs) // as cmd/processor
 	for k, h := range accounts.Handlers() {
 		hs[k] = h
 	}
-	return hs
+	return sweepCommands(hs)
 }
 
 // The fictional fee schedule, and the fonts of archival copies when the

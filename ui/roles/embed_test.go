@@ -35,3 +35,13 @@ func TestAllowsField(t *testing.T) {
 		}
 	}
 }
+
+func TestLabelsForView(t *testing.T) {
+	got := LabelsForView("users")
+	if len(got) != 1 || got[SystemAdmin] != "System Admin" {
+		t.Errorf("%v", got)
+	}
+	if got := LabelsForView("attic"); got == nil || len(got) != 0 {
+		t.Errorf("%v", got)
+	}
+}

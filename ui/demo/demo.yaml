@@ -19,6 +19,16 @@ more:
     title: Public portal
     description: Search public cases, parties, hearings, and protective orders, as anyone can without signing in.
     href: /workspace/portal/
+  - id: counsel
+    icon: counsel
+    title: Attorney office
+    description: Run an attorney's office beside the court. Matters, people, deadlines, discovery, and conflict checks, for two sample offices.
+    href: /counsel/
+  - id: supervision
+    icon: supervision
+    title: Supervision agency
+    description: Follow people on probation, parole, or pretrial release as an officer of a sample agency. Contacts, conditions, drug tests, and treatment.
+    href: /counsel/api/v1/auth/signin?as=5a1e7c30-2b94-4d18-8f6a-0c3d9e5b7a09
 forms:
   title: Court forms
   heading: What do you need to do?

@@ -1,0 +1,183 @@
+# Fictional development example only. One or more defendants, each with
+# numbered counts. The charge as filed is kept with every amendment. Each
+# count gets its own plea, disposition and sentence. Time excluded
+# from speedy trial is kept, but its deadline is not calculated. Warrants and
+# bonds are recorded. Release conditions, forfeiture, notices to law
+# enforcement and probation are not modeled yet
+# (docs/requirements/criminal.md: CR-11, CR-20..CR-34, CR-70..CR-76).
+schemaVersion: 1
+celEnvironment: 1
+caseType:
+  code: CR-FELONY-COUNTS
+  practiceArea: criminal
+  title: "Criminal, felony (counts)"
+version:
+  number: 3
+  effective: { from: "2027-10-01" }
+  initialState: charged
+  changeNote: Record warrants and bonds, so that they show wherever the case is listed.
+
+roles:
+  - { code: clerk, kind: staff }
+  - { code: judge, kind: judicial_officer }
+  - { code: prosecution, kind: participant }
+  - { code: defendant, kind: participant }
+  - { code: counsel, kind: appearance }
+
+states:
+  - { code: charged, name: Charged, meaning: "The case has counts. Each count is tracked separately until every count has a disposition and every conviction a sentence." }
+  - { code: closed, name: Closed, meaning: "Every count is resolved and every conviction sentenced.", terminal: true }
+events:
+  - code: file_charges
+    name: File the charging document
+    from: []
+    to: charged
+    actors: [clerk]
+    guard: >-
+      input.filing.items.exists(i, i.lead && i.review == 'accepted') &&
+      input.participants.exists(p, p.role == 'prosecution') &&
+      input.participants.exists(p, p.role == 'defendant')
+    effects:
+      - { type: invoke, useCase: criminal.FileCounts, useCaseVersion: 2 }
+      - { type: docketEntry, text: Charging document filed., documents: all }
+      - { type: openTask, queue: criminal_clerk, title: Arrange arraignment }
+      - { type: applyRule, rule: arrest_number_missing }
+
+  # The state repository matches a disposition to an arrest (CR-68). It may
+  # refuse one after the case has closed, so a correction is still possible.
+  - code: record_arrest
+    name: Record or correct the arrest behind one count
+    from: [charged, closed]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.RecordArrest, useCaseVersion: 1 }
+      - { type: docketEntry, text: Arrest record updated., documents: none }
+
+  - code: amend_charge
+    name: Amend or correct one count
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    guard: input.filing.items.exists(i, i.lead && i.review == 'accepted')
+    effects:
+      - { type: invoke, useCase: criminal.AmendCharge, useCaseVersion: 1 }
+      - { type: docketEntry, text: Charge changed., documents: all }
+
+  - code: record_plea
+    name: Record a plea on one count
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.RecordPlea, useCaseVersion: 1 }
+      - { type: docketEntry, text: Plea entered., documents: none }
+
+  - code: enter_disposition
+    name: Enter the disposition of one count
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: criminal.RecordDisposition, useCaseVersion: 1 }
+      - { type: docketEntry, text: Disposition entered., documents: order }
+      - { type: notice, purpose: disposition_entered, audience: [prosecution, defendant, counsel] }
+
+  - code: enter_sentence
+    name: Enter the sentence on one convicted count
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: criminal.RecordSentence, useCaseVersion: 2 }
+      - { type: docketEntry, text: Sentence entered., documents: order }
+      - { type: notice, purpose: sentence_entered, audience: [prosecution, defendant, counsel] }
+
+  - code: exclude_time
+    name: Exclude time from speedy trial for one defendant
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    guard: >-
+      input.order.signed &&
+      input.reason in ['continuance', 'competency', 'warrant', 'motion', 'other']
+    effects:
+      - { type: invoke, useCase: criminal.ExcludeTime, useCaseVersion: 1 }
+      - { type: docketEntry, text: Time excluded from speedy trial., documents: order }
+
+  - code: end_excluded_time
+    name: End a period of excluded time
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.EndExcludedTime, useCaseVersion: 1 }
+      - { type: docketEntry, text: Excluded time ended., documents: none }
+
+  - code: void_excluded_time
+    name: Void a period of excluded time entered by mistake
+    from: [charged, closed]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.VoidExcludedTime, useCaseVersion: 1 }
+      - { type: docketEntry, text: Excluded time voided., documents: none }
+
+  # The docket says only that an order was entered: a warrant is not
+  # announced before it is served.
+  - code: issue_warrant
+    name: Issue a warrant for one defendant
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: criminal.IssueWarrant, useCaseVersion: 1 }
+      - { type: docketEntry, text: Order entered., documents: none }
+
+  - code: end_warrant
+    name: Record that a warrant was served, recalled or quashed
+    from: [charged, closed]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.EndWarrant, useCaseVersion: 1 }
+      - { type: docketEntry, text: Warrant returned., documents: none }
+
+  - code: post_bond
+    name: Record a bond posted for one defendant
+    from: [charged]
+    to: keep
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.PostBond, useCaseVersion: 1 }
+      - { type: docketEntry, text: Bond posted., documents: none }
+
+  - code: end_bond
+    name: Exonerate, forfeit or revoke a bond
+    from: [charged, closed]
+    to: keep
+    actors: [clerk]
+    guard: input.order.signed
+    effects:
+      - { type: invoke, useCase: criminal.EndBond, useCaseVersion: 1 }
+      - { type: docketEntry, text: Bond ended., documents: order }
+
+  - code: close_case
+    name: Close the case after every count is resolved
+    from: [charged]
+    to: closed
+    actors: [clerk]
+    effects:
+      - { type: invoke, useCase: criminal.CheckResolved, useCaseVersion: 2 }
+      - { type: completeTasks, queue: arrest_numbers }
+      - { type: docketEntry, text: All counts resolved. Case closed., documents: none }
+
+rules:
+  - code: arrest_number_missing
+    authority: Fictional example rule
+    condition: >-
+      input.counts.exists(c, (!has(c.arrestNumber) || c.arrestNumber == '') && (!has(c.noArrestReason) || c.noArrestReason == ''))
+    result: { type: routeWork, queue: arrest_numbers }

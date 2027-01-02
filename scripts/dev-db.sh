@@ -5,7 +5,9 @@
 #   primary     127.0.0.1:5433  the court record; only the processor writes it
 #   replica     127.0.0.1:5434  a streaming replica of the primary; staff reads
 #   queue       127.0.0.1:5435  the queue database (ADR 0003)
-#   annotation  127.0.0.1:5436  the court's annotation database (ADR 0018)
+#   annotation  127.0.0.1:5436  the court's annotation database (ADR 0018), and
+#                               the one attorney offices share (ADR 0059),
+#                               and the judges' own (ADR 0065)
 #   public      127.0.0.1:5437  the public replica (ADR 0040): only the public
 #                               projection's tables and columns, by logical
 #                               replication from the primary; the portal's reads
@@ -37,6 +39,7 @@ DATA=${OPENXCMS_DB_DATA:-/var/lib/postgresql/openxcms}
 STATE=${OPENXCMS_DEV_STATE:-/var/lib/openxcms}
 ENVFILE=$STATE/dev-db.env
 OBJECTS=$STATE/objects
+OFFICE_FILES=$STATE/offices
 SOCK=/var/run/postgresql
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -55,7 +58,7 @@ running() { as_pg "$PGBIN/pg_ctl" -D "$DATA/$1" status >/dev/null 2>&1; }
 [ -x "$PGBIN/initdb" ] || die "PostgreSQL $PG_MAJOR is not installed (apt-get install postgresql-$PG_MAJOR)"
 
 # Passwords persist in the env file, so re-running create keeps them.
-ROLES=(openxcms_migrate openxcms_processor openxcms_reader openxcms_reporting openxcms_api openxcms_delivery openxcms_replication openxcms_test openxcms_public openxcms_external openxcms_reader_api openxcms_publication openxcms_config)
+ROLES=(openxcms_migrate openxcms_processor openxcms_reader openxcms_reporting openxcms_api openxcms_delivery openxcms_replication openxcms_test openxcms_public openxcms_external openxcms_reader_api openxcms_publication openxcms_config openxcms_office openxcms_judges)
 load_env() { # read saved passwords, and generate any missing, in this shell
   if [ -f "$ENVFILE" ]; then set -a; . "$ENVFILE"; set +a; fi
   local r var
@@ -167,6 +170,52 @@ ensure_config() {
   database config openxcms_test openxcms_test
 }
 
+# The annotation database attorney offices share (ADR 0059). An office with a
+# service of its own has a database like it, elsewhere.
+ensure_offices() {
+  role annotation openxcms_office
+  database annotation openxcms_annotation_offices openxcms_migrate
+}
+
+# The office service reads and writes the offices' tables and nothing else.
+# Row security keeps each office to itself; what an office has logged,
+# received, or stored may not be rewritten.
+grants_offices() {
+  psql_su annotation -d openxcms_annotation_offices \
+    -c "GRANT CONNECT ON DATABASE openxcms_annotation_offices TO openxcms_office" \
+    -c "GRANT USAGE ON SCHEMA public TO openxcms_office" \
+    -c "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM openxcms_office" \
+    -c "DO \$\$ DECLARE t text; BEGIN
+          FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND (tablename = 'office' OR tablename LIKE 'office\\_%') LOOP
+            EXECUTE format('GRANT SELECT, INSERT ON %I TO openxcms_office', t);
+            IF t NOT IN ('office', 'office_activity', 'office_custody', 'office_document_version', 'office_note', 'office_note_seen') THEN
+              EXECUTE format('GRANT UPDATE ON %I TO openxcms_office', t);
+            END IF;
+          END LOOP; END \$\$;" \
+    -c "GRANT UPDATE (next_matter, next_receipt) ON office TO openxcms_office" \
+    -c "GRANT DELETE ON office_note, office_note_seen TO openxcms_office" \
+    -c "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO openxcms_office"
+}
+
+# The judges' annotation database (ADR 0065): a role and a database of its
+# own, so the court staff's annotations and the judges' never meet.
+ensure_judges() {
+  role annotation openxcms_judges
+  database annotation openxcms_annotation_judges openxcms_migrate
+}
+
+# Row security keeps each bench to its judge and those the judge lets in.
+grants_judges() {
+  psql_su annotation -d openxcms_annotation_judges \
+    -c "GRANT CONNECT ON DATABASE openxcms_annotation_judges TO openxcms_judges" \
+    -c "GRANT USAGE ON SCHEMA public TO openxcms_judges" \
+    -c "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM openxcms_judges" \
+    -c "DO \$\$ DECLARE t text; BEGIN
+          FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'judge\\_%' AND tablename NOT IN ('judge_base', 'judge_paper') LOOP
+            EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO openxcms_judges', t);
+          END LOOP; END \$\$;"
+}
+
 # The publication role's connection string to a primary database, for a
 # subscription.
 publication_source() { # database
@@ -195,7 +244,7 @@ grants() {
           -- The record's history is append-only, even for the processor.
           FOREACH t IN ARRAY ARRAY['audit_entry', 'case_event', 'command_receipt', 'document_version', 'filing_document',
                                     'obligation', 'payment', 'waiver_scope', 'ledger_transaction', 'ledger_entry', 'party_notice', 'service_record',
-                                    'civil_judgment_payment', 'criminal_count_change', 'criminal_plea', 'criminal_arrest'] LOOP
+                                    'civil_judgment_payment', 'criminal_count_change', 'criminal_plea', 'criminal_arrest', 'access_change'] LOOP
             IF to_regclass('public.' || t) IS NOT NULL THEN
               EXECUTE format('REVOKE UPDATE, DELETE ON %I FROM openxcms_processor', t);
             END IF;
@@ -291,6 +340,7 @@ grants() {
     -c "GRANT SELECT ON editor_backlink TO openxcms_config" \
     -c "GRANT SELECT, INSERT, UPDATE (value) ON editor_attribute TO openxcms_config" \
     -c "GRANT SELECT, INSERT ON editor_design TO openxcms_config" \
+    -c "GRANT SELECT, INSERT, UPDATE, DELETE ON editor_draft TO openxcms_config" \
     -c "GRANT SELECT, INSERT ON config_change, report_copy, data_link, integration_revision, integration_run TO openxcms_config" \
     -c "GRANT SELECT, INSERT, UPDATE ON integration_next TO openxcms_config" \
     -c "REVOKE UPDATE, DELETE, TRUNCATE ON config_change, report_copy, data_link, integration_revision, integration_run FROM openxcms_config"
@@ -298,12 +348,18 @@ grants() {
   psql_su annotation -d openxcms_annotation_court \
     -c "GRANT CONNECT ON DATABASE openxcms_annotation_court TO openxcms_api" \
     -c "GRANT USAGE ON SCHEMA public TO openxcms_api" \
-    -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO openxcms_api"
+    -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO openxcms_api" \
+    -c "DO \$\$ DECLARE t text; BEGIN -- the court keeps no attorney office's work (ADR 0059) and no judge's papers (ADR 0065)
+          FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND (tablename = 'office' OR tablename LIKE 'office\\_%' OR tablename LIKE 'judge\\_%') LOOP
+            EXECUTE format('REVOKE ALL ON %I FROM openxcms_api', t);
+          END LOOP; END \$\$;"
+  grants_offices
+  grants_judges
 }
 
 write_env() {
   install -d -m 700 "$STATE"
-  install -d -m 700 "$OBJECTS"
+  install -d -m 700 "$OBJECTS" "$OFFICE_FILES"
   umask 077
   cat >"$ENVFILE" <<EOF
 # Written by scripts/dev-db.sh. Development only; readable by root only.
@@ -320,6 +376,8 @@ PW_OPENXCMS_EXTERNAL=$(pw openxcms_external)
 PW_OPENXCMS_READER_API=$(pw openxcms_reader_api)
 PW_OPENXCMS_PUBLICATION=$(pw openxcms_publication)
 PW_OPENXCMS_CONFIG=$(pw openxcms_config)
+PW_OPENXCMS_OFFICE=$(pw openxcms_office)
+PW_OPENXCMS_JUDGES=$(pw openxcms_judges)
 # The processor, and only the processor, connects to the primary (ADR 0002).
 OPENXCMS_PRIMARY_URL=$(url openxcms_processor primary openxcms_primary)
 OPENXCMS_REPLICA_URL=$(url openxcms_reader replica openxcms_primary)
@@ -328,6 +386,8 @@ OPENXCMS_QUEUE_API_URL=$(url openxcms_api queue openxcms_queue)
 OPENXCMS_QUEUE_PROCESSOR_URL=$(url openxcms_processor queue openxcms_queue)
 OPENXCMS_QUEUE_DELIVERY_URL=$(url openxcms_delivery queue openxcms_queue)
 OPENXCMS_ANNOTATION_URL=$(url openxcms_api annotation openxcms_annotation_court)
+# The judges' bench, served by the API (ADR 0065).
+OPENXCMS_JUDGES_URL=$(url openxcms_judges annotation openxcms_annotation_judges)
 # The public API reads the public replica, which holds only the public
 # projection (ADR 0040).
 OPENXCMS_PUBLIC_URL=$(url openxcms_public public openxcms_public)
@@ -335,6 +395,10 @@ OPENXCMS_PUBLIC_URL=$(url openxcms_public public openxcms_public)
 # replica, and its sessions and read audits in the queue database.
 OPENXCMS_EXTERNAL_URL=$(url openxcms_external replica openxcms_primary)
 OPENXCMS_QUEUE_READER_URL=$(url openxcms_reader_api queue openxcms_queue)
+# The attorney office service (ADR 0059): the database offices share, and
+# the directory of their files, one folder an office.
+OPENXCMS_OFFICES_URL=$(url openxcms_office annotation openxcms_annotation_offices)
+OPENXCMS_OFFICE_FILES=$OFFICE_FILES
 # The configuration service (ADR 0041).
 OPENXCMS_CONFIG_URL=$(url openxcms_config config config)
 OPENXCMS_OBJECTS=$OBJECTS
@@ -371,6 +435,8 @@ create() {
   database annotation openxcms_annotation_court openxcms_migrate
   ensure_public
   ensure_config
+  ensure_offices
+  ensure_judges
   # Extensions the primary's migrations use, installed once in public.
   for db in openxcms_primary openxcms_test; do
     psql_su primary -d "$db" -c "CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public"
@@ -447,11 +513,15 @@ run_migrations() {
   write_env
   ensure_public # added with the public replica (ADR 0040)
   ensure_config # added with the configuration database (ADR 0041)
+  ensure_offices # added with the attorney office service (ADR 0059)
+  ensure_judges # added with the judges' bench (ADR 0065)
   write_env
   migrate primary primary openxcms_primary -publish
   if [ "${OPENXCMS_ENV:-}" = DEV ]; then OPENXCMS_ENV=DEV migrate dev-seed primary openxcms_primary; fi
   migrate queue queue openxcms_queue
   migrate annotation annotation openxcms_annotation_court
+  migrate annotation annotation openxcms_annotation_offices
+  migrate annotation annotation openxcms_annotation_judges
   migrate public public openxcms_public
   migrate config config config
   grants

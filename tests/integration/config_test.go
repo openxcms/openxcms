@@ -43,7 +43,7 @@ func configStore(t *testing.T, ctx context.Context) *configarea.Store {
 	if _, err := migrate.Apply(ctx, conn, migrate.Dir("../.."), "config"); err != nil {
 		t.Fatal(err)
 	}
-	db, err := store.OpenConfig(ctx, u, store.Options{SearchPath: schema})
+	db, err := store.OpenConfig(ctx, u, store.Options{SearchPath: schema, Tracer: faults{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestConfigurationService(t *testing.T) {
 	wp := newWritePath(t)
 	st := configStore(t, wp.ctx)
 	srv := &configarea.Server{Base: "/config", Store: st, Auth: configarea.DevAdmin{Replica: wp.replica}, BinderStyles: []byte("")}
-	hs := httptest.NewServer(srv.Handler())
+	hs := httptest.NewServer(sweepAll(t, srv.Handler()))
 	t.Cleanup(hs.Close)
 	get := func(path string, out any) int {
 		res, err := http.Get(hs.URL + "/config/api/" + path)

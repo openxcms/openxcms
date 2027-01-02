@@ -23,11 +23,13 @@ Migrations in `migrations/primary/` (development seed data in `migrations/dev-se
 | Table | Purpose |
 | --- | --- |
 | `app_user` | People who sign in: OIDC issuer and subject (one sign-in, one account), display name, initials, role title, avatar image, status, and `kind`: `staff` for the workspace or `external` for the reader service. Enrolled and changed only by the `account.*` commands ([ADR 0030](adr/0030-external-reader-service-appearances-and-enrollment.md)). Authority in a case comes from roles, assignments, and appearances, not from this row. Sessions are not here: they live in the queue database's `web_session` ([ADR 0029](adr/0029-oidc-sign-in-and-server-side-sessions.md)). |
-| `app_group`, `user_group` | Groups, and the users in each (`user_group` connects users to groups). |
+| `app_group`, `user_group` | Groups, and the users in each (`user_group` connects users to groups). Changed by the `group.*` commands. |
 | `message`, `message_reference`, `message_read` | A message goes to exactly one user or one group. It can carry up to five references to cases or parties. `message_read` records how far each user has read each conversation. |
 | `user_permission` | Rights beyond case-level authority, such as `annotate`. In development Rosa and Daniel hold it. |
 | `user_role` | Each user's workspace role, such as `clerk`, `examiner`, or `judge`. The role file (`ui/roles/*.roles.json`, [ADR 0014](adr/0014-workspace-roles-in-configuration.md)) says what each role sees and may do; a user without a row has its default role. |
 | `group_role` | Workspace roles held through a group: every member holds them too. A user's rights are the union of their own role and their groups' roles ([ADR 0015](adr/0015-field-and-record-rights-in-roles.md)). |
+| `workspace_role` | The court's own roles, made in User Admin: one role definition each, as the role file writes it, with a revision ([ADR 0057](adr/0057-user-admin.md)). The role file's roles are not repeated here. |
+| `access_change` | What each User Admin command changed on an account, group, or role, for the record's change list. Append-only; the matching `audit_entry` says that it happened. |
 
 `message_reference` points at rows through `table_name` and `row_id` rather than foreign keys; a CHECK lists the tables (`court_case`, `party`). A reference is disclosed only to users who may see the row it points at. Messages about cases may be public records or discoverable, so their retention is an open decision.
 
@@ -37,6 +39,9 @@ Users' own material about court records is **not the court record**, so it is no
 
 - **Written directly, not through the event queue.** The API writes an annotation database in one transaction. It does not use the command queue, the command processor, or the replica. These are not official transactions: no case event, audit entry, revision, or outbox, and no legal effect. Before writing, the API checks against the replica that the user may see the record the row points at. For an annotation, it also checks that the user holds `annotate` and may edit the field. The answer is the result, with no pending state.
 - **One per organization.** The court's staff share the court's annotation database. Every other organization whose users work in the system has its **own** annotation database, created from the same migrations. Examples are a law firm, a prosecutor's office, a public defender's office, and an agency. A lawyer's notes and bookmarks on a case go to their firm's annotation database, never to the court's. The court's staff and services never read them. Each annotation database has its own credentials, backups, retention, and deletion.
+- **Attorney offices share one, or have their own.** Outside offices keep their whole office file here: matters, people, evidence, discovery, and time, in the `office_*` tables. Offices that share a database are kept apart by `office_id` and forced row security ([ADR 0059](adr/0059-attorney-offices.md), [attorney offices](attorney-offices.md)).
+- **The judges have their own annotation database** ([ADR 0065](adr/0065-judges-bench.md), [migration 0010](../migrations/annotation/0010_judges.sql)). The `judge_*` tables hold notes and marks, folders, work, matters under advisement, watched cases, phrases, links, step-aside names, blocks of time, calendar marks, prepared orders, and grants. Forced row security keeps each judge's private rows to that judge.
+- **Supervision agencies are offices too.** Their terms, assessments, contacts, drug tests, consents, phases, and violations are more `office_*` tables ([migration 0008](../migrations/annotation/0008_supervision_offices.sql), [ADR 0060](adr/0060-supervision-offices.md)).
 - **No foreign keys out.** Rows identify court records by `table_name` and `row_id`, and users and groups by ID. The court's records and the organization's users live in other databases. A row is shown only to users of its organization who may see the record it points at *now*: sealing a case hides its notes, with no change to the annotation database.
 
 | Table | Purpose |
@@ -48,6 +53,7 @@ Users' own material about court records is **not the court record**, so it is no
 
 | `user_notice_seen` | Which court notices (`user_notice` on the primary) each user has seen. Unseen notices count in the Messages badge and show as the "Court notices" conversation ([ADR 0027](adr/0027-court-proceedings-reads-and-annotations-on-the-write-path.md)). |
 | `user_record_seen` | Which records each user has opened, by `table_name` and `row_id`, such as work-queue tasks: a task is new (bold) to a user until they open it. |
+| `user_task_pause` | A task a user set aside: until which day, and their own note. Only they see it. The task itself does not change ([ADR 0063](adr/0063-practice-facts-and-personal-work-tools.md)). |
 
 On the primary, `user_notice` holds the court's notices to a user, written by the command processor in the transaction of the command that caused them (such as a filing returned to its filer) and published as `user.notice` through the outbox. Notices are court communications, so they stay on the primary; only whether a user has seen one is the user's own state.
 
@@ -58,6 +64,8 @@ A CHECK lists the tables a row may point at: `court_case`, `party`, and, for not
 Party names, addresses, contacts, and identifiers, case-specific participant contacts, attorney admissions, and case captions are kept in history tables with a valid-time range and a recorded-time range. Rows are never overwritten, so the court can show every version with the dates it applied, and what the record said before a correction. See [historization](historization.md) and [ADR 0011](adr/0011-bitemporal-historization.md).
 
 ## Practice-specific tables
+
+Shared: `case_standing` (migration 0028) keeps the orders that stand until they end: warrants, bonds, protection orders with their service, and letters ([ADR 0064](adr/0064-standing-orders-concerns-and-stamps.md)).
 
 | Practice | First records to model |
 | --- | --- |

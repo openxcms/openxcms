@@ -1,13 +1,23 @@
 openapi: 3.1.0
 info:
   title: Workspace command API
-  version: 1.16.0
+  version: 1.21.0
 paths:
   /api/v1/commands:
     post:
       operationId: submitCommand
       description: >-
         If acceptance is uncertain, retry with the same requestId and identical content under the same submitting authority. The retry recovers the original result. Reusing the ID with different content produces a conflict outcome.
+        Since 1.17 (ADR 0057): User Admin. account.create also takes role?, groups? (group IDs) and permissions?.
+        account.update { displayName, initials, roleTitle, email?, expectedRevision } and account.setAccess { role?,
+        groups, permissions, expectedRevision } target { userId }. group.create { name, description?, roles?, members? }
+        takes no target and its outcome carries groupId; group.update { name, description?, roles, expectedRevision },
+        group.setMembers { members, expectedRevision } and group.delete target { groupId }. role.create { from, label,
+        description? } copies a role and its outcome carries role; role.update { expectedRevision, and any of label,
+        description, startView, views, tiles, commands, permissions, rights } and role.delete target { role }. Each
+        target may be given as list instead. A list given replaces the present one. A stale expectedRevision is
+        rejected. The sender's roles must have the command. Since 1.17 the processor also rejects, at commit, every
+        other command of the workspace that the sender's roles do not have.
         Since 1.16 appearance.enter also takes effectiveOn (the first day of representation, today when absent) and
         limitedTo (what a limited appearance covers), and appearance.withdraw takes endedOn (the last day, today when
         absent). Neither date may be in the future. They do not change when the lawyer may read the case.
@@ -41,6 +51,15 @@ paths:
         and bookmark.set { table, on } on a record of the write path (court_case, party, task, hearing) are written
         to the court's annotation database by the API, with no queue (ADR 0018); their outcome follows at once on
         the websocket, and a repeat with the same requestId recovers it.
+        Since 1.19: task.pause { until, reason? } and task.resume with target { list: <taskId> } set a task aside for
+        this user until a day (after today, at most 90 days ahead) and take it up again, in the same way.
+        Since 1.20: deadline.remind { note? } with target { list: <caseId> } sends the court's reminder of every overdue
+        deadline of the case to whoever is responsible. It is refused when nothing is overdue, or when a reminder of
+        the deadline went out in the last 7 days.
+        Since 1.21: hearing.outcome also takes docket, text added to its docket entry (at most 1,000 characters).
+        Since 1.21: concern.clear { concern, reason } with target { list: <taskId> } clears what a filed form showed its
+        reviewer. It is written to the court's annotation database like task.pause. order.sign takes stamp (granted |
+        granted_in_part | denied) for an order packet that lists stamps, and refuses it for any other.
         Since 1.10 (ADR 0029): with OIDC sign-in, every path but the public API and /api/v1/auth/ needs a session;
         without one it answers 401 with a signIn body. A state-changing request must come from the workspace's own
         origin (Sec-Fetch-Site same-origin, or a matching Origin), or it answers 403. access.breakGlass on a sign-in
@@ -125,6 +144,31 @@ paths:
                 properties:
                   signedOut: { type: string, enum: ['true'] }
                   endSession: { type: string, description: "The provider's end_session_endpoint, if it has one" }
+        '403': { description: From another origin }
+  /api/v1/auth/session:
+    get:
+      operationId: sessionTime
+      description: >-
+        Since 1.18 (ADR 0062). When the session ends if nothing uses it, so that a page can warn the user first. Asking does
+        not keep the session alive, as every other request does.
+      responses:
+        '200':
+          description: The time left
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/sessionTime' }
+        '204': { description: Development sessions, which do not end by themselves }
+        '401': { description: No session, or it has ended }
+    post:
+      operationId: extendSession
+      description: Since 1.18. The user is still here. Restarts the idle limit, never the absolute one, and answers as GET does.
+      responses:
+        '200':
+          description: The time left
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/sessionTime' }
+        '401': { description: The session has ended }
         '403': { description: From another origin }
   /api/v1/me:
     get:
@@ -219,13 +263,19 @@ paths:
           description: The submitting user's outcome. For reconciliationPending retain the same request ID until the receipt is reconciled.
           content:
             application/json:
-              schema: { $ref: './events.v1.8.schema.json#/$defs/commandOutcome' }
+              schema: { $ref: './events.v1.9.schema.json#/$defs/commandOutcome' }
         '202':
           description: Accepted and still processing
         '404':
           description: Unknown, expired or outside the caller's authority
 components:
   schemas:
+    sessionTime:
+      type: object
+      required: [endsIn, extendable]
+      properties:
+        endsIn: { type: integer, minimum: 0, description: Seconds until the session ends if nothing uses it }
+        extendable: { type: boolean, description: False when the absolute limit comes first, so that only a new sign-in helps }
     signIn:
       type: object
       required: [error]

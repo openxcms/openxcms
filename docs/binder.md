@@ -37,6 +37,10 @@ A tile opens its document as a view:
 
 There are no View or Text tabs. The toolbar holds **Search document…**, on the left, and the document's path and filename. Searching marks the matches in the view.
 
+## Large groups
+
+A group of more than ten tiles shows them collapsed: one line each, with only the title. A title that does not fit ends in an ellipsis, and the tooltip has all of it with the description. This holds for an opened `Group` tile too, and for the [data binder](data-area.md) and the [configuration area](configuration-area.md), which share the rule in `styles.css`. A search that leaves ten or fewer tiles in a group shows those in full. Where a group has an even number of columns, a collapsed tile spans two of them. A narrow page shows a group in fewer columns than it was given, down to two.
+
 ## Moving and resizing groups
 
 Hover over a group to show two handles. The bar on the top edge moves the group, and the corner at the bottom right resizes it, one tile column at a time. Other groups make way and settle upward. Escape cancels a drag. Arranging is off while a search or an opened group shows a subset.
@@ -64,6 +68,8 @@ A tile can also be a **reference**: `{"ref": "docs/roadmap.md", "description": "
 
 **Practice areas** gathers the documents by area of law: criminal and traffic, civil, family and juvenile, probate, guardianship and conservatorship, and what all of them share. Each area starts with its requirements. Its other tiles are references, with a description that says why the document matters there, or the area's own case type definitions. When you add a document about one practice, list it once and refer to it from its area.
 
+**Sources** has a page for each source of the requirements, with every requirement that cites it. `go run ./cmd/sourcegen` writes the pages into `docs/requirements/sources/` from the requirement documents and `docs/requirements/sources.yaml`; run it after changing either, and add a tile for a new source. The group ends with references to the research material that no requirement cites directly.
+
 A document with diagrams is an HTML page with the diagrams inline as SVG, such as [the architecture](architecture.html), not Markdown with image links and a text copy of each picture. Write its SVG with presentation attributes (`fill`, `stroke`, `font-size`), not a `<style>` element or `class`, and prefix its `id`s so two diagrams on one page do not collide. Each diagram's `<title>` and `<desc>` are its text alternative.
 
 `binder -check` refuses a catalog with any other type, a document listed by two tiles, a reference to a document no tile lists, groups nested more than once, a `Link` tile whose `href` is not of the form `../<folder>/` or that names a file, an `href` on any other tile, an `Image` tile that names anything but an `.svg` or `.png`, an `HTML` tile that names anything but an `.html` file, or a filename that is absolute, leaves the repository, names a hidden file, or does not exist. The build checks the catalog the same way, and also refuses a folder or a file over 4 MiB. Add a tile when you add a document, and run `-check`.
@@ -83,11 +89,13 @@ go run ./cmd/binder -out /tmp/docs && (cd /tmp/docs && python3 -m http.server 80
   - a bad catalog is refused, including a `Link` tile to an outside, rooted, or `javascript:` address;
   - Data and Configuration each have one link tile and no footer. Their links open `../data/` and `../config/` respectively.
   - the page sends nothing to a server, has no sign-in, tabs, or absolute addresses, and puts its search box left of the path.
+- `internal/sources`: the source pages match the requirement documents, every requirement is on at least one page, every page has a tile in Sources, and a code that `sources.yaml` does not list is refused.
 - `tests/e2e/binder_test.go`, against the built site served as static files at `/docs/`:
   - the binder opens without signing in, shows the groups, searches, and opens a document rendered and read-only, with no tabs and its search box left of its path;
   - the Configuration group holds one tile, a link to `../config/`;
   - searching the document marks a match;
   - a link in the ADR index opens ADR 0005 in the binder, and no link in it leads outside the binder;
   - the architecture page, an HTML tile, shows its diagrams inline, drops what is not allowed, and opens a linked ADR in the binder;
+  - a group of more than ten tiles is collapsed to titles, and a smaller one is not; a phone shows no tile off the page; a source's page opens by keyboard and links to the requirement's document;
   - axe-core scans each of these.
   - With the mouse, a group is resized by its corner and another moved to the top by its bar. Both are kept in the browser and survive a reload; a separate browser sees the catalog's arrangement.

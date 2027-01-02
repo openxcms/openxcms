@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -106,14 +108,26 @@ func (o *Manager) User(r *http.Request) string {
 	return s.UserID
 }
 
+// Who is the signed-in user, or "" if nobody is. An error means that the
+// session could not be read, so nobody may be told to sign in again.
+func (o *Manager) Who(r *http.Request) (string, error) {
+	s, err := o.read(r)
+	return s.UserID, err
+}
+
 // Session reads the request's session: active, not idle too long, within
 // its absolute limit, for an account that is still active. Using it keeps
 // it from going idle.
 func (o *Manager) Session(r *http.Request) (Session, bool) {
+	s, err := o.read(r)
+	return s, err == nil && s.UserID != ""
+}
+
+func (o *Manager) read(r *http.Request) (Session, error) {
 	o.defaults()
 	c, err := r.Cookie(Cookie)
 	if err != nil || len(c.Value) < 40 || len(c.Value) > 64 {
-		return Session{}, false
+		return Session{}, nil
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
@@ -125,16 +139,19 @@ func (o *Manager) Session(r *http.Request) (Session, bool) {
 		touched AS (UPDATE web_session w SET last_seen = now() FROM s
 			WHERE w.token_hash = s.token_hash AND s.last_seen < now() - interval '30 seconds')
 		SELECT user_id::text, auth_time, issuer, subject FROM s`, s.hash, o.Idle.Seconds(), o.Client).Scan(&s.UserID, &s.AuthTime, &issuer, &subject)
-	if err != nil {
-		if !errors.Is(err, pgx.ErrNoRows) {
-			o.Log.Error("session read failed", "error", err)
-		}
-		return Session{}, false
+	active := false
+	if err == nil {
+		active, err = o.Accounts.Active(ctx, s.UserID, issuer, subject)
 	}
-	if active, err := o.Accounts.Active(ctx, s.UserID, issuer, subject); err != nil || !active {
-		return Session{}, false
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, nil
+	} else if err != nil {
+		o.Log.Error("session read failed", "error", err)
+		return Session{}, err
+	} else if !active {
+		return Session{}, nil
 	}
-	return s, true
+	return s, nil
 }
 
 // Fresh reports whether the user proved who they are within StepUp, as
@@ -160,12 +177,18 @@ func (o *Manager) Routes(mux *http.ServeMux, apiBase string) {
 	mux.HandleFunc("GET "+apiBase+"/auth/signin", o.handleSignIn)
 	mux.HandleFunc("GET "+apiBase+"/auth/callback", o.handleCallback)
 	mux.HandleFunc("POST "+apiBase+"/auth/signout", o.handleSignOut)
+	mux.HandleFunc("GET "+apiBase+"/auth/session", o.handleSession)
+	mux.HandleFunc("POST "+apiBase+"/auth/session", o.handleExtend)
 }
 
 // safeReturn keeps the return address inside the workspace.
 func (o *Manager) safeReturn(s string) string {
 	home := o.Base + "/"
-	if s == "" || !strings.HasPrefix(s, home) || strings.Contains(s, "//") || strings.ContainsAny(s, "\\\r\n") {
+	u, err := url.Parse(s)
+	if err != nil || !strings.HasPrefix(s, home) || strings.Contains(s, "//") || strings.Contains(s, `\`) || strings.ContainsFunc(s, unicode.IsControl) {
+		return home // a browser drops a tab, which can leave the "//" of another site
+	}
+	if !strings.HasPrefix(path.Clean(u.Path)+"/", home) { // "..", plain or as %2e%2e
 		return home
 	}
 	return s
@@ -180,8 +203,11 @@ func (o *Manager) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	l := oidc.NewLogin()
 	var stepUp *string
 	if r.URL.Query().Get("stepUp") == "1" {
-		s, ok := o.Session(r)
-		if !ok {
+		s, err := o.read(r)
+		if err != nil {
+			authPage(w, r, http.StatusServiceUnavailable, "unavailable")
+			return
+		} else if s.UserID == "" {
 			authPage(w, r, http.StatusUnauthorized, "expired")
 			return
 		}
@@ -224,8 +250,12 @@ func (o *Manager) handleCallback(w http.ResponseWriter, r *http.Request) {
 	var stepUp *string
 	err = o.Queue.Pool.QueryRow(ctx, `DELETE FROM oidc_signin WHERE state_hash = $1 AND expires_at > now() RETURNING nonce, verifier, return_to, step_up`,
 		tokenHash(state)).Scan(&l.Nonce, &l.Verifier, &returnTo, &stepUp)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		authPage(w, r, http.StatusBadRequest, "failed")
+		return
+	} else if err != nil {
+		o.Log.Error("sign-in not read", "error", err)
+		authPage(w, r, http.StatusServiceUnavailable, "unavailable")
 		return
 	}
 	if q.Get("error") != "" || q.Get("code") == "" {
@@ -258,7 +288,12 @@ func (o *Manager) handleCallback(w http.ResponseWriter, r *http.Request) {
 		h, _ := hex.DecodeString(*stepUp)
 		tag, err := o.Queue.Pool.Exec(ctx, `UPDATE web_session SET auth_time = $3, assurance = $4, last_seen = now()
 			WHERE token_hash = $1 AND user_id::text = $2 AND ended_at IS NULL AND now() < expires_at`, h, userID, authTime, claims.Assurance())
-		if err != nil || tag.RowsAffected() != 1 {
+		if err != nil {
+			o.Log.Error("session not proved again", "error", err)
+			authPage(w, r, http.StatusServiceUnavailable, "unavailable")
+			return
+		}
+		if tag.RowsAffected() != 1 {
 			authPage(w, r, http.StatusForbidden, "failed") // someone else signed in at the provider
 			return
 		}
@@ -304,6 +339,56 @@ func (o *Manager) handleSignOut(w http.ResponseWriter, r *http.Request) {
 	}
 	o.cookie(w, Cookie, "", o.Base+"/", -1)
 	writeJSON(w, http.StatusOK, map[string]string{"signedOut": "true", "endSession": o.Provider.Metadata().EndSession})
+}
+
+// remaining is when a session ends if no request uses it, in seconds from
+// now, and whether using it would move that: near the absolute limit it
+// would not.
+type remaining struct {
+	EndsIn     int  `json:"endsIn"`
+	Extendable bool `json:"extendable"`
+}
+
+// handleSession says when the session ends, so that the page can warn the
+// user first (WCAG 2.2.1, ADR 0062). Unlike every other request, asking
+// does not keep the session from going idle.
+func (o *Manager) handleSession(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var out remaining
+	c, err := r.Cookie(Cookie)
+	if err == nil {
+		err = o.Queue.Pool.QueryRow(r.Context(), `SELECT floor(extract(epoch FROM least(last_seen + make_interval(secs => $2), expires_at) - now()))::int,
+				last_seen + make_interval(secs => $2) < expires_at FROM web_session
+			WHERE token_hash = $1 AND client = $3 AND ended_at IS NULL AND now() < expires_at AND last_seen > now() - make_interval(secs => $2)`,
+			tokenHash(c.Value), o.Idle.Seconds(), o.Client).Scan(&out.EndsIn, &out.Extendable)
+	}
+	if errors.Is(err, http.ErrNoCookie) || errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "Sign in to continue.", "signIn": o.apiBase + "/auth/signin", "stepUp": false})
+		return
+	} else if err != nil {
+		o.Log.Error("session read failed", "error", err)
+		fail(w, http.StatusServiceUnavailable, "The session could not be read. Try again.")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// handleExtend is the user's answer to that warning: they are still here.
+// It moves the idle limit, never the absolute one.
+func (o *Manager) handleExtend(w http.ResponseWriter, r *http.Request) {
+	s, err := o.read(r)
+	if err != nil {
+		fail(w, http.StatusServiceUnavailable, "The session could not be extended. Try again.")
+		return
+	}
+	if s.UserID != "" {
+		if _, err := o.Queue.Pool.Exec(r.Context(), `UPDATE web_session SET last_seen = now() WHERE token_hash = $1 AND ended_at IS NULL`, s.hash); err != nil {
+			o.Log.Error("session not extended", "error", err)
+			fail(w, http.StatusServiceUnavailable, "The session could not be extended. Try again.")
+			return
+		}
+	}
+	o.handleSession(w, r)
 }
 
 // authMessages are the sign-in pages' words, in English and Spanish.

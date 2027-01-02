@@ -42,6 +42,9 @@ var Messages = map[string]string{
 	"caseNo":        "Case number",
 	"edition":       "Form {code}, edition {edition}, revised {revised}",
 	"required":      "required",
+	"requiredNote":  "An asterisk (*) marks an answer the court requires.",
+	"optionOn":      "{option}: selected",
+	"optionOff":     "{option}: not selected",
 	"signed":        "Signed electronically by {name} on {date} at {time}.",
 }
 
@@ -71,7 +74,9 @@ type op struct {
 	class      string
 	field      *Field
 	option     *Option
-	lines      []string // a filed value, already wrapped
+	lines      []string // text or a filed value, already wrapped
+	lh         float64  // line height of a wrapped text
+	level      int      // heading level; 0 for text that is not a heading
 	part       int      // which part of a split textarea (0 = first)
 }
 
@@ -113,6 +118,17 @@ func (l *layout) signature() {
 	lines := wrap(fill(msg, map[string]string{"name": s.Name, "date": s.Date, "time": s.Time}), sizeSmall, false, contentW-20)
 	h := 30 + float64(len(lines))*12
 	l.y += 10
+	if label := StampLabels[s.Stamp]; label != "" {
+		// The ruling, boxed above the signature and on the same page.
+		if t := l.msgs["stamp_"+s.Stamp]; t != "" {
+			label = t
+		}
+		l.need(h + 40)
+		w := 40 + float64(len([]rune(label)))*12
+		l.add(op{kind: opRect, x: margin, y: l.y, w: w, h: 30, class: "frame"})
+		l.text(margin+w/2, l.y+21, strings.ToUpper(label), 16, true, "middle", "value")
+		l.y += 40
+	}
 	l.need(h)
 	l.add(op{kind: opRect, x: margin, y: l.y, w: contentW, h: h, class: "frame"})
 	l.text(margin+10, l.y+20, "/s/ "+s.Name, sizeValue+2, true, "start", "value")
@@ -142,12 +158,15 @@ func (l *layout) text(x, y float64, s string, size float64, bold bool, anchor, c
 	l.add(op{kind: opText, x: x, y: y, text: s, size: size, bold: bold, anchor: anchor, class: class})
 }
 
-// paragraph wraps s at the content width and returns its height.
+// paragraph draws s wrapped at width w and moves l.y past it. The lines on
+// one page are one text element, so a screen reader reads them as one.
 func (l *layout) paragraph(x, w float64, s string, size, lh float64, class string) {
-	for _, line := range wrap(s, size, false, w) {
+	for lines := wrap(s, size, false, w); len(lines) > 0; {
 		l.need(lh)
-		l.text(x, l.y+size, line, size, false, "start", class)
-		l.y += lh
+		n := min(len(lines), max(1, int((bottomY-l.y)/lh)))
+		l.add(op{kind: opText, x: x, y: l.y + size, lines: lines[:n], lh: lh, size: size, anchor: "start", class: class})
+		l.y += float64(n) * lh
+		lines = lines[n:]
 	}
 }
 
@@ -159,10 +178,9 @@ func (l *layout) run() {
 	l.y += 26
 	l.caption()
 	l.y += 14
-	for _, line := range wrap(f.Title, sizeTitle, true, contentW-40) {
-		l.text(PageW/2, l.y+sizeTitle, line, sizeTitle, true, "middle", "title")
-		l.y += sizeTitle + 4
-	}
+	title := wrap(f.Title, sizeTitle, true, contentW-40)
+	l.add(op{kind: opText, x: PageW / 2, y: l.y + sizeTitle, lines: title, lh: sizeTitle + 4, size: sizeTitle, bold: true, anchor: "middle", class: "title", level: 1})
+	l.y += float64(len(title)) * (sizeTitle + 4)
 	l.y += 6
 	if f.Intro != "" {
 		l.paragraph(margin, contentW, f.Intro, sizeBody, lineBody, "body")
@@ -180,11 +198,17 @@ func (l *layout) run() {
 		p.ops = append(p.ops,
 			op{kind: opText, x: margin, y: 30, text: ed, size: sizeSmall, anchor: "start", class: "meta"},
 			op{kind: opLine, x: margin, y: bottomY + 10, w: contentW, class: "rule"},
-			op{kind: opText, x: margin, y: bottomY + 24, text: clip(f.Notice, sizeSmall, false, contentW-90), size: sizeSmall, anchor: "start", class: "meta"},
+			op{kind: opText, x: margin, y: bottomY + 24, lines: l.noticeLines(), lh: smallLine, size: sizeSmall, anchor: "start", class: "meta"},
 			op{kind: opText, x: PageW - margin, y: bottomY + 24, text: fill(l.msgs["page"], map[string]string{"n": strconv.Itoa(i + 1), "m": strconv.Itoa(n)}), size: sizeSmall, anchor: "end", class: "meta"},
 		)
 	}
 }
+
+// smallLine is the line height of wrapped small print.
+const smallLine = 9.0
+
+// noticeLines are the footer notice, clear of the page number at its right.
+func (l *layout) noticeLines() []string { return wrap(l.f.Notice, sizeSmall, false, contentW-90) }
 
 // caption draws the boxed caption: parties on the left, case number on the right.
 func (l *layout) caption() {
@@ -196,10 +220,9 @@ func (l *layout) caption() {
 	y := top + 8
 	switch c.Style {
 	case "matter":
-		for _, line := range wrap(c.Matter, sizeBody, false, lw) {
-			l.text(lx, y+sizeBody, line, sizeBody, false, "start", "body")
-			y += lineBody
-		}
+		matter := wrap(c.Matter, sizeBody, false, lw)
+		l.add(op{kind: opText, x: lx, y: y + sizeBody, lines: matter, lh: lineBody, size: sizeBody, anchor: "start", class: "body"})
+		y += float64(len(matter)) * lineBody
 		y += 4
 		y += l.fieldAt(lx, y, lw, &c.Parties[0])
 	case "versus":
@@ -208,17 +231,22 @@ func (l *layout) caption() {
 		y += lineBody + 6
 		y += l.fieldAt(lx, y, lw, &c.Parties[1])
 	}
+	ry := top + 8 + l.fieldAt(rx, top+8, rw, l.caseNumber())
+	bottom := max(y, ry) + 4
+	l.add(op{kind: opRect, x: margin, y: top, w: contentW, h: bottom - top, class: "frame"})
+	l.add(op{kind: opLine, x: margin + leftW, y: top, h: bottom - top, class: "rule"})
+	l.y = bottom
+}
+
+// caseNumber is the caption's case number field, in the form's language.
+func (l *layout) caseNumber() *Field {
 	cn := l.f.caseNumberField()
 	cn.Label = l.msgs["caseNo"]
 	cn.Help = l.msgs["caseHelpFiler"]
 	if cn.CourtUse {
 		cn.Help = l.msgs["caseHelpCourt"]
 	}
-	ry := top + 8 + l.fieldAt(rx, top+8, rw, cn)
-	bottom := max(y, ry) + 4
-	l.add(op{kind: opRect, x: margin, y: top, w: contentW, h: bottom - top, class: "frame"})
-	l.add(op{kind: opLine, x: margin + leftW, y: top, h: bottom - top, class: "rule"})
-	l.y = bottom
+	return cn
 }
 
 func (l *layout) section(n int, s Section) {
@@ -228,7 +256,7 @@ func (l *layout) section(n int, s Section) {
 		first = l.fieldHeight(&s.Fields[0], contentW)
 	}
 	l.need(sizeHead + 8 + min(first, 120))
-	l.text(margin, l.y+sizeHead, head, sizeHead, true, "start", "heading")
+	l.add(op{kind: opText, x: margin, y: l.y + sizeHead, text: head, size: sizeHead, bold: true, anchor: "start", class: "heading", level: 2})
 	l.y += sizeHead + 7
 	for _, t := range s.Text {
 		l.paragraph(margin, contentW, t, sizeBody, lineBody, "body")
@@ -331,11 +359,11 @@ func (l *layout) fieldHeight(fd *Field, w float64) float64 {
 func (l *layout) bodyHeight(fd *Field, w float64) float64 {
 	hint := 0.0
 	if fd.Hint != "" && !l.courtBox(fd) {
-		hint = 10
+		hint = hintHeight(fd, w)
 	}
 	switch {
 	case l.courtBox(fd):
-		return 34
+		return courtHeight(l.courtLines(fd, w)) + 4
 	case fd.Type == "textarea":
 		lines := l.areaLines(fd, w)
 		return 11 + float64(len(lines))*lineArea + 6 + hint
@@ -383,8 +411,10 @@ func (l *layout) fieldAt(x, y, w float64, fd *Field) float64 {
 		defer l.add(op{kind: opHelp, x: x + w - fieldHelpSize, y: y, field: fd})
 	}
 	if l.courtBox(fd) {
-		l.add(op{kind: opCourt, x: x, y: y, w: w, h: 30, field: fd, text: clip(l.msgs["courtUse"]+": "+fd.Label, sizeSmall, false, labelW-10)})
-		return 34
+		lines := l.courtLines(fd, w)
+		h := courtHeight(lines)
+		l.add(op{kind: opCourt, x: x, y: y, w: w, h: h, field: fd, lines: lines, lh: smallLine})
+		return h + 4
 	}
 	if fd.Type == "check" {
 		l.add(op{kind: opOption, x: x, y: y + 2, w: labelW, h: optionH, field: fd, text: fd.Label})
@@ -455,9 +485,22 @@ func (l *layout) hint(x, y, w float64, fd *Field) float64 {
 	if fd.Hint == "" {
 		return 0
 	}
-	l.add(op{kind: opText, x: x, y: y + 7, text: clip(fd.Hint, sizeSmall, false, w), size: sizeSmall, anchor: "start", class: "hint", field: fd})
-	return 10
+	l.add(op{kind: opText, x: x, y: y + 7, lines: wrap(fd.Hint, sizeSmall, false, w), lh: smallLine, size: sizeSmall, anchor: "start", class: "hint", field: fd})
+	return hintHeight(fd, w)
 }
+
+// hintHeight is the height of a field's hint at width w.
+func hintHeight(fd *Field, w float64) float64 {
+	return 1 + float64(len(wrap(fd.Hint, sizeSmall, false, w)))*smallLine
+}
+
+// courtLines name an empty court-use box; courtHeight is the box's height,
+// which leaves the court room to write.
+func (l *layout) courtLines(fd *Field, w float64) []string {
+	return wrap(l.msgs["courtUse"]+": "+fd.Label, sizeSmall, false, l.labelWidth(fd, w)-10)
+}
+
+func courtHeight(lines []string) float64 { return 30 + float64(max(0, len(lines)-2))*smallLine }
 
 // options places a choice or checks field's options, flowing left to right,
 // and returns the width used and the height.
@@ -518,8 +561,9 @@ func formatMoney(t string) string {
 
 // fill replaces {name} slots in a message.
 func fill(msg string, args map[string]string) string {
+	pairs := make([]string, 0, 2*len(args))
 	for k, v := range args {
-		msg = strings.ReplaceAll(msg, "{"+k+"}", v)
+		pairs = append(pairs, "{"+k+"}", v)
 	}
-	return msg
+	return strings.NewReplacer(pairs...).Replace(msg) // once: a name such as "{date}" stays a name
 }

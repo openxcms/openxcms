@@ -72,7 +72,7 @@ func TestDataContract(t *testing.T) {
 	if err = yaml.Unmarshal(b, &api); err != nil {
 		t.Fatal(err)
 	}
-	if len(api["paths"].(map[string]any)) != 8 {
+	if len(api["paths"].(map[string]any)) != 9 {
 		t.Fatal("missing route")
 	}
 	ref := regexp.MustCompile("ui-spec.v1.schema.json#(/[^']+)").FindSubmatch(b)

@@ -1,0 +1,11 @@
+
+/* The warning before a session ends (internal/webclient/session.js). */
+.session-dialog { width: min(28rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); margin: auto; padding: 1.25rem; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font-size: 1rem; line-height: 1.5; }
+.session-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.session-dialog.ended::backdrop { background: var(--card); }
+.session-dialog h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+.session-dialog p { margin: 0 0 1rem; }
+.session-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.session-buttons button { min-height: 2.25rem; padding: .4rem 1rem; border: 1px solid var(--text); border-radius: 6px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.session-buttons button.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.session-buttons button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -149,3 +149,44 @@ func TestRejects(t *testing.T) {
 		}
 	}
 }
+
+// A portal without a name, a state, or a clock it can tell is refused with
+// the reason, before a page is made of it.
+func TestLoadNamesWhatIsMissing(t *testing.T) {
+	base := map[string]string{"portalSpec": "1", "state": "Ribera Ñ", "title": "Portal 公開", "timeZone": "America/Los_Angeles"}
+	for field, values := range map[string]map[string]string{
+		"state and title": {"state": `""`, "title": "''"},
+		"timeZone":        {"timeZone": "América/Los_Ángeles"},
+		"portalSpec":      {"portalSpec": "2"},
+		"searchTypes":     {},
+	} {
+		for key, value := range values {
+			check(t, base, key, value, field)
+		}
+		if len(values) == 0 {
+			check(t, base, "", "", field)
+		}
+	}
+	check(t, base, "timeZone", `""`, "timeZone is required")
+	check(t, base, "señal", "1", "señal")
+}
+
+func check(t *testing.T, base map[string]string, key, value, want string) {
+	t.Helper()
+	var b strings.Builder
+	for k, v := range base {
+		if k != key {
+			b.WriteString(k + ": " + v + "\n")
+		}
+	}
+	if key != "" {
+		b.WriteString(key + ": " + value + "\n")
+	}
+	file := filepath.Join(t.TempDir(), "portal.yaml")
+	if err := os.WriteFile(file, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(file); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("%s: %s gives %v, want %q", key, value, err, want)
+	}
+}

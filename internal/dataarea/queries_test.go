@@ -9,7 +9,7 @@ import (
 
 // Every report whose records are in the database starts from a full query.
 func TestReportQueriesCoverTheReports(t *testing.T) {
-	queries, err := reportQueries()
+	queries, err := ReportQueries()
 	if err != nil {
 		t.Fatal(err)
 	}

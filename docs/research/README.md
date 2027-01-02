@@ -16,6 +16,14 @@ The [NCSC guardianship monitoring review](guardianship-monitoring.md) maps the J
 
 The [survey of court case management systems](court-systems-survey.md) lists systems and documentation from the United States, other countries, and international courts, each with its source, the date found, and a suggested priority. It also proposes candidate requirements.
 
+The [survey of attorney office systems](attorney-office-systems.md) covers what prosecutors, defenders, and firms run their own offices on, starting from Tyler's Enterprise Attorney Manager.
+
+The [survey of judges' tools](judge-tools.md) covers what judges use on the bench and in chambers, starting from Tyler's Judge Edition.
+
+The [survey of supervision systems](supervision-systems.md) covers probation, parole, pretrial services, diversion, and specialty courts, starting from Tyler's Enterprise Supervision.
+
+The [review of user interface examples](ui-examples.md) describes the screens of court systems for each type of case.
+
 The [NODS follow-up](nods.md) compares case-level and aggregate reporting and proposes pilot checks. The [probate worksheet](nods-probate.json) groups NCSC item numbers by the court records that could supply them.
 
 ## Reading the evidence

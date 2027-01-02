@@ -45,6 +45,7 @@ type Form struct {
 	// that must balance. The server refuses a filing that breaks one.
 	Checks            []Check `yaml:"checks,omitempty" json:"checks,omitempty"`
 	requireCaseNumber bool    // packet requires the filer to identify an existing case
+	filerKey          string  // the shared key of the name of the person filing the packet
 }
 
 // Check is a rule across a form's money answers: the sum of Add minus the
@@ -165,7 +166,10 @@ type WaiverFields struct {
 type OrderEntry struct {
 	Waiver *WaiverFields `yaml:"waiver,omitempty" json:"waiver,omitempty"`
 	Event  string        `yaml:"event" json:"event"`
-	Fields []OrderField  `yaml:"fields,omitempty" json:"fields,omitempty"`
+	// Stamps are the rulings the judicial officer may stamp on the order when
+	// signing it, where the court's rules allow a stamp (packetSpec 9).
+	Stamps []string     `yaml:"stamps,omitempty" json:"stamps,omitempty"`
+	Fields []OrderField `yaml:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // OrderField is one input field of the entering event: an answer on the
@@ -338,6 +342,9 @@ var Practices = []string{"guardianship_conservatorship", "probate", "family", "c
 func (p *Packet) filingForm(source *Form) *Form {
 	f := *source
 	f.requireCaseNumber = p.ExistingCase
+	if p.Order == nil {
+		f.filerKey = p.Filer
+	}
 	return &f
 }
 

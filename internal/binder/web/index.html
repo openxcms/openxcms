@@ -1093,15 +1093,22 @@
   }
   function setFrameColumns(frame, columns) {
     frame.querySelector('.tiles').style.gridTemplateColumns = `repeat(${columns}, var(--tile-size))`;
+    // A collapsed tile (styles.css) spans two columns where they pair up, so
+    // more of its title shows.
+    frame.classList.toggle('has-pairs', columns % 2 === 0);
+  }
+  // One tile column in pixels, without its gap. A collapsed tile may span two.
+  function columnWidth(grid) {
+    return parseFloat(getComputedStyle(grid).gridTemplateColumns) || 12 * remPixels();
   }
   function remPixels() {
     return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   }
   // The grid's units in pixels, from a tile actually on the page.
   function gridUnit() {
-    const tile = groups.querySelector('.tile'), grid = groups.querySelector('.tiles');
+    const grid = groups.querySelector('.tiles');
     const gap = grid ? parseFloat(getComputedStyle(grid).columnGap) || 0 : 0;
-    const slot = (tile ? tile.offsetWidth : 12 * remPixels()) + gap;
+    const slot = (grid ? columnWidth(grid) : 12 * remPixels()) + gap;
     return [slot / 4, slot / 8];
   }
   // A frame's footprint in units, its gap to the next group included.
@@ -1195,8 +1202,19 @@
     }
   }
 
+  // On a narrow page a group shows fewer columns than it was given, down to
+  // the two a phone has room for. What it was given is kept.
+  function fitColumns(frame) {
+    if (frame.classList.contains('is-open')) return;
+    const grid = frame.querySelector('.tiles');
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const free = groups.clientWidth - (frame.offsetWidth - grid.offsetWidth);
+    const room = Math.max(2, Math.floor((free + gap) / (columnWidth(grid) + gap)));
+    setFrameColumns(frame, Math.min(groupColumns(frameGroups.get(frame)), Number(frame.dataset.count), room));
+  }
   function arrangeGroups() {
     const frames = [...groups.querySelectorAll(':scope > .frame')];
+    frames.forEach(fitColumns);
     if (!groupsMovable() || !frames.length) {
       groups.classList.remove('is-arranged');
       groups.style.height = '';
@@ -1302,9 +1320,9 @@
     const most = Math.max(1, group.tiles.length);
     let shown = groupColumns(group);
     frameGesture(event, frame, 'is-resizing', (moveEvent, start) => {
-      const tile = frame.querySelector('.tile'), grid = frame.querySelector('.tiles');
+      const grid = frame.querySelector('.tiles');
       const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-      const slot = tile.offsetWidth + gap;
+      const slot = columnWidth(grid) + gap;
       const left = grid.getBoundingClientRect().left;
       // As many tiles as the pointer reaches past, by more than half a tile.
       let columns = Math.round((moveEvent.clientX - left + gap) / slot);
@@ -1355,7 +1373,7 @@
       article.addEventListener('click', () => selectGroup(group, tile));
       tileButtons.push({ button: article, group, tile });
     }
-    article.setAttribute('aria-label', tile.title);
+    article.dataset.title = tile.title; // its name is all the text it shows
     const label = createElement('div', 'label');
     const icon = document.createElementNS(svgNamespace, 'svg');
     icon.setAttribute('class', 'tile-icon');
@@ -1373,12 +1391,13 @@
 
     label.append(
       createElement('strong', '', tile.title),
+      ' ',
       icon,
       createElement('small', '', tile.description)
     );
-    // A description shows at most three lines (styles.css); the whole of it
-    // is the tile's tooltip.
-    if (tile.description) article.title = tile.description;
+    // A description shows at most three lines, and a collapsed tile only its
+    // title on one line (styles.css); the whole of both is the tooltip.
+    article.title = [tile.title, tile.description].filter(Boolean).join(' · ');
     article.append(label);
     return article;
   }

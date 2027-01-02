@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"openxcms/internal/access"
 	"slices"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 
 	"openxcms/internal/olap"
 	"openxcms/internal/reports"
-	"openxcms/ui/roles"
 )
 
 // Reports (ADR 0042): each report is computed by internal/reports from the
@@ -54,7 +54,12 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		s.readFailed(w, err)
 		return
 	}
-	if !roles.AllowsView(v.Roles, "reports") && (v.staff() || s.cfg.Fallback == nil) {
+	held, err := access.Resolve(ctx, s.cfg.Replica.Pool, v.Roles)
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
+	if !held.Role.AllowsView("reports") && (v.staff() || s.cfg.Fallback == nil) {
 		fail(w, http.StatusForbidden, "reports are for court staff")
 		return
 	}

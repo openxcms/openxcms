@@ -221,6 +221,89 @@ func TestArchivalRequirements(t *testing.T) {
 	}
 }
 
+// The archival copy is tagged: every piece of content is an artifact or in
+// the structure tree, headings are headings, and each option says in words
+// whether it was selected.
+func TestTaggedForAssistiveTechnology(t *testing.T) {
+	f := fonts(t)
+	lib, err := forms.Load("../../definitions/forms")
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := lib.Forms["GC-ORDER"]
+	svg, pages := forms.RenderDocument(form, map[string]forms.Value{
+		"respondent_name":  {Text: "Marisol Ortega-Vance"},
+		"retained_rights":  {Text: strings.Repeat("The respondent keeps the right to vote. ", 80)},
+		"appointment_type": {List: []string{"conservator_estate"}},
+	}, nil)
+	data, err := pdfa.FromSVG([]byte(svg), f, pdfa.Meta{Created: created})
+	if err != nil {
+		t.Fatal(err)
+	}
+	objs := parse(t, data)
+	count := map[string]int{}
+	var catalog, all string
+	marks, contents := 0, 0
+	for _, o := range objs {
+		all += o.dict + "\n"
+		if strings.Contains(o.dict, "/Type /Catalog") {
+			catalog = o.dict
+		}
+		if m := regexp.MustCompile(`/Type /StructElem /S /(\w+)`).FindStringSubmatch(o.dict); m != nil {
+			count[m[1]]++
+		}
+		if !bytes.Contains(o.stream, []byte(" Tj ET")) {
+			continue
+		}
+		contents++
+		// Marked content never nests, and nothing is drawn outside it.
+		open := false
+		for i, line := range strings.Split(strings.TrimSpace(string(o.stream)), "\n") {
+			switch {
+			case strings.HasSuffix(line, " BDC") || strings.HasSuffix(line, " BMC"):
+				if open {
+					t.Fatalf("line %d: nested marked content", i)
+				}
+				open = true
+				if strings.Contains(line, "/MCID") {
+					marks++
+				}
+			case line == "EMC":
+				if !open {
+					t.Fatalf("line %d: EMC without marked content", i)
+				}
+				open = false
+			case !open && i > 0:
+				t.Fatalf("line %d draws outside the tags: %s", i, line)
+			}
+		}
+		if open {
+			t.Fatal("marked content is not closed")
+		}
+	}
+	if contents != pages {
+		t.Errorf("%d content streams for %d pages", contents, pages)
+	}
+	if !strings.Contains(catalog, "/MarkInfo << /Marked true >>") || !strings.Contains(catalog, "/StructTreeRoot") || !strings.Contains(catalog, "/Lang ") {
+		t.Errorf("the catalog does not declare a tagged file: %s", catalog)
+	}
+	options := 0
+	for _, fd := range form.AllFields() {
+		if options += len(fd.Options); fd.Type == "check" {
+			options++
+		}
+	}
+	if count["Document"] != 1 || count["H1"] != 1 || count["H2"] != len(form.Sections) || count["P"] == 0 || count["Figure"] != options {
+		t.Errorf("structure %v, want 1 H1, %d H2, %d Figure", count, len(form.Sections), options)
+	}
+	if n := count["H1"] + count["H2"] + count["P"] + count["Figure"]; n != marks {
+		t.Errorf("%d structure elements for %d marks", n, marks)
+	}
+	if n := strings.Count(all, "/Alt <FEFF"); n != options {
+		t.Errorf("%d text alternatives for %d options", n, options)
+	}
+}
+
 func TestRefusesWhatItCannotDraw(t *testing.T) {
 	f := fonts(t)
 	for name, svg := range map[string]string{

@@ -184,3 +184,33 @@ func TestPortalAdvancedSearch(t *testing.T) {
 	run(t, ctx, chromedp.Navigate(base+"/workspace/portal/advanced/?type=po&q="+data.ProtectiveOrders[0].Number))
 	eventually(t, ctx, "order found", `document.querySelector('main tbody tr td') && document.querySelector('main tbody tr td').textContent === '`+data.ProtectiveOrders[0].Number+`'`, 5*time.Second)
 }
+
+// A case with a hearing ahead leads with the next date and a calendar file.
+func TestPortalNextCourtDate(t *testing.T) {
+	base := site(t, true)
+	var c *devdata.PublicCase
+	var at time.Time
+	for _, x := range data.Public(devdata.DefaultPublicPolicy).Cases {
+		for _, h := range x.Hearings {
+			start, err := time.Parse(time.RFC3339, h.Start)
+			if err == nil && h.Status == "Scheduled" && start.After(time.Now().Add(time.Hour)) && (c == nil || x == c && start.Before(at)) {
+				c, at = x, start
+			}
+		}
+	}
+	if c == nil {
+		t.Skip("no public case with a hearing ahead")
+	}
+	ctx := browser(t, base, rosaID)
+	run(t, ctx, chromedp.Navigate(base+"/workspace/portal/?case="+c.ID))
+	eventually(t, ctx, "the next date", `!!document.querySelector('.next-date a[download="court-date.ics"]')`, 5*time.Second)
+	var ics string
+	run(t, ctx, chromedp.Evaluate(`decodeURIComponent(document.querySelector('.next-date a').href.split(',').slice(1).join(','))`, &ics))
+	for _, want := range []string{"BEGIN:VEVENT\r\n", "DTSTART:" + at.UTC().Format("20060102T150405Z") + "\r\n", c.Number, "END:VCALENDAR\r\n"} {
+		if !strings.Contains(ics, want) {
+			t.Errorf("calendar file lacks %q:\n%s", want, ics)
+		}
+	}
+	axeScan(t, ctx, "portal case with a next date", "body")
+	shot(t, ctx, "portal-next")
+}

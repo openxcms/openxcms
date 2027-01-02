@@ -29,11 +29,23 @@
     openMenu: null,
     bookmarks: new Set(), // "table/row" of each of the user's bookmarks (shell.bookmarks)
     flash: {}, // "view/pane" → { keys, old }: what to highlight when the pane redraws with new data
+    calendarMode: {}, // "view/pane" → week, month, or agenda
+    arranging: false, // the dashboard's tiles are being moved
     week: {}, // "view/pane" → first day (YYYY-MM-DD) a calendar pane shows; absent for the current week
     reportMode: {}, // report id → 'dashboard' or 'listing'
   };
   const REPORT_MODE_KEY = 'openxcms.reportMode';
   try { Object.assign(state.reportMode, JSON.parse(localStorage.getItem(REPORT_MODE_KEY) || '{}')); } catch (_) { /* storage blocked */ }
+
+  // Per table with a filter, "view/title": the text it is narrowed by and the
+  // record that was typed for, and whether the newest rows come first, which
+  // the browser remembers from record to record.
+  const TABLE_KEY = 'openxcms.newestFirst';
+  const CALENDAR_KEY = 'openxcms.calendar.';
+  const TILES_KEY = 'openxcms.tiles.';
+  state.table = {};
+  state.newest = {};
+  try { Object.assign(state.newest, JSON.parse(localStorage.getItem(TABLE_KEY) || '{}')); } catch (_) { /* storage blocked */ }
 
   // ---------------------------------------------------------------- helpers
   function el(tag, attrs, parent) {
@@ -66,6 +78,14 @@
   }
   // SVG elements have no .hidden property, so use the attribute.
   function show(n, on) { n.toggleAttribute('hidden', !on); }
+  // A narrow window, such as one zoomed to 200% or more, shows one pane at a
+  // time and scrolls as a page (ADR 0062). natui.css has the same query.
+  const narrowQuery = window.matchMedia('screen and (max-width: 959px), screen and (max-height: 419px)');
+  const narrow = () => narrowQuery.matches;
+  const viewW = () => document.documentElement.clientWidth;
+  // The overlay lies over the whole page when that scrolls, so what it holds
+  // is placed from the page's top and not the window's.
+  const pageY = () => (narrow() ? window.scrollY : 0);
   function width(t) { try { return t.getComputedTextLength(); } catch { return 0; } }
   // clip shortens a text element to maxW with an ellipsis, keeping the full text as a tooltip.
   function clip(t, maxW) {
@@ -78,28 +98,47 @@
       t.textContent = full.slice(0, mid) + '…';
       if (width(t) <= maxW) lo = mid; else hi = mid - 1;
     }
-    t.textContent = full.slice(0, lo).trimEnd() + '…';
+    // What is cut takes no room but stays in the text, so that the control
+    // still holds, and is copied and found by, the words it is named by.
+    const shown = full.slice(0, lo).trimEnd();
+    t.textContent = shown;
+    el('tspan', { 'font-size': 0 }, t).textContent = full.slice(shown.length);
+    el('tspan', { 'aria-hidden': 'true' }, t).textContent = '…';
+    t._full = full;
     el('title', null, t).textContent = full;
+  }
+  // nameByText names a control by all the text drawn in it, in order, and
+  // then by what only a picture or its place shows (WCAG 2.5.3: a user who
+  // speaks the words they see reaches it). Its texts are set apart by spaces.
+  function nameByText(g, ...more) {
+    const texts = [...g.querySelectorAll('text')].filter(t => !t.closest('[aria-hidden="true"]'));
+    texts.forEach(t => t.after(' '));
+    g.setAttribute('aria-label', texts.map(t => t._full ?? t.textContent).concat(more).map(s => s && s.trim()).filter(Boolean).join(', '));
   }
   // wrap draws text over several lines and returns the height used.
   function wrap(parent, x, y, value, maxW, lineH, cls) {
-    const t = text(parent, x, y, '', cls);
-    const words = String(value).split(/\s+/).filter(Boolean);
-    let line = [], lines = 0;
-    const probe = text(parent, -9999, -9999, '', cls);
-    const flush = () => {
-      const ts = el('tspan', { x, dy: lines === 0 ? 0 : lineH }, t);
-      ts.textContent = line.join(' ');
-      lines++; line = [];
-    };
-    for (const w of words) {
-      probe.textContent = line.concat(w).join(' ');
-      if (line.length && width(probe) > maxW) flush();
-      line.push(w);
-    }
-    if (line.length) flush();
-    probe.remove();
-    return Math.max(1, lines) * lineH;
+    return wrapped(parent, x, y, value, maxW, lineH, cls).height;
+  }
+  // wrapped also returns the text element. Lines end in a space, so that
+  // words do not run together when the text is read or copied.
+  function wrapped(parent, x, y, value, maxW, lineH, cls, attrs) {
+    const { lines, ends } = layoutLines(parent, value, maxW, cls);
+    const t = text(parent, x, y, '', cls, attrs);
+    lines.forEach((ln, i) => { el('tspan', { x, dy: i ? lineH : 0 }, t).textContent = ln + ends[i]; });
+    return { t, height: Math.max(1, lines.length) * lineH };
+  }
+  // heading marks drawn text as a heading of the given level.
+  function heading(t, level) {
+    t.setAttribute('role', 'heading');
+    t.setAttribute('aria-level', level);
+    return t;
+  }
+  // paneTitle draws a pane's title. Its heading is an HTML one beside the
+  // drawing, because a tree or listbox may not hold headings.
+  function paneTitle(svg, title, maxW) {
+    const h = svg.closest('.pane').querySelector('.pane-heading');
+    if (h.textContent !== title) h.textContent = title;
+    clip(text(svg, 16, 30, title, 'pane-title', { 'aria-hidden': 'true' }), maxW);
   }
 
   // ------------------------------------------------------------- formatting
@@ -257,11 +296,14 @@
         if (version !== form._optionsVersion) return;
         setFilterOptions(form, options);
         form.dataset.optionsLoaded = 'true';
-      }).catch(() => { if (version === form._optionsVersion) toast(msg('loadFailed')); });
+      }).catch(() => { if (version === form._optionsVersion) toast(msg('loadFailed'), true); });
     }
     if (pane.compose) switchDraft(paneEl(viewId, pane.id).querySelector('.compose-input'), recordPath);
     let path = recordPath;
-    if (path && pane.type === 'calendar' && state.week[key]) path += '?week=' + state.week[key];
+    if (path && pane.type === 'calendar') { // a month is asked for by any day in it
+      if (calendarMode(key) === 'month') path += '?month=' + (state.week[key] || 'now');
+      else if (state.week[key]) path += '?week=' + state.week[key];
+    }
     const slice = pane.history && state.asOf[viewId];
     if (path && slice) path += (path.includes('?') ? '&' : '?') + 'asOf=' + encodeURIComponent(slice.at);
     if (!path) { state.data[key] = { empty: true }; drawPane(viewId, idx); return; }
@@ -284,6 +326,7 @@
       return;
     }
     state.data[key] = result;
+    if (pane.type === 'detail' || pane.type === 'list') updateEnablement();
     // The selected row keeps its place but takes the reloaded values, so
     // commands enabled by a row field (such as a status) follow live updates.
     const cur = (state.sel[viewId] || {})[pane.id];
@@ -310,13 +353,19 @@
   function drawPane(viewId, idx) {
     if (state.view !== viewId) return;
     const pane = viewOf(viewId).panes[idx];
+    if (narrow() && idx !== currentStep(viewId)) { // not on screen: drawn when it is
+      subscribeShown(viewId, pane, state.data[viewId + '/' + pane.id] || {});
+      return;
+    }
     const host = paneEl(viewId, pane.id);
     const scroller = host.querySelector('.pane-scroll') || host;
     const svg = host.querySelector('svg');
     const focusedId = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    const focusedAt = focusedId && document.activeElement.tagName === 'INPUT' ? document.activeElement.selectionStart : null;
     svg.replaceChildren();
     const W = scroller.clientWidth;
     const d = state.data[viewId + '/' + pane.id] || {};
+    const barH = pane.sectionBar ? drawSectionBar(viewId, scroller, svg, pane, d) : 0;
     let h;
     if (d.loading) h = message(svg, W, pane.type === 'detail' || pane.type === 'report' ? '' : msg('loading'));
     else if (d.error) h = message(svg, W, d.error);
@@ -327,12 +376,16 @@
     else if (pane.type === 'tiles') h = drawTiles(svg, W, viewId, pane, d.value || {});
     else if (pane.type === 'report') h = drawReport(svg, W, viewId, idx, pane, d.value || {});
     else h = drawDetail(svg, W, viewId, pane, d.value || {});
-    svg.setAttribute('height', Math.max(h, scroller.clientHeight));
+    svg.setAttribute('height', narrow() ? h : Math.max(h, scroller.clientHeight - barH));
     const chat = pane.sections && pane.sections[0] && pane.sections[0].type === 'thread';
-    if (chat && d.value) scroller.scrollTop = scroller.scrollHeight; // newest message in view
+    if (chat && d.value) { // newest message in view
+      if (narrow()) (host.querySelector('.compose:not([hidden])') || svg).scrollIntoView({ block: 'end' });
+      else scroller.scrollTop = scroller.scrollHeight;
+    }
     if (focusedId) {
       const again = svg.querySelector(`[data-id="${CSS.escape(focusedId)}"]`);
       if (again) again.focus({ preventScroll: true }); // redrawn in place: keep the scroll
+      if (again && focusedAt !== null) again.setSelectionRange(focusedAt, focusedAt);
     }
     if (d.value) {
       if (pane.type === 'list') flashRows(viewId, pane);
@@ -342,8 +395,8 @@
   }
 
   function message(svg, W, value) {
-    if (value) text(svg, W / 2, 96, value, 'empty', { 'text-anchor': 'middle' });
-    return 120;
+    if (!value) return 120;
+    return 90 + wrapped(svg, W / 2, 96, value, W - 32, 20, 'empty', { 'text-anchor': 'middle' }).height + 10;
   }
 
   function rowID(pane, item, index) {
@@ -358,7 +411,7 @@
   function drawNav(svg, W, viewId, idx, pane, items) {
     svg.setAttribute('role', 'tree');
     svg.setAttribute('aria-label', pane.label);
-    text(svg, 16, 30, pane.label, 'pane-title');
+    paneTitle(svg, pane.label, W - 32);
     const filtered = pane.filters && filterParams(paneEl(viewId, pane.id).querySelector('.list-filters')).size > 0;
     let y = 46, group = null;
     items.forEach((item, i) => {
@@ -380,7 +433,7 @@
       const showCount = count && (count !== '0' || filtered);
       const g = el('g', {
         class: 'nav-item', role: 'treeitem', tabindex: selected ? 0 : -1, 'data-id': id,
-        'aria-selected': selected, 'aria-label': showCount ? `${label}, ${count}` : label,
+        'aria-selected': selected,
         transform: `translate(0,${y})`,
       }, svg);
       el('rect', { class: 'hit', x: 8, y: 0, width: W - 16, height: 30, rx: 4 }, g);
@@ -393,11 +446,12 @@
         countW = width(c) + 12;
       }
       clip(t, W - 48 - 20 - countW);
-      g.addEventListener('click', () => select(viewId, idx, item, id, true));
+      nameByText(g);
+      g.addEventListener('click', () => { select(viewId, idx, item, id, true); openNext(viewId, idx); });
       y += 32;
     });
     if (!items.length) text(svg, 16, y + 20, pane.empty || '', 'empty');
-    roving(svg, '.nav-item', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true));
+    roving(svg, '.nav-item', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), false, () => openNext(viewId, idx));
     return y + 16;
   }
 
@@ -409,7 +463,7 @@
     const navSel = navPane && state.sel[viewId] && state.sel[viewId][navPane.id];
     const title = (navSel && navPane.item && bind(navPane.item.label, navSel)) || pane.label;
     svg.setAttribute('aria-label', title);
-    clip(text(svg, 16, 30, title, 'pane-title'), W - 32);
+    paneTitle(svg, title, W - 32);
     const lines = 1 + (row.secondary ? 1 : 0) + (row.preview ? 1 : 0);
     const rowH = 18 + lines * 19;
     let y = 44, group = null;
@@ -440,7 +494,6 @@
       const g = el('g', {
         class: 'row' + (bold ? ' bold' : ''), role: 'option', tabindex: selected ? 0 : -1,
         'data-id': id, 'aria-selected': selected, transform: `translate(0,${y})`,
-        'aria-label': [primary, secondary, meta, ...flags.map(f => f.label)].filter(Boolean).join(', '),
       }, svg);
       el('rect', { class: 'bg', x: 0, y: 0, width: W, height: rowH }, g);
       el('rect', { class: 'bar', x: 0, y: 6, width: 3, height: rowH - 12, rx: 1.5 }, g);
@@ -476,10 +529,12 @@
         bx -= 6;
       });
       if (row.preview) { ly += 19; clip(text(g, 16, ly, preview, 'preview'), bx - 16 - 4); }
-      g.addEventListener('click', () => select(viewId, idx, item, id, true));
+      g.append(...g.querySelectorAll('.badge'), m); // read last
+      nameByText(g, ...flags.map(f => f.label));
+      g.addEventListener('click', () => { select(viewId, idx, item, id, true); openNext(viewId, idx); });
       y += rowH;
     });
-    roving(svg, '.row', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), true);
+    roving(svg, '.row', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), true, () => openNext(viewId, idx));
     return y + 24;
   }
 
@@ -491,37 +546,91 @@
     const items = (Array.isArray(value.items) ? value.items : []).slice()
       .sort((a, b) => new Date(get(a, g.start)) - new Date(get(b, g.start)));
     const week = /^\d{4}-\d{2}-\d{2}$/.test(value.week || '') ? value.week : null;
+    const mode = calendarMode(key), monthly = !!value.month;
     // The pane is a group: the week buttons, then the items as a listbox.
     svg.setAttribute('role', 'group');
-    const title = week ? msg('weekOf', { date: fmtDateOnly.format(new Date(week + 'T00:00:00Z')) }) : pane.label;
+    const title = monthly && week ? new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(week + 'T00:00:00Z')) : week ? msg('weekOf', { date: fmtDateOnly.format(new Date(week + 'T00:00:00Z')) }) : pane.label;
     svg.setAttribute('aria-label', pane.label + ', ' + title);
-    clip(text(svg, 16, 30, title, 'pane-title'), W - 200);
+    // Without room for the week's columns, its items are listed by day.
+    const narrowGrid = W < 52 + 72 * g.days + 12;
+    const agenda = narrowGrid || mode === 'agenda';
+    paneTitle(svg, title, W - 32);
+    const navY = 42;
+    // The pane is empty while it loads, so the button used gets the focus back.
+    const reload = async id => {
+      await loadPane(viewId, idx);
+      const on = document.activeElement;
+      if (!on || on === document.body) paneEl(viewId, pane.id).querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true });
+    };
     // Previous, this, and next week.
     const go = delta => {
       if (!week) return;
       const d = new Date(week + 'T00:00:00Z');
-      if (delta) d.setUTCDate(d.getUTCDate() + 7 * delta);
+      if (delta && monthly) d.setUTCMonth(d.getUTCMonth() + delta, 1);
+      else if (delta) d.setUTCDate(d.getUTCDate() + 7 * delta);
       state.week[key] = delta ? d.toISOString().slice(0, 10) : '';
       if (!delta) delete state.week[key];
-      loadPane(viewId, idx);
+      reload('cal-nav-' + delta);
     };
-    let bx = W - 12;
-    [[1, 'chevronRight', msg('nextWeek')], [0, null, msg('thisWeek')], [-1, 'chevronRight', msg('previousWeek')]].forEach(([delta, ic, label]) => {
+    // Week, month, or agenda: one choice, kept by this browser.
+    const modes = el('g', { role: 'radiogroup', 'aria-label': msg('calendarView') }, svg);
+    let mx = 12;
+    ['week', 'month', 'agenda'].forEach(m => {
+      const b = el('g', { class: 'cal-nav', role: 'radio', tabindex: m === mode ? 0 : -1, 'aria-checked': m === mode, 'data-id': 'cal-mode-' + m }, modes);
+      const r = el('rect', { x: mx, y: navY, height: 26, rx: 6 }, b);
+      const w = width(text(b, mx + 10, navY + 18, msg('calendar_' + m))) + 20;
+      r.setAttribute('width', w);
+      mx += w + 4;
+      const pick = to => {
+        try { localStorage.setItem(CALENDAR_KEY + key, to); } catch { /* storage unavailable */ }
+        state.calendarMode[key] = to;
+        delete state.week[key];
+        reload('cal-mode-' + to);
+      };
+      b.addEventListener('click', () => pick(m));
+      b.addEventListener('keydown', e => {
+        const all = ['week', 'month', 'agenda'], step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(m); }
+        else if (step) { e.preventDefault(); pick(all[(all.indexOf(m) + step + 3) % 3]); }
+      });
+    });
+    const roomy = W >= mx + 170;
+    const goY = roomy ? navY : navY + 32;
+    let bx = roomy ? W - 12 : 160;
+    [[1, 'chevronRight', msg(monthly ? 'nextMonth' : 'nextWeek')], [0, null, msg(monthly ? 'thisMonth' : 'thisWeek')], [-1, 'chevronRight', msg(monthly ? 'previousMonth' : 'previousWeek')]].forEach(([delta, ic, label]) => {
       const b = el('g', { class: 'cal-nav', role: 'button', tabindex: 0, 'aria-label': label, 'data-id': 'cal-nav-' + delta }, svg);
       const w = ic ? 28 : width(text(b, 0, 0, label)) + 20;
       if (!ic) b.replaceChildren();
       bx -= w;
-      el('rect', { x: bx, y: 12, width: w, height: 26, rx: 6 }, b);
+      el('rect', { x: bx, y: goY, width: w, height: 26, rx: 6 }, b);
       if (ic) {
-        const ig = el('g', { class: 'tone-neutral', transform: delta < 0 ? `rotate(180 ${bx + 14} 25)` : null }, b);
-        icon(ig, ic, bx + 6, 17, 16);
+        const ig = el('g', { class: 'tone-neutral', transform: delta < 0 ? `rotate(180 ${bx + 14} ${goY + 13})` : null }, b);
+        icon(ig, ic, bx + 6, goY + 5, 16);
         el('title', null, b).textContent = label;
-      } else text(b, bx + 10, 30, label);
+      } else text(b, bx + 10, goY + 18, label);
       bx -= 6;
       b.addEventListener('click', () => go(delta));
       b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(delta); } });
     });
-    const top = 52, gutter = 52, hourH = 52, headH = 28;
+    // A color for each kind of item, with its name in the key above.
+    const kinds = g.color ? [...new Set(items.map(it => String(get(it, g.color) ?? '')).filter(Boolean))].sort() : [];
+    const toneOf = it => g.color ? 'cal-c' + (Math.max(0, kinds.indexOf(String(get(it, g.color) ?? ''))) % 6) : null;
+    let kx = 12, ky = goY + 44;
+    if (kinds.length) {
+      const legend = el('g', { class: 'cal-key', role: 'group', 'aria-label': msg('colors') }, svg);
+      kinds.forEach((k, i) => {
+        const n = el('g', { class: 'cal-c' + (i % 6) }, legend);
+        const sw = el('rect', { class: 'cal-color', y: ky - 9, width: 10, height: 10, rx: 2 }, n), t = text(n, 0, ky, k, 'cal-kind');
+        const w = width(t) + 30;
+        if (kx > 12 && kx + w > W - 12) { kx = 12; ky += 18; }
+        sw.setAttribute('x', kx); sw.setAttribute('y', ky - 9);
+        t.setAttribute('x', kx + 15); t.setAttribute('y', ky);
+        kx += w;
+      });
+    } else ky = goY + 26;
+    if (agenda) return drawAgenda(svg, W, viewId, idx, pane, items, title, ky + 10, toneOf);
+    if (monthly) return drawMonth(svg, W, viewId, idx, pane, items, title, ky + 10, toneOf, week);
+    const top = ky + 10, gutter = 52, hourH = 52, headH = 28;
     const days = g.days, colW = Math.max(72, (W - gutter - 12) / days);
     const day0 = week ? new Date(week + 'T00:00:00Z') : null;
     const dayKey = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz });
@@ -567,15 +676,99 @@
       const h = inside ? Math.max(40, g.minutes / 60 * hourH - 4) : 40;
       const y = inside ? top + headH + p.mins / 60 * hourH + 2 : bottom + 12 + placed.filter(q => q.i < p.i && !(q.col >= 0 && q.mins >= 0 && q.mins < (g.lastHour - g.firstHour) * 60)).length * 44;
       const n = el('g', { class: 'cal-item', role: 'option', tabindex: selected ? 0 : -1, 'data-id': id, 'aria-selected': selected,
-        'aria-label': [when, primary, secondary].filter(Boolean).join(', '), transform: `translate(${x},${y})` }, box);
+        transform: `translate(${x},${y})` }, box);
       el('rect', { class: 'bg', x: 0, y: 0, width: w, height: h, rx: 6 }, n);
+      calendarStripe(n, toneOf(p.item), h);
       clip(text(n, 8, 16, primary, 'primary'), w - 14);
       if (secondary) clip(text(n, 8, 33, secondary, 'secondary'), w - 14);
-      n.addEventListener('click', () => select(viewId, idx, p.item, id, true));
+      nameByText(n, when);
+      n.addEventListener('click', () => { select(viewId, idx, p.item, id, true); openNext(viewId, idx); });
     });
-    roving(svg, '.cal-item', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), true);
+    roving(svg, '.cal-item', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), true, () => openNext(viewId, idx));
     const outside = placed.filter(p => !(p.col >= 0 && p.mins >= 0 && p.mins < (g.lastHour - g.firstHour) * 60)).length;
     return bottom + 24 + outside * 44;
+  }
+
+  // calendarMode is how a calendar pane is shown: week, month, or agenda.
+  function calendarMode(key) {
+    if (!state.calendarMode[key]) {
+      let kept = null;
+      try { kept = localStorage.getItem(CALENDAR_KEY + key); } catch { /* storage unavailable */ }
+      state.calendarMode[key] = ['month', 'agenda'].includes(kept) ? kept : 'week';
+    }
+    return state.calendarMode[key];
+  }
+
+  function calendarStripe(n, tone, h) {
+    if (tone) el('rect', { class: 'cal-color', x: 0, y: 4, width: 4, height: h - 8, rx: 2 }, el('g', { class: tone }, n));
+  }
+
+  // drawMonth lays a calendar pane's items on the days of a month, each a
+  // line with its time. A week grows with its busiest day.
+  function drawMonth(svg, W, viewId, idx, pane, items, title, top, toneOf, first) {
+    const day0 = new Date(first + 'T00:00:00Z'), month = day0.getUTCMonth();
+    const start = new Date(day0.getTime() - ((day0.getUTCDay() + 6) % 7) * 864e5); // the Monday on or before
+    const dayKey = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz });
+    const name = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' });
+    const byDay = {};
+    items.forEach((item, i) => { const k = dayKey.format(new Date(get(item, pane.calendar.start))); (byDay[k] = byDay[k] || []).push({ item, i }); });
+    // Weekends take a column only when something is set on one.
+    const weekend = items.some(it => [0, 6].includes(new Date(dayKey.format(new Date(get(it, pane.calendar.start))) + 'T00:00:00Z').getUTCDay()));
+    const days = weekend ? 7 : 5, colW = (W - 24) / days, lineH = 22;
+    const box = items.length ? el('g', { role: 'listbox', 'aria-label': title }, svg) : null;
+    for (let c = 0; c < days; c++) text(svg, 12 + c * colW + 6, top + 14, name.format(new Date(start.getTime() + c * 864e5)), 'cal-day');
+    let y = top + 22;
+    for (let w = 0; w < 6; w++) {
+      const mon = new Date(start.getTime() + w * 7 * 864e5);
+      if (w && (mon.getUTCMonth() !== month || mon.getUTCFullYear() !== day0.getUTCFullYear())) break;
+      const cells = Array.from({ length: days }, (_, c) => new Date(mon.getTime() + c * 864e5));
+      const h = 26 + Math.max(2, ...cells.map(d => (byDay[d.toISOString().slice(0, 10)] || []).length)) * lineH;
+      cells.forEach((d, c) => {
+        const x = 12 + c * colW;
+        el('rect', { class: 'cal-cell', x, y, width: colW, height: h }, svg);
+        if (d.getUTCMonth() !== month) return;
+        text(svg, x + 6, y + 16, String(d.getUTCDate()), 'cal-hour');
+        (byDay[d.toISOString().slice(0, 10)] || []).forEach(({ item, i }, k) => {
+          const id = rowID(pane, item, i), selected = isSelected(viewId, pane.id, id), at = new Date(get(item, pane.calendar.start));
+          const n = el('g', { class: 'cal-item', role: 'option', tabindex: selected ? 0 : -1, 'data-id': id, 'aria-selected': selected, transform: `translate(${x + 3},${y + 22 + k * lineH})` }, box);
+          el('rect', { class: 'bg', x: 0, y: 0, width: colW - 6, height: lineH - 3, rx: 4 }, n);
+          calendarStripe(n, toneOf(item), lineH - 3);
+          clip(text(n, 8, 14, fmtTime.format(at) + ' ' + bind(pane.row.primary, item), 'primary'), colW - 18);
+          nameByText(n, [new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: tz }).format(at), bind(pane.row.secondary, item)].filter(Boolean).join(', '));
+          n.addEventListener('click', () => { select(viewId, idx, item, id, true); openNext(viewId, idx); });
+        });
+      });
+      y += h;
+    }
+    if (!items.length) { text(svg, 16, y + 28, msg('noItemsThisMonth'), 'empty'); y += 40; }
+    roving(svg, '.cal-item', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), true, () => openNext(viewId, idx));
+    return y + 16;
+  }
+
+  // drawAgenda lists a calendar pane's items by day, one under another.
+  function drawAgenda(svg, W, viewId, idx, pane, items, title, y, toneOf) {
+    let day = '';
+    if (!items.length) return y + wrap(svg, 16, y + 14, pane.empty || msg('noItemsThisWeek'), W - 32, 20, 'empty') + 24;
+    const dayName = new Intl.DateTimeFormat(lang, { weekday: 'long', month: 'short', day: 'numeric', timeZone: tz });
+    const box = el('g', { role: 'listbox', 'aria-label': title }, svg);
+    items.forEach((item, i) => {
+      const at = new Date(get(item, pane.calendar.start)), name = dayName.format(at);
+      if (name !== day) { day = name; text(svg, 16, y + 16, name, 'cal-day', { 'aria-hidden': 'true' }); y += 26; } // each item says its own day
+      const id = rowID(pane, item, i), selected = isSelected(viewId, pane.id, id);
+      const primary = bind(pane.row.primary, item), secondary = bind(pane.row.secondary, item);
+      const n = el('g', { class: 'cal-item', role: 'option', tabindex: selected ? 0 : -1, 'data-id': id, 'aria-selected': selected,
+        transform: `translate(12,${y})` }, box);
+      const bg = el('rect', { class: 'bg', x: 0, y: 0, width: W - 24, rx: 6 }, n);
+      let h = 4 + wrap(n, 10, 18, [fmtTime.format(at), primary].filter(Boolean).join(' '), W - 44, 17, 'primary');
+      if (secondary) h += wrap(n, 10, h + 14, secondary, W - 44, 16, 'secondary');
+      bg.setAttribute('height', h + 8);
+      calendarStripe(n, toneOf(item), h + 8);
+      nameByText(n, name);
+      n.addEventListener('click', () => { select(viewId, idx, item, id, true); openNext(viewId, idx); });
+      y += h + 14;
+    });
+    roving(svg, '.cal-item', node => select(viewId, idx, items.find((item, i) => rowID(pane, item, i) === node.dataset.id), node.dataset.id, true), true, () => openNext(viewId, idx));
+    return y + 16;
   }
 
   // detailFlash is the change being highlighted while a detail draws.
@@ -589,11 +782,135 @@
       return h;
     } finally { detailFlash = null; }
   }
+  // Sections as shown for a record: those the role may see, without the
+  // empty ones the spec leaves out.
+  function shownSections(pane, data) {
+    return (pane.sections || []).filter(s => !s.hideEmpty || (get(data, s.rows || s.items) || []).length);
+  }
+
+  // drawSectionBar keeps a row of buttons above a record, one for each
+  // section, with its count. It stays in place while the record scrolls.
+  function drawSectionBar(viewId, scroller, svg, specPane, d) {
+    let bar = scroller.querySelector('.section-bar');
+    const sections = d.value ? shownSections(visiblePane(specPane), d.value) : [];
+    if (sections.length < 2) { bar?.remove(); return 0; }
+    if (!bar) {
+      bar = document.createElement('nav');
+      bar.className = 'section-bar';
+      bar.setAttribute('aria-label', msg('sections'));
+      svg.before(bar);
+      bar.addEventListener('keydown', e => {
+        const all = [...bar.children], i = all.indexOf(document.activeElement);
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+        if (i < 0 || to === undefined) return;
+        e.preventDefault();
+        all[(to + all.length) % all.length].focus();
+      });
+    }
+    sections.forEach((s, i) => {
+      const b = bar.children[i] || bar.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
+      const rows = s.rows || s.items;
+      const n = rows ? (get(d.value, rows) || []).length : 0;
+      const label = n ? `${s.title} ${n}` : s.title;
+      if (b.textContent !== label) b.textContent = label;
+      b.onclick = () => showSection(scroller, bar, s.title);
+    });
+    while (bar.children.length > sections.length) bar.lastChild.remove();
+    return bar.offsetHeight;
+  }
+
+  function showSection(scroller, bar, title) {
+    const g = scroller.querySelector(`[data-section="${CSS.escape(title)}"]`);
+    if (!g) return;
+    const top = g.getBoundingClientRect().top;
+    if (narrow()) window.scrollBy(0, top - 12);
+    else scroller.scrollTop += top - scroller.getBoundingClientRect().top - bar.offsetHeight - 10;
+    g.focus({ preventScroll: true });
+  }
+
+  // drawAttention lists what to act on first: at most three lines of a
+  // kind, then how many more there are.
+  function drawAttention(svg, pad, cw, y, pane, data) {
+    const lines = [];
+    (pane.attention || []).forEach(a => {
+      if (pane.object && !fieldVisible(pane.object, a.rows || a.when)) return;
+      const items = a.rows ? get(data, a.rows) || [] : truthy(get(data, a.when)) ? [data] : [];
+      items.slice(0, 3).forEach((it, i) => {
+        const more = i === 2 && items.length > 3 ? ' ' + msg('andMore', { count: items.length - 3 }) : '';
+        lines.push({ a, it, value: bind(a.text, it) + more });
+      });
+    });
+    if (!lines.length) return y;
+    const g = el('g', { class: 'attention', role: 'group', 'aria-label': msg('needsAttention'), transform: `translate(${pad},${y})` }, svg);
+    const card = el('rect', { class: 'attention-card', x: 0, y: 0, width: cw, rx: 8 }, g);
+    const list = el('g', { role: 'list', 'aria-label': msg('needsAttention') }, g);
+    let ly = 10;
+    lines.forEach(({ a, it, value }) => {
+      const li = el('g', { role: 'listitem', class: 'tone-' + (a.tone || 'neutral') }, list);
+      icon(li, a.icon, 12, ly + 2, 18);
+      if (openable(a.open, it)) { recordLink(li, 40, ly + 16, value, 'attention-text', {}, a.open, it, cw - 56); ly += 26; }
+      else ly += wrap(li, 40, ly + 16, value, cw - 56, 19, 'attention-text') + 7;
+    });
+    card.setAttribute('height', ly + 4);
+    return y + ly + 4 + 16;
+  }
+
+  // tableRows applies a table's filter and order, and drawTableTools draws
+  // them: a box, a button, and how many rows are left.
+  function tableRows(sec, rows, data) {
+    if (!sec.filter) return rows;
+    const key = state.view + '/' + sec.title;
+    const f = state.table[key];
+    if (f && f.of !== data) { // the box keeps its text while the same record reloads
+      if (f.id !== recordKey()) delete state.table[key];
+      else f.of = data;
+    }
+    const q = (state.table[key]?.q || '').trim().toLowerCase();
+    const words = q.split(/\s+/).filter(Boolean);
+    const kept = words.length ? rows.filter(r => {
+      const hay = sec.columns.map(c => bind(c.value, r)).join(' ').toLowerCase();
+      return words.every(w => hay.includes(w));
+    }) : rows.slice();
+    return state.newest[key] ? kept.reverse() : kept;
+  }
+  function recordKey() {
+    const p = viewOf(state.view).panes.find(p => p.type === 'detail');
+    return p && resolve(p.source, state.view);
+  }
+  function drawTableTools(g, cw, y, sec, total, shown, data) {
+    if (!sec.filter || (total < 6 && !state.table[state.view + '/' + sec.title]?.q)) return y;
+    const viewId = state.view, key = viewId + '/' + sec.title;
+    const redraw = () => drawPane(viewId, viewOf(viewId).panes.findIndex(p => p.type === 'detail'));
+    const fo = el('foreignObject', { x: 12, y: y - 6, width: cw - 24, height: 38 }, g);
+    const box = document.createElement('div');
+    box.className = 'table-tools';
+    const inp = Object.assign(document.createElement('input'), { type: 'search', placeholder: sec.filter, value: state.table[key]?.q || '' });
+    inp.setAttribute('aria-label', sec.filter);
+    inp.dataset.id = 'filter-' + sec.title;
+    const apply = () => { state.table[key] = { q: inp.value, id: recordKey(), of: data }; redraw(); };
+    inp.addEventListener('input', e => { if (!e.isComposing) apply(); });
+    inp.addEventListener('compositionend', apply);
+    const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: msg('newestFirst') });
+    btn.dataset.id = 'newest-' + sec.title;
+    btn.setAttribute('aria-pressed', !!state.newest[key]);
+    btn.addEventListener('click', () => {
+      state.newest[key] = !state.newest[key];
+      try { localStorage.setItem(TABLE_KEY, JSON.stringify(state.newest)); } catch (_) { /* storage blocked */ }
+      redraw();
+    });
+    const count = document.createElement('span');
+    count.setAttribute('role', 'status');
+    if (inp.value.trim()) count.textContent = msg('rowsShown', { shown, total });
+    box.append(inp, btn, count);
+    fo.append(box);
+    return y + 40;
+  }
+
   function drawDetailBody(svg, W, viewId, specPane, data) {
     const pane = visiblePane(specPane); // a copy: look panes up by specPane
     svg.setAttribute('role', 'document');
     svg.setAttribute('aria-label', pane.label);
-    const pad = 24, cw = W - pad * 2;
+    const pad = W < 480 ? 12 : 24, cw = W - pad * 2;
     const h = pane.header;
     let top = 0;
     const slice = pane.history && state.asOf[viewId];
@@ -612,9 +929,15 @@
       back.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       top = 44;
     }
-    clip(text(svg, pad, top + 44, bind(h.title, data), 'detail-title'), cw);
+    const small = W < 480; // room for one column: text wraps where it would be cut
+    if (small) {
+      const w = wrapped(svg, pad, top + 44, bind(h.title, data), cw, 26, 'detail-title');
+      heading(w.t, 2);
+      top += w.height - 26;
+    } else clip(heading(text(svg, pad, top + 44, bind(h.title, data), 'detail-title'), 2), cw);
     let y = top + 44;
-    if (h.subtitle) { y += 24; clip(text(svg, pad, y, bind(h.subtitle, data), 'detail-subtitle'), cw); }
+    if (h.subtitle && small) y += 4 + wrap(svg, pad, y + 24, bind(h.subtitle, data), cw, 20, 'detail-subtitle');
+    else if (h.subtitle) { y += 24; clip(text(svg, pad, y, bind(h.subtitle, data), 'detail-subtitle'), cw); }
     const chips = (h.chips || []).filter(c => !c.when || truthy(get(data, c.when)));
     if (chips.length) {
       y += 16;
@@ -625,7 +948,9 @@
         const g = el('g', { class: 'chip tone-' + (c.tone || 'neutral') }, svg);
         const r = el('rect', { x, y, height: 22, rx: 11 }, g);
         const t = text(g, x + 10, y + 15, value);
+        if (width(t) > cw - 20) clip(t, cw - 20);
         const tw = width(t) + 20;
+        if (x > pad && x + tw > pad + cw) { x = pad; y += 28; r.setAttribute('y', y); t.setAttribute('y', y + 15); r.setAttribute('x', x); t.setAttribute('x', x + 10); }
         r.setAttribute('width', tw);
         x += tw + 8;
       });
@@ -654,11 +979,20 @@
       y += 32 + row * 36;
     }
     y += 20;
-    (pane.sections || []).forEach(sec => {
-      if (sec.type === 'thread') { y = drawThread(svg, pad, cw, y, sec, data); return; }
+    y = drawAttention(svg, pad, cw, y, pane, data);
+    // A section is a stop for the section bar: focusable, but not with Tab.
+    const stop = (g, sec) => {
+      if (!pane.sectionBar) return;
+      g.setAttribute('tabindex', -1);
+      g.dataset.section = sec.title;
+      g.dataset.id = 'section-' + sec.title;
+    };
+    shownSections(pane, data).forEach(sec => {
+      if (sec.type === 'thread') { y = drawThread(svg, pad, cw, y, sec, data, g => stop(g, sec)); return; }
       const g = el('g', { class: 'section', role: 'group', 'aria-label': sec.title, transform: `translate(${pad},${y})` }, svg);
+      stop(g, sec);
       const card = el('rect', { class: 'section-card', x: 0, y: 0, width: cw, rx: 8 }, g);
-      text(g, 16, 28, sec.title, 'section-title');
+      heading(text(g, 16, 28, sec.title, 'section-title'), 3);
       let sy = 44;
       if (sec.type === 'fields') sy = drawFields(g, cw, sy, sec, data, pane);
       else if (sec.type === 'table') sy = drawTable(g, cw, sy, sec, data);
@@ -686,6 +1020,7 @@
     return all && all[col];
   }
   function drawFields(g, cw, y, sec, data, pane) {
+    if (cw < 420) return drawFieldsStacked(g, cw, y, sec, data, pane);
     const perRow = cw >= 560 ? 2 : 1;
     const colW = (cw - 32) / perRow, labelW = Math.min(150, colW * 0.42);
     sec.fields.forEach((f, i) => {
@@ -715,6 +1050,33 @@
     return y + Math.ceil(sec.fields.length / perRow) * 26;
   }
 
+  // drawFieldsStacked puts each value under its label, in full.
+  function drawFieldsStacked(g, cw, y, sec, data, pane) {
+    sec.fields.forEach(f => {
+      y += wrap(g, 16, y + 12, f.label, cw - 32, 18, 'field-label');
+      const ann = annotationOf(pane, data, f), value = bind(f.value, data) || '—';
+      if (ann) {
+        const vg = el('g', { class: 'annotated', role: 'note' }, g);
+        const w = wrapped(vg, 16, y + 14, ann.value || '—', cw - 32, 19, 'field-value');
+        const note = msg('annotatedBy', { who: ann.by, when: format(ann.at, 'datetime'), recorded: bind(f.value, data) || '—' });
+        const bb = w.t.getBBox();
+        el('rect', { class: 'annotated-bg', x: bb.x - 4, y: bb.y - 2, width: bb.width + 8, height: bb.height + 4, rx: 3 }, vg).after(w.t);
+        el('title', null, vg).textContent = note;
+        vg.setAttribute('aria-label', `${f.label}: ${ann.value}. ${note}`);
+        y += w.height;
+      } else if (openable(f.open, data)) {
+        flashBehind(recordLink(g, 16, y + 14, value, 'field-value', {}, f.open, data, cw - 32).querySelector('text'), fieldChanged(f, data));
+        y += 19;
+      } else {
+        const w = wrapped(g, 16, y + 14, value, cw - 32, 19, 'field-value');
+        flashBehind(w.t, fieldChanged(f, data));
+        y += w.height;
+      }
+      y += 8;
+    });
+    return y;
+  }
+
   // openable reports whether open targets lead somewhere for this item: an
   // id that binds to a value, in a view the role may see.
   function openable(targets, item) {
@@ -737,9 +1099,15 @@
   }
 
   function drawTable(g, cw, y, sec, data) {
-    const rows = get(data, sec.rows) || [];
+    const all = get(data, sec.rows) || [];
+    const rows = tableRows(sec, all, data);
+    y = drawTableTools(g, cw, y, sec, all.length, rows.length, data);
+    if (all.length && !rows.length) { text(g, 16, y + 14, msg('noRowsMatch'), 'cell'); return y + 26; }
     const inner = cw - 32;
     const fixed = sec.columns.reduce((s, c) => s + (c.width || 0), 0);
+    // Columns that do not fit the card are not cut off: each row becomes a
+    // short list of its labels and values.
+    if (fixed + 80 * sec.columns.filter(c => !c.width).length > inner) return drawRecords(g, cw, y, sec, rows);
     let x = 16;
     const cols = sec.columns.map(c => { const w = c.width || Math.max(80, inner - fixed); const col = { c, x, w }; x += w; return col; });
     const tx = col => (col.c.align === 'end' ? col.x + col.w - 8 : col.x);
@@ -774,6 +1142,37 @@
       el('line', { class: 'table-sep', x1: 16, x2: cw - 16, y1: y, y2: y }, table);
     });
     return y + 4;
+  }
+
+  function drawRecords(g, cw, y, sec, rows) {
+    if (!rows.length) { text(g, 16, y + 8, '—', 'cell'); return y + 20; }
+    const list = el('g', { role: 'list', 'aria-label': sec.title }, g);
+    const oldRows = detailFlash && new Set((get(detailFlash.old, sec.rows) || []).map(o => JSON.stringify(o)));
+    const labelW = Math.min(130, (cw - 32) * 0.4);
+    rows.forEach((r, i) => {
+      if (i) { el('line', { class: 'table-sep', x1: 16, x2: cw - 16, y1: y, y2: y }, g); y += 8; }
+      const it = el('g', { role: 'listitem' }, list);
+      const top = y;
+      sec.columns.forEach(c => {
+        const href = c.href ? bind(c.href, r) : '', value = bind(c.value, r);
+        if (!value) return;
+        const label = wrapped(it, 16, y + 12, c.label + ' ', labelW - 8, 18, 'field-label').height;
+        const vx = 16 + labelW, vw = cw - 32 - labelW;
+        let h = 18;
+        if (openable(c.open, r)) recordLink(it, vx, y + 12, value, 'cell', {}, c.open, r, vw);
+        else if (href.startsWith('/api/')) {
+          const a = el('a', { href: API + href, target: '_blank', rel: 'noopener', class: 'cell-link' }, it);
+          h = wrapped(a, vx, y + 12, value, vw, 18, 'cell').height;
+        } else h = wrapped(it, vx, y + 12, value, vw, 18, 'cell').height;
+        y += Math.max(label, h) + 2;
+      });
+      if (oldRows && !oldRows.has(JSON.stringify(r))) { // a new or changed row
+        fade(it.insertBefore(el('rect', { class: 'flash', x: 8, y: top - 2, width: cw - 16, height: y - top + 4, rx: 4, 'aria-hidden': 'true' }), it.firstChild));
+        detailFlash.shown++;
+      }
+      y += 8;
+    });
+    return y;
   }
 
   function drawTimeline(g, cw, y, sec, data) {
@@ -857,7 +1256,11 @@
     const dr = el('rect', { class: 'hit', y, height: 32, rx: 4 }, dl);
     const dt = text(dl, 0, y + 20.5, msg('reportDownload'));
     const dw = width(dt) + 42;
-    const dx = Math.max(pad + x + 12, W - pad - dw);
+    let dx = Math.max(pad + x + 12, W - pad - dw);
+    if (dx + dw > W - pad) { // no room beside the tabs: the next line
+      dx = pad; y += 36;
+      dr.setAttribute('y', y); dt.setAttribute('y', y + 20.5);
+    }
     dr.setAttribute('x', dx); dr.setAttribute('width', dw);
     icon(dl, 'download', dx + 8, y + 7, 18);
     dt.setAttribute('x', dx + 32);
@@ -909,13 +1312,17 @@
     const fmt = v => (v == null ? '—' : format(v, ch.format || 'number'));
     const g = el('g', { class: 'section report-chart', role: 'figure', 'aria-label': ch.title, transform: `translate(${x},${y})` }, parent);
     const card = el('rect', { class: 'section-card', x: 0, y: 0, width: w, rx: 8 }, g);
-    text(g, 16, 28, ch.title, 'section-title');
+    clip(heading(text(g, 16, 28, ch.title, 'section-title'), 3), w - 32);
     let cy = 44;
     if (series.length > 1) { // legend
       let lx = 16;
       series.forEach((se, k) => {
         el('rect', { class: 'bar series-' + k, x: lx, y: cy - 10, width: 12, height: 12, rx: 2 }, g);
-        const t = text(g, lx + 18, cy, se.label, 'chart-legend');
+        const key = g.lastChild, t = text(g, lx + 18, cy, se.label, 'chart-legend');
+        if (lx > 16 && lx + 18 + width(t) > w - 16) { // the next line
+          lx = 16; cy += 18;
+          key.setAttribute('x', lx); key.setAttribute('y', cy - 10); t.setAttribute('x', lx + 18); t.setAttribute('y', cy);
+        }
         lx += 18 + width(t) + 16;
       });
       cy += 14;
@@ -932,13 +1339,15 @@
       text(g, 16, cy + 22, msg('reportNoData'), 'empty');
       cy += 40;
     } else if (ch.type === 'bars') {
-      const labelW = Math.min(200, Math.round(w * 0.38)), valueW = 64;
+      const over = w < 420; // a narrow card has each label over its bars, in full
+      const labelW = over ? -8 : Math.min(200, Math.round(w * 0.38)), valueW = 64;
       const barX = 16 + labelW + 8, barW = Math.max(40, w - barX - valueW - 16);
       cy += 4;
       points.forEach(p => {
         const item = el('g', { role: 'listitem', 'aria-label': itemLabel(p) }, list);
         el('title', null, item).textContent = itemLabel(p);
-        clip(text(item, 16, cy + 15, bind(ch.label, p), 'chart-label'), labelW);
+        if (over) cy += wrap(item, 16, cy + 15, bind(ch.label, p), w - 32, 16, 'chart-label');
+        else clip(text(item, 16, cy + 15, bind(ch.label, p), 'chart-label'), labelW);
         const rowH = 8 + series.length * 14;
         series.forEach((se, k) => {
           const v = get(p, se.value);
@@ -980,12 +1389,16 @@
     const total = data.total ?? rows.length, shown = data.shown ?? rows.length;
     const box = el('g', { class: 'section', role: 'group', 'aria-label': sec.title, transform: `translate(${pad},${y})` }, g);
     const card = el('rect', { class: 'section-card', x: 0, y: 0, width: cw, rx: 8 }, box);
-    text(box, 16, 28, sec.title, 'section-title');
+    const st = heading(text(box, 16, 28, sec.title, 'section-title'), 3);
     const count = text(box, cw - 16, 28, msg('reportShowing', { shown: format(shown, 'number'), total: format(total, 'number') }), 'report-count', { 'text-anchor': 'end', role: 'status' });
     count.setAttribute('aria-live', 'polite');
+    if (16 + width(st) + 12 + width(count) + 16 > cw) { // the count goes under the title
+      count.setAttribute('x', 16); count.setAttribute('y', 46); count.setAttribute('text-anchor', 'start');
+    }
+    const under = count.getAttribute('y') === '46' ? 18 : 0;
     let sy;
-    if (!rows.length) { text(box, 16, 66, sec.empty || msg('reportNoRows'), 'empty'); sy = 84; }
-    else sy = drawTable(box, cw, 50, sec, data);
+    if (!rows.length) sy = 64 + under + wrap(box, 16, 66 + under, sec.empty || msg('reportNoRows'), cw - 32, 20, 'empty');
+    else sy = drawTable(box, cw, 50 + under, sec, data);
     card.setAttribute('height', sy + 12);
     return y + sy + 12;
   }
@@ -1005,7 +1418,7 @@
     try { data = await load(path + (path.includes('?') ? '&' : '?') + 'rows=all'); }
     catch (e) {
       try { data = await load(path); } // the preview has the first page only
-      catch (_) { toast(e.noPreview ? msg('noPreviewData') : msg('loadFailed')); return; }
+      catch (_) { toast(e.noPreview ? msg('noPreviewData') : msg('loadFailed'), true); return; }
     }
     const cols = rep.listing.columns;
     const rows = get(data, rep.listing.rows) || [];
@@ -1024,20 +1437,21 @@
   }
 
   // layoutLines breaks text into lines no wider than maxW, keeping the author's
-  // line breaks and splitting words that are too long on their own.
+  // line breaks and splitting words that are too long on their own. ends holds
+  // what follows each line when the text is read: nothing inside a split word.
   function layoutLines(parent, value, maxW, cls) {
     const probe = text(parent, -9999, -9999, '', cls);
     const fits = s => { probe.textContent = s; return width(probe) <= maxW; };
-    const lines = [];
+    const lines = [], ends = [];
     let widest = 0;
-    const push = s => { probe.textContent = s; widest = Math.max(widest, width(probe)); lines.push(s); };
+    const push = (s, end = ' ') => { probe.textContent = s; widest = Math.max(widest, width(probe)); lines.push(s); ends.push(end); };
     String(value).split('\n').forEach(par => {
       let line = '';
       par.split(/\s+/).filter(Boolean).forEach(word => {
         while (!fits(word) && word.length > 1) { // a word longer than the line
           let n = word.length - 1;
           while (n > 1 && !fits((line ? line + ' ' : '') + word.slice(0, n))) n--;
-          push((line ? line + ' ' : '') + word.slice(0, n));
+          push((line ? line + ' ' : '') + word.slice(0, n), '');
           line = '';
           word = word.slice(n);
         }
@@ -1047,15 +1461,17 @@
       push(line);
     });
     probe.remove();
-    return { lines, width: widest };
+    ends[ends.length - 1] = '';
+    return { lines, ends, width: widest };
   }
 
   // drawThread draws a conversation as chat bubbles: the viewer's own messages
   // on the right, everyone else's on the left with the author's name.
-  function drawThread(svg, x0, cw, y, sec, data) {
+  function drawThread(svg, x0, cw, y, sec, data, drawn) {
     const items = get(data, sec.items) || [];
     // An empty thread is a group with a message, not a list without items.
     const g = el('g', { class: 'thread', role: items.length ? 'list' : 'group', 'aria-label': sec.title, transform: `translate(${x0},${y})` }, svg);
+    if (drawn) drawn(g);
     if (!items.length) { text(g, cw / 2, 40, sec.empty || msg('noMessages'), 'empty', { 'text-anchor': 'middle' }); return y + 80; }
     const maxW = Math.min(cw * 0.72, 560);
     let ty = 0;
@@ -1076,7 +1492,7 @@
       const bx = mine ? cw - bw : 0;
       el('rect', { class: 'bubble', x: bx, y: ty, width: bw, height: bh, rx: 12 }, item);
       const t = text(item, bx + 12, ty + 21, '', 'msg-text');
-      laid.lines.forEach((ln, i) => { el('tspan', { x: bx + 12, dy: i ? 20 : 0 }, t).textContent = ln; });
+      laid.lines.forEach((ln, i) => { el('tspan', { x: bx + 12, dy: i ? 20 : 0 }, t).textContent = ln + laid.ends[i]; });
       ty += bh + 6;
       const rf = sec.entry.refs;
       const refs = rf ? get(m, rf.items) || [] : [];
@@ -1127,6 +1543,7 @@
     const idx = spec.views[o.view].panes.findIndex(p => p.id === o.pane);
     showView(o.view);
     select(o.view, idx, { id }, id, false);
+    openNext(o.view, idx);
   }
 
   // lookup shows instant results under an input on every keypress. Older
@@ -1151,7 +1568,7 @@
     const draw = note => {
       if (g) g.remove();
       const r = anchor ? anchor() : input.getBoundingClientRect();
-      const W = Math.max(320, Math.min(520, r.width)), rowH = 48;
+      const W = Math.min(viewW() - 16, Math.max(320, Math.min(520, r.width))), rowH = 48;
       g = el('g', { class: 'lookup', id: listId, role: 'listbox', 'aria-label': input.getAttribute('aria-label') || '' }, overlay);
       const h = note ? 44 : results.length * rowH + 8;
       el('rect', { class: 'menu-card', x: 0, y: 0, width: W, height: h, rx: 8 }, g);
@@ -1165,12 +1582,15 @@
         const k = kind ? text(row, W - 14, 20, kind, 'lookup-kind', { 'text-anchor': 'end' }) : null;
         clip(text(row, 42, 20, bind(spec.title, res), 'lookup-title'), W - 42 - 20 - (k ? width(k) + 8 : 0));
         clip(text(row, 42, 38, bind(spec.subtitle, res), 'lookup-subtitle'), W - 42 - 14);
+        if (k) row.append(k); // read last
+        nameByText(row);
         row.addEventListener('pointerdown', e => { e.preventDefault(); pick(i); });
         row.addEventListener('pointermove', () => setActive(i));
       });
-      const x = Math.min(r.left, window.innerWidth - W - 8);
+      const x = Math.max(8, Math.min(r.left, viewW() - W - 8));
       const below = r.bottom + 4;
-      const y = r.preferAbove || below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : below;
+      const above = r.preferAbove || below + h > window.innerHeight - 8;
+      const y = pageY() + (above && r.top - h - 4 >= 8 ? r.top - h - 4 : r.preferAbove || !narrow() && above ? 8 : below);
       g.setAttribute('transform', `translate(${x},${y})`);
       input.setAttribute('aria-expanded', 'true');
     };
@@ -1224,7 +1644,8 @@
   }
 
   // roving gives a set of SVG items one tab stop, with arrow keys moving between them.
-  function roving(svg, selector, activate, selectOnMove) {
+  // Enter also calls open, which in a narrow window leads to the next pane.
+  function roving(svg, selector, activate, selectOnMove, open) {
     const items = () => [...svg.querySelectorAll(selector)];
     if (!svg.querySelector(selector + '[tabindex="0"]')) { const f = items()[0]; if (f) f.setAttribute('tabindex', 0); }
     svg.onkeydown = e => {
@@ -1238,7 +1659,7 @@
       else if (e.key === 'ArrowUp') next = list[Math.max(i - 1, 0)];
       else if (e.key === 'Home') next = list[0];
       else if (e.key === 'End') next = list[list.length - 1];
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(list[i]); return; }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clearTimeout(svg._t); activate(list[i]); if (open) open(); return; }
       else return;
       e.preventDefault();
       list.forEach(n => n.setAttribute('tabindex', -1));
@@ -1266,6 +1687,51 @@
     updateEnablement();
   }
 
+  // -------------------------------------------------------- one pane at a time
+  // In a narrow window a view shows one pane (ADR 0062): choosing an item
+  // opens the next, and a button leads back. state.step is each view's pane.
+  state.step = {};
+  function currentStep(viewId) {
+    if (state.step[viewId] === undefined) state.step[viewId] = Math.max(0, viewOf(viewId).panes.findIndex(p => p.type === 'list'));
+    return state.step[viewId];
+  }
+  function applyStep(viewId) {
+    const panes = viewOf(viewId).panes, at = currentStep(viewId);
+    panes.forEach((p, i) => paneEl(viewId, p.id).classList.toggle('current', i === at));
+    const back = document.querySelector(`#view-${viewId} .pane-back`);
+    if (!back) return;
+    back.hidden = !narrow() || at === 0;
+    if (at > 0) back.querySelector('span').textContent = msg('backTo', { label: panes[at - 1].label });
+  }
+  function goStep(viewId, at) {
+    state.step[viewId] = at;
+    applyStep(viewId);
+    window.scrollTo(0, 0);
+    drawPane(viewId, at);
+  }
+  function openNext(viewId, idx) {
+    const next = viewOf(viewId).panes[idx + 1];
+    if (!narrow() || !next || state.view !== viewId) return;
+    goStep(viewId, idx + 1);
+    paneEl(viewId, next.id).focus({ preventScroll: true });
+  }
+  document.querySelectorAll('.pane-back button').forEach(b => b.addEventListener('click', () => {
+    const viewId = b.closest('.view').dataset.view, at = currentStep(viewId) - 1;
+    if (at < 0) return;
+    goStep(viewId, at);
+    const host = paneEl(viewId, viewOf(viewId).panes[at].id);
+    const item = host.querySelector('[aria-selected="true"][data-id]') || host;
+    item.focus();
+    item.scrollIntoView({ block: 'nearest' });
+  }));
+  narrowQuery.addEventListener('change', () => {
+    if (!state.view) return;
+    // Zooming in keeps the pane the user is working in.
+    const host = document.activeElement?.closest('.pane');
+    if (narrow() && host?.dataset.view === state.view) state.step[state.view] = viewOf(state.view).panes.findIndex(p => p.id === host.dataset.pane);
+    applyStep(state.view);
+  });
+
   // -------------------------------------------------------------- views
   function showView(id) {
     if (!spec.views[id] || !viewAllowed(id)) return;
@@ -1280,6 +1746,8 @@
     const section = document.getElementById('view-' + id);
     layoutToolbar(section.querySelector('.toolbar'));
     applyWidths(id);
+    applyStep(id);
+    if (narrow()) window.scrollTo(0, 0);
     const panes = spec.views[id].panes;
     panes.forEach((p, i) => {
       if (state.data[id + '/' + p.id]) drawPane(id, i);
@@ -1315,15 +1783,17 @@
   // It mirrors Roles.Effective in roles.go.
   function roleFor(u) {
     if (!rolesCfg) return null;
-    const names = [...new Set((u && (u.roles || (u.role ? [u.role] : []))) || [])].filter(n => rolesCfg.roles[n]);
+    // The court's own roles (User Admin) come with the user who holds them.
+    const defs = { ...(u && u.roleDefinitions), ...rolesCfg.roles };
+    const names = [...new Set((u && (u.roles || (u.role ? [u.role] : []))) || [])].filter(n => defs[n]);
     if (!names.length) names.push(rolesCfg.defaultRole);
     const add = (a, b) => (b || []).forEach(x => { if (!a.includes(x)) a.push(x); });
     const tilesOf = r => r.tiles || Object.values(spec.views).flatMap(v => v.panes).flatMap(p => p.tiles || [])
       .filter(t => !t.view || r.views.includes(t.view)).map(t => t.id);
-    const m = { id: names.join('+'), label: names.map(n => rolesCfg.roles[n].label).join(' + '),
-      startView: rolesCfg.roles[names[0]].startView, views: [], commands: [], tiles: [], permissions: [], objects: {} };
+    const m = { id: names.join('+'), label: names.map(n => defs[n].label).join(' + '),
+      startView: defs[names[0]].startView, views: [], commands: [], tiles: [], permissions: [], objects: {} };
     names.forEach(n => {
-      const r = rolesCfg.roles[n];
+      const r = defs[n];
       add(m.views, r.views); add(m.commands, r.commands); add(m.permissions, r.permissions); add(m.tiles, tilesOf(r));
       Object.entries(r.objects || {}).forEach(([ob, x]) => {
         const o = rolesCfg.objects[ob];
@@ -1495,6 +1965,7 @@
   function enabled(id) {
     const c = spec.commands[id];
     if (!commandAllowed(id)) return false;
+    if (c && c.each) return eachRow(c).length > 0;
     const w = c && c.enabledWhen;
     if (c && c.annotate && state.view && state.asOf[state.view]) return false; // annotate the present, not a time slice
     if (c && c.annotate) { // only when the role may edit a field of the record shown
@@ -1507,10 +1978,57 @@
     const s = state.view && state.sel[state.view] && state.sel[state.view][w.pane];
     if (!s) return false;
     if (!w.field) return true;
-    const v = get(s, w.field);
+    let v = get(s, w.field);
+    if (v === undefined) { // opened by a link from outside the list shown: ask the record itself
+      const p = spec.views[state.view].panes.find(p => p.type === 'detail');
+      const d = p && state.data[state.view + '/' + p.id];
+      v = d && d.value ? get(d.value, w.field) : undefined;
+    }
     if (w.in && w.in.length) return w.in.includes(String(v));
     if (w.truthy) return truthy(v);
     return true;
+  }
+  // eachRow lists the rows of the current view a command with "each" is
+  // sent for.
+  function eachRow(c) {
+    const panes = state.view ? viewOf(state.view).panes : [];
+    const pane = panes.find(p => p.id === c.each.pane);
+    const rows = (pane && state.data[state.view + '/' + pane.id]?.value) || [];
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r, i) => ({ r, id: rowID(pane, r, i), pane })).filter(({ r }) => {
+      const v = c.each.field ? get(r, c.each.field) : true;
+      return c.each.in ? c.each.in.includes(String(v)) : truthy(v);
+    });
+  }
+  // sendEach sends a command for each of those rows, one after the other,
+  // and then says how many were done and why any was not.
+  async function sendEach(c, { eachRows, ...input }) {
+    const rows = eachRow(c).filter(({ id }) => !eachRows || eachRows.includes(id)), at = target();
+    setPending(+1);
+    ownSending++;
+    toast(msg('queued', { label: c.label }));
+    let done = 0;
+    const refused = [];
+    for (const { r, id, pane } of rows) {
+      const what = pane.row ? bind(pane.row.primary, r) : id;
+      try {
+        if (cfg.mode !== 'preview') {
+          const request = await workspaceRequest({ type: c.api, target: { ...at, [pane.id]: id }, input: { ...c.input, ...input } });
+          const { event } = await commands.submit(request.command);
+          if (event.outcome !== 'reconciliationPending') finishRequest(request);
+          if (event.lsn) state.lsn = event.lsn;
+          if (event.outcome !== 'committed') { refused.push(msg('eachRefused', { what, reason: event.reason || msg('eachUnknown') })); continue; }
+        }
+        done++;
+      } catch (_) { refused.push(msg('eachRefused', { what, reason: msg('eachUnknown') })); }
+    }
+    setPending(-1);
+    ownSending--;
+    ownWriteAt = Date.now();
+    const summary = msg('eachDone', { done, count: rows.length });
+    if (refused.length) dialog(c.label, [summary, ...refused], [{ label: msg('close'), primary: true }]);
+    else toast(`${c.label}: ${summary}`);
+    if (done) refresh();
   }
   function updateEnablement() {
     document.querySelectorAll('[data-command]').forEach(n => {
@@ -1532,12 +2050,13 @@
     if (c.href) return window.open(c.href, '_blank', 'noopener');
     if (c.form) return window.open(formURL(c), '_blank', 'noopener');
     if (c.annotate) return annotateDialog(c);
-    if (c.dialog) return formDialog(c);
+    if (c.dialog) return openDialog(c);
     if (c.confirm) return dialog(c.label, c.confirm, [{ label: msg('cancel') }, { label: c.label, primary: true, run: () => send(c) }]);
     send(c);
   }
   // formURL opens a court packet with answers from the selected item:
-  // forms/#packet=CODE&case.number=…
+  // forms/#packet=CODE&case.number=…, or another page with values only:
+  // bench/#case=…
   function formURL(c) {
     const paneId = c.enabledWhen && c.enabledWhen.pane;
     const item = (paneId && state.sel[state.view] && state.sel[state.view][paneId]) || {};
@@ -1547,7 +2066,7 @@
       if (v) q.set(k, v);
     }
     const rest = q.toString();
-    return c.form.href + '#packet=' + c.form.packet + (rest ? '&' + rest : '');
+    return c.form.href + '#' + [c.form.packet && 'packet=' + c.form.packet, rest].filter(Boolean).join('&');
   }
   // signOut ends the session (ADR 0029), as when handing a shared
   // workstation to the next clerk: other tabs follow, and the browser goes
@@ -1560,7 +2079,27 @@
       announceSessionChange(API);
       if (typeof body.endSession === 'string' && /^https:\/\//.test(body.endSession)) location.assign(body.endSession);
       else location.reload();
-    } catch { toast(msg('signOutFailed')); }
+    } catch { toast(msg('signOutFailed'), true); }
+  }
+  // shownRecord is the current view's list pane and the row selected in it.
+  function shownRecord() {
+    const panes = viewOf(state.view).panes;
+    const idx = panes.findIndex(p => p.type === 'list');
+    return { idx, list: panes[idx], item: idx < 0 ? null : (state.sel[state.view] || {})[panes[idx].id] };
+  }
+  // nextItem opens the row after the selected one, passing over those set
+  // aside. After the last it starts again at the top.
+  function nextItem() {
+    const viewId = state.view, { idx, list, item } = shownRecord();
+    const rows = (idx >= 0 && state.data[viewId + '/' + list.id]?.value) || [];
+    const ids = rows.map((r, i) => rowID(list, r, i));
+    const at = item ? ids.indexOf(item.__id) : -1;
+    const order = [...rows.keys()].slice(at + 1).concat([...rows.keys()].slice(0, Math.max(at, 0)));
+    const next = order.find(i => !list.skip || !truthy(get(rows[i], list.skip)));
+    if (next === undefined) { toast(msg('noNextItem')); return; }
+    select(viewId, idx, rows[next], ids[next], !narrow());
+    if (narrow()) openNext(viewId, idx);
+    else paneEl(viewId, list.id).querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }
   const actions = {
     focusSearch: () => { const s = document.getElementById('search'); if (s) { s.focus(); s.select(); } },
@@ -1575,12 +2114,26 @@
       toast(msg(next === 'light' ? 'themeLight' : 'themeDark'));
     },
     about: () => toast(msg('about')),
+    nextItem,
+    goToSection: () => {
+      const first = document.querySelector(`#view-${state.view} .section-bar button`);
+      if (first) first.focus();
+    },
+    openWindow: () => {
+      const { list, item } = shownRecord();
+      if (!item) return;
+      const q = new URLSearchParams(location.search);
+      q.delete('as');
+      const rest = q.toString();
+      window.open(`${location.pathname}${rest ? '?' + rest : ''}#view=${state.view}&${list.id}=${encodeURIComponent(item.__id)}`, '_blank', 'noopener');
+    },
     history: () => openHistory(),
     shortcuts: () => {
       const lines = [];
       railNav.forEach(r => lines.push(`${r.shortcut}   ${spec.views[r.view].label}`));
       Object.entries(spec.commands).filter(([id, c]) => c.shortcut && !c.view && commandAllowed(id)).forEach(([, c]) => lines.push(`${c.shortcut}   ${c.label}`));
       lines.push('Alt / F10   ' + spec.shell.menuBar.filter(m => !document.querySelector(`.menu-title[data-menu="${m.id}"]`).hasAttribute('hidden')).map(m => m.label).join(', '));
+      lines.push(msg('dateKeys'));
       dialog(msg('shortcuts'), lines, [{ label: msg('close'), primary: true }]);
     },
   };
@@ -1593,7 +2146,7 @@
   const commands = commandClient(API, ev => {
     if (ev.type === 'changed') invalidate(ev.paths);
     else if (ev.type === 'recordChanged' && Array.isArray(ev.rows)) recordChanged(ev.rows);
-    else if (ev.type === 'notice' && ev.text) toast(String(ev.text));
+    else if (ev.type === 'notice' && ev.text) toast(String(ev.text), true);
   }, () => { refresh(); loadBadges(); });
 
   // Keep unresolved IDs across a reload of this tab. Only a digest and a UUID
@@ -1628,7 +2181,10 @@
     }
   }
 
-  async function send(c, input, request) {
+  // send submits a command. again, when given, opens its form with what was
+  // entered, offered when the court refuses it.
+  async function send(c, input, request, again) {
+    if (c.each) return sendEach(c, input);
     setPending(+1);
     ownSending++;
     if (!c.quiet) toast(msg('queued', { label: c.label }));
@@ -1659,10 +2215,12 @@
         if (!c.quiet) toast(msg('committed', { label: c.label }));
         if (cfg.mode !== 'preview' && (!c.quiet || result.recovered)) refresh();
         if (c.quiet && result.recovered) loadBadges();
-      } else toast(msg('rejected', { label: c.label, reason: ev.reason || '' }));
+      } else if (again && !overlay.querySelector('.dialog')) {
+        dialog(c.label, msg('rejected', { label: c.label, reason: ev.reason || '' }), [{ label: msg('close') }, { label: msg('changeIt'), primary: true, run: again }]);
+      } else toast(msg('rejected', { label: c.label, reason: ev.reason || '' }), true);
     } catch (err) {
       if (!request || [400, 401, 413].includes(err.status)) {
-        toast(msg('submissionFailed', { label: c.label }));
+        toast(msg('submissionFailed', { label: c.label }), true);
       } else {
         dialog(c.label, msg('outcomeUnavailable', { label: c.label }), [
           { label: msg('close') },
@@ -1888,7 +2446,7 @@
     const old = g.querySelector('.badge-count');
     if (old) old.remove();
     const n = Number(value);
-    g.setAttribute('aria-label', n > 0 ? msg('badge', { label: r.label, count: value }) : r.label);
+    g.setAttribute('aria-label', n > 0 ? msg('badge', { label: r.label, count: n > 99 ? '99+' : value }) : r.label);
     if (!(n > 0)) return;
     const label = n > 99 ? '99+' : String(n);
     const b = el('g', { class: 'badge-count', 'aria-hidden': 'true' }, g);
@@ -1899,7 +2457,10 @@
 
   // invalidate reloads every pane whose data the server says has changed.
   function invalidate(paths) {
-    const changed = new Set(paths || []);
+    // A path ending in * stands for every path that starts with the rest.
+    const starts = (paths || []).filter(p => p.endsWith('*')).map(p => p.slice(0, -1));
+    const exact = new Set(paths || []);
+    const changed = { has: p => exact.has(p) || starts.some(s => p.startsWith(s)) };
     loadBadges(changed);
     if (spec.shell.bookmarks && changed.has(spec.shell.bookmarks.source)) loadBookmarks();
     for (const [vid, v] of Object.entries(spec.views)) {
@@ -2003,7 +2564,7 @@
     q.setAttribute('aria-label', attach.label);
     q.autocomplete = 'off';
     fo.appendChild(q);
-    g.setAttribute('transform', `translate(${r.left + 16},${r.top - H - 6})`);
+    g.setAttribute('transform', `translate(${r.left + 16},${pageY() + r.top - H - 6})`);
     btn.setAttribute('aria-expanded', 'true');
     g._lookup = lookup(q, attach.lookup, res => {
       if (!g.isConnected) return;
@@ -2049,24 +2610,54 @@
   }
   // ------------------------------------------------------------ overlay
   const overlay = document.getElementById('overlay');
-  function toast(value) {
+  // On a page that scrolls, the overlay grows with what it holds, so that a
+  // menu or dialog taller than the window can be scrolled to its end.
+  function fitOverlay() {
+    let bottom = 0;
+    if (narrow()) overlay.querySelectorAll(':scope > g:not([hidden]) :is(.menu-card, .dialog-card)').forEach(c => { bottom = Math.max(bottom, c.getBoundingClientRect().bottom + window.scrollY + 16); });
+    overlay.style.minHeight = bottom ? Math.ceil(bottom) + 'px' : '';
+  }
+  new MutationObserver(fitOverlay).observe(overlay, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'transform', 'height'] });
+  // toast shows a message in full. Progress and success pass by themselves;
+  // a message the user must act on is kept until they dismiss it, with its
+  // button or Escape (WCAG 2.2.1).
+  function toast(value, kept) {
     const host = document.getElementById('toasts');
-    const g = el('g', { class: 'toast' }, host);
-    const r = el('rect', { rx: 6, height: 32 }, g);
-    const t = text(g, 12, 21, value);
-    const w = Math.min(width(t) + 24, window.innerWidth - 32);
-    clip(t, w - 24);
-    r.setAttribute('width', w);
-    g._w = w;
+    if (kept) [...host.children].filter(n => n._kept === value).forEach(n => n.remove()); // said again, not twice
+    const side = kept ? 36 : 0;
+    const laid = layoutLines(host.parentNode, value, Math.min(520, viewW() - 32) - 24 - side);
+    const g = el('g', { class: 'toast' + (kept ? ' kept' : '') });
+    g._w = laid.width + 24 + side;
+    g._h = laid.lines.length * 20 + 12;
+    el('rect', { class: 'toast-card', rx: 6, width: g._w, height: g._h }, g);
+    const t = text(g, 12, 21, '');
+    laid.lines.forEach((ln, i) => { el('tspan', { x: 12, dy: i ? 20 : 0 }, t).textContent = ln + laid.ends[i]; });
+    const gone = () => { g.remove(); stackToasts(); };
+    if (kept) {
+      g._kept = value;
+      let from = null; // where focus goes back to
+      const b = el('g', { class: 'toast-close', role: 'button', tabindex: 0, 'aria-label': msg('dismiss') }, g);
+      el('title', null, b).textContent = msg('dismiss');
+      el('rect', { class: 'hit', x: g._w - 32, y: 4, width: 24, height: 24, rx: 4 }, b);
+      icon(b, 'close', g._w - 27, 9, 14);
+      g._dismiss = () => {
+        const focused = g.contains(document.activeElement);
+        gone();
+        if (focused) (host.querySelector('.toast-close') || (from && from.isConnected ? from : document.querySelector('.menu-title[tabindex="0"]')))?.focus();
+      };
+      b.addEventListener('focus', e => { if (e.relatedTarget && !host.contains(e.relatedTarget)) from = e.relatedTarget; });
+      b.addEventListener('click', g._dismiss);
+      b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g._dismiss(); } });
+    } else setTimeout(gone, Math.max(5000, value.length * 80));
+    host.appendChild(g);
     stackToasts();
-    setTimeout(() => { g.remove(); stackToasts(); }, 4000);
   }
   // Toasts stack at the top right, under the command bar, clear of message boxes.
   function stackToasts() {
     let y = MENUBAR_H + 44 + 12;
     [...document.querySelectorAll('#toasts .toast')].reverse().forEach(g => {
-      g.setAttribute('transform', `translate(${window.innerWidth - g._w - 16},${y})`);
-      y += 40;
+      g.setAttribute('transform', `translate(${viewW() - g._w - 16},${y})`);
+      y += g._h + 8;
     });
   }
   // detailPane is the current view's detail pane with the given setting.
@@ -2091,7 +2682,7 @@
       shown[col] = ann ? ann.value : bind(f.value, data);
       fields.push({ name: 'f' + fields.length, type: 'text', label: f.label, value: shown[col], column: col });
     }));
-    if (!fields.length) { toast(msg('noAnnotatable')); return; }
+    if (!fields.length) { toast(msg('noAnnotatable'), true); return; }
     const title = bind(pane.header.title, data);
     fields.push({ name: 'hint', type: 'hint', label: msg('annotateHint') });
     formDialog(c, { title: msg('annotate', { title }), submit: msg('save'), fields }, input => {
@@ -2112,17 +2703,17 @@
     const cur = state.data[viewId + '/' + pane.id];
     const title = cur && cur.value ? bind(pane.header.title, cur.value) : pane.label;
     let changes;
-    try { changes = await load(path); } catch { toast(msg('loadFailed')); return; }
+    try { changes = await load(path); } catch { toast(msg('loadFailed'), true); return; }
     const prev = document.activeElement;
     const XHTML = 'http://www.w3.org/1999/xhtml';
     const h = (tag, props) => Object.assign(document.createElementNS(XHTML, tag), props || {});
-    const W = Math.min(640, window.innerWidth - 32);
-    const H = Math.min(520, window.innerHeight - 64);
+    const W = Math.min(640, viewW() - 32);
+    const H = Math.max(320, Math.min(520, window.innerHeight - 64)); // the page scrolls if the window is shorter
     const g = el('g', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': msg('historyOf', { title }) }, overlay);
     el('rect', { class: 'dialog-scrim', x: 0, y: 0, width: '100%', height: '100%' }, g);
     const card = el('g', null, g);
     el('rect', { class: 'dialog-card', x: 0, y: 0, width: W, height: H, rx: 10 }, card);
-    clip(text(card, 24, 40, msg('historyOf', { title }), 'detail-title'), W - 48);
+    clip(heading(text(card, 24, 40, msg('historyOf', { title }), 'detail-title'), 2), W - 48);
     const fo = el('foreignObject', { x: 16, y: 60, width: W - 32, height: H - 120 }, card);
     const list = h('div', { className: 'history-list', role: 'list' });
     fo.appendChild(list);
@@ -2151,7 +2742,7 @@
     cr.setAttribute('x', W - 24 - cw2); cr.setAttribute('width', cw2); ct.setAttribute('x', W - 24 - cw2 + 16);
     closeBtn.addEventListener('click', close);
     closeBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } });
-    card.setAttribute('transform', `translate(${(window.innerWidth - W) / 2},${Math.max(16, (window.innerHeight - H) / 3)})`);
+    card.setAttribute('transform', `translate(${(viewW() - W) / 2},${pageY() + Math.max(16, (window.innerHeight - H) / 3)})`);
     g.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === 'Tab') {
@@ -2192,12 +2783,14 @@
   function drawTiles(svg, W, viewId, pane, value) {
     svg.setAttribute('role', 'region');
     svg.setAttribute('aria-label', pane.label);
-    const gap = 16, pad = 24;
+    const gap = 16, pad = W < 480 ? 12 : 24;
     const cols = Math.max(1, Math.min(3, Math.floor((W - pad * 2 + gap) / (340 + gap))));
     const tw = (W - pad * 2 - gap * (cols - 1)) / cols;
     const rowH = 46, headH = 48;
     let y = pad, rowMax = 0;
-    pane.tiles.filter(tileAllowed).forEach((t, i) => {
+    const layout = tileLayout(viewId, pane), arranging = state.arranging;
+    y += drawArrange(svg, W, pad, y, viewId, pane, layout);
+    layout.shown.forEach((t, i) => {
       const col = i % cols;
       if (col === 0 && i > 0) { y += rowMax + gap; rowMax = 0; }
       const x = pad + col * (tw + gap);
@@ -2207,12 +2800,13 @@
       const g = el('g', { class: 'tile', role: 'group', 'aria-label': t.title, transform: `translate(${x},${y})` }, svg);
       const card = el('rect', { class: 'section-card', x: 0, y: 0, width: tw, rx: 10 }, g);
       const link = t.view && viewAllowed(t.view);
-      const head = el('g', { class: 'tile-head' + (link ? ' cmd-btn' : ''), role: link ? 'link' : null, tabindex: link ? 0 : null }, g);
+      const head = el('g', { class: 'tile-head' + (link ? ' cmd-btn' : ''), role: link ? 'link' : null, tabindex: link ? 0 : null }, el('g', { role: 'heading', 'aria-level': 2 }, g));
       if (link) el('rect', { class: 'hit', x: 4, y: 4, width: tw - 8, height: headH - 8, rx: 6 }, head);
       if (t.icon) icon(el('g', { class: 'tone-accent' }, head), t.icon, 16, 15, 20);
       text(head, t.icon ? 44 : 16, 30, t.title, 'tile-title');
+      if (arranging) drawTileMoves(g, tw, viewId, pane, layout, i);
       if (link) {
-        icon(el('g', { class: 'tone-neutral' }, head), 'chevronRight', tw - 30, 16, 16);
+        if (!arranging) icon(el('g', { class: 'tone-neutral' }, head), 'chevronRight', tw - 30, 16, 16);
         const go = () => showView(t.view);
         head.addEventListener('click', go);
         head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
@@ -2239,26 +2833,112 @@
         }
         const ind = gv ? 16 : 0, tw = tileW - ind;
         const row = el('g', { class: 'tile-row' + (t.item.bold && truthy(get(it, t.item.bold)) ? ' bold' : ''), role: t.open ? 'link' : 'listitem', tabindex: t.open ? 0 : null, transform: `translate(${ind},${iy})` }, g);
-        el('rect', { class: 'hit', x: 6, y: 0, width: tw - 12, height: rowH - 4, rx: 6 }, row);
+        const hit = el('rect', { class: 'hit', x: 6, y: 0, width: tw - 12, height: rowH - 4, rx: 6 }, row);
+        let used = rowH;
         const ic = bind(t.item.icon, it);
         if (ic) icon(el('g', { class: 'tone-neutral' }, row), ic, 16, 12, 18);
         const tx = ic ? 44 : 16;
         const meta = t.item.meta ? text(row, tw - 16, 18, bind(t.item.meta, it), 'tile-meta', { 'text-anchor': 'end' }) : null;
         const primary = bind(t.item.primary, it), secondary = bind(t.item.secondary, it);
-        clip(text(row, tx, 18, primary, 'tile-primary'), tw - tx - 16 - (meta ? width(meta) + 10 : 0));
-        if (secondary) clip(text(row, tx, 35, secondary, 'tile-secondary'), tw - tx - 16);
-        row.setAttribute('aria-label', [primary, secondary, meta && meta.textContent].filter(Boolean).join(', '));
+        if (tw < 320) { // a narrow tile gives the text its whole width, and long details a line of their own
+          const beside = meta && width(meta) < 60 ? width(meta) + 10 : 0;
+          let ty = 18 + wrap(row, tx, 18, primary, tw - tx - 16 - beside, 17, 'tile-primary');
+          if (secondary) ty += wrap(row, tx, ty, secondary, tw - tx - 16, 16, 'tile-secondary');
+          if (meta && !beside) {
+            meta.setAttribute('x', tx); meta.setAttribute('y', ty); meta.setAttribute('text-anchor', 'start');
+            ty += 16;
+          }
+          used = ty - 2;
+          hit.setAttribute('height', used - 4);
+        } else {
+          clip(text(row, tx, 18, primary, 'tile-primary'), tw - tx - 16 - (meta ? width(meta) + 10 : 0));
+          if (secondary) clip(text(row, tx, 35, secondary, 'tile-secondary'), tw - tx - 16);
+        }
+        if (meta) row.append(meta); // read last
+        nameByText(row);
         if (t.open) {
           const go = () => openTarget(t.open, it);
           row.addEventListener('click', go);
           row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
         }
-        iy += rowH;
+        iy += used;
       });
       card.setAttribute('height', iy + 8);
       rowMax = Math.max(rowMax, iy + 8);
     });
     return y + rowMax + pad;
+  }
+
+  // tileLayout is the order this user put the dashboard's tiles in, and which
+  // they hid. It is kept by the browser, for each user of it. A tile added
+  // later comes last.
+  function tileLayout(viewId, pane) {
+    const key = TILES_KEY + (currentUser?.userId || '') + '.' + viewId;
+    let kept = {};
+    try { kept = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* none kept */ }
+    const order = Array.isArray(kept.order) ? kept.order : [], hidden = Array.isArray(kept.hidden) ? kept.hidden : [];
+    const place = t => { const i = order.indexOf(t.id); return i < 0 ? order.length : i; };
+    const all = pane.tiles.filter(tileAllowed).map((t, i) => ({ t, i })).sort((a, b) => place(a.t) - place(b.t) || a.i - b.i).map(x => x.t);
+    return { key, shown: all.filter(t => !hidden.includes(t.id)), hidden: all.filter(t => hidden.includes(t.id)) };
+  }
+  function keepTiles(viewId, pane, key, shown, hidden, focus) {
+    try {
+      if (shown) localStorage.setItem(key, JSON.stringify({ order: [...shown, ...hidden].map(t => t.id), hidden: hidden.map(t => t.id) }));
+      else localStorage.removeItem(key);
+    } catch { /* storage unavailable: the tiles stay as they are */ }
+    drawPane(viewId, viewOf(viewId).panes.findIndex(p => p.id === pane.id));
+    const at = paneEl(viewId, pane.id).querySelector(`[data-id="${CSS.escape(focus)}"]`) || paneEl(viewId, pane.id).querySelector('[data-id="arrange"]');
+    if (at) at.focus();
+  }
+  // smallButton draws a button with its words, right of x, and returns its width.
+  function smallButton(parent, x, y, id, label, run, name) {
+    const b = el('g', { class: 'cal-nav', role: 'button', tabindex: 0, 'data-id': id, 'aria-label': name || null }, parent);
+    const r = el('rect', { x, y, height: 26, rx: 6 }, b), w = width(text(b, x + 10, y + 18, label)) + 20;
+    r.setAttribute('width', w);
+    b.addEventListener('click', e => { e.stopPropagation(); run(); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); run(); } });
+    return w;
+  }
+  // drawArrange draws the button that starts and ends arranging, and while
+  // arranging the tiles that are hidden.
+  function drawArrange(svg, W, pad, y, viewId, pane, layout) {
+    const redraw = () => { state.arranging = !state.arranging; keepNothing(); };
+    const keepNothing = () => {
+      drawPane(viewId, viewOf(viewId).panes.findIndex(p => p.id === pane.id));
+      paneEl(viewId, pane.id).querySelector('[data-id="arrange"]')?.focus();
+    };
+    const g = el('g', { role: 'group', 'aria-label': msg('arrange') }, svg);
+    let x = pad, top = y;
+    const put = (...args) => {
+      const n = smallButton(g, x, y, ...args);
+      if (x > pad && x + n > W - pad) { g.lastChild.remove(); x = pad; y += 32; smallButton(g, x, y, ...args); }
+      x += n + 8;
+    };
+    put('arrange', msg(state.arranging ? 'arrangeDone' : 'arrange'), redraw);
+    if (state.arranging) {
+      put('tiles-reset', msg('arrangeReset'), () => keepTiles(viewId, pane, layout.key, null, null, 'arrange'));
+      layout.hidden.forEach(t => put('tile-show-' + t.id, msg('showTile', { title: t.title }), () =>
+        keepTiles(viewId, pane, layout.key, [...layout.shown, t], layout.hidden.filter(h => h !== t), 'tile-hide-' + t.id)));
+    }
+    return y - top + 38;
+  }
+  function drawTileMoves(g, tw, viewId, pane, layout, i) {
+    const t = layout.shown[i], swap = to => {
+      const next = layout.shown.slice();
+      [next[i], next[to]] = [next[to], next[i]];
+      keepTiles(viewId, pane, layout.key, next, layout.hidden, (to < i ? 'tile-back-' : 'tile-on-') + t.id);
+    };
+    const box = el('g', { role: 'group', 'aria-label': msg('arrangeTile', { title: t.title }) }, g);
+    let x = tw - 12;
+    const put = (id, label, name, run) => { // from the right: measured, then placed
+      const n = smallButton(box, 0, 11, id, label, run, name);
+      x -= n;
+      box.lastChild.setAttribute('transform', `translate(${x},0)`);
+      x -= 4;
+    };
+    put('tile-hide-' + t.id, msg('hide'), msg('hide') + ' ' + t.title, () => keepTiles(viewId, pane, layout.key, layout.shown.filter(s => s !== t), [...layout.hidden, t], 'tile-show-' + t.id));
+    if (i < layout.shown.length - 1) put('tile-on-' + t.id, '→', msg('moveLater', { title: t.title }), () => swap(i + 1));
+    if (i > 0) put('tile-back-' + t.id, '←', msg('moveEarlier', { title: t.title }), () => swap(i - 1));
   }
 
   // drawTileButtons draws a tile's commands as large buttons, two to a row
@@ -2270,13 +2950,14 @@
       const c = spec.commands[id];
       const x = 16 + (i % per) * (bw + gap), by = y + 4 + Math.floor(i / per) * (bh + gap);
       const b = el('g', { class: 'cmd-btn tile-action', role: 'button', tabindex: 0, 'data-command': id, 'data-id': 'tile-action-' + id,
-        'aria-label': c.label, 'aria-keyshortcuts': c.shortcut ? c.shortcut.replace('Ctrl+', 'Control+') : null, transform: `translate(${x},${by})` }, bar);
+        'aria-keyshortcuts': c.shortcut ? c.shortcut.replace('Ctrl+', 'Control+') : null, transform: `translate(${x},${by})` }, bar);
       el('rect', { class: 'tile-action-bg', x: 0, y: 0, width: bw, height: bh, rx: 8 }, b);
       el('rect', { class: 'hit', x: 0, y: 0, width: bw, height: bh, rx: 8 }, b);
       if (c.icon) icon(el('g', { class: 'tone-accent' }, b), c.icon, 14, bh / 2 - 12, 24);
       const tx = c.icon ? 50 : 16;
       clip(text(b, tx, c.shortcut ? 25 : 33, c.label, 'tile-action-label'), bw - tx - 12);
       if (c.shortcut) text(b, tx, 43, c.shortcut, 'tile-action-key');
+      nameByText(b);
       if (c.href) icon(el('g', { class: 'tone-neutral' }, b), 'chevronRight', bw - 26, bh / 2 - 8, 16);
     });
     updateEnablement();
@@ -2286,27 +2967,66 @@
   // formDialog shows a command's form (spec "dialog"): text areas and
   // recipient pickers in native HTML controls, with SVG frame and buttons.
   // The field values are sent with the command, under each field's name.
+  // openDialog first reads the records a form starts from, so that it shows
+  // current values of the record selected now, and none of another.
+  async function openDialog(c) {
+    const paths = () => {
+      const out = {};
+      c.dialog.fields.forEach(f => {
+        const s = f.valueFrom || (f.optionsFrom && (f.optionsFrom.source || f.optionsFrom.selected) ? f.optionsFrom : null);
+        if (!s) return;
+        const pane = s.pane && spec.views[state.view].panes.find(p => p.id === s.pane);
+        out[s.source || s.pane] = s.source || (pane ? resolve(pane.source, state.view) : null);
+      });
+      return out;
+    };
+    const wanted = paths(), keys = Object.keys(wanted);
+    if (!keys.length) return formDialog(c);
+    if (keys.some(k => !wanted[k])) return;
+    let got;
+    try { got = await Promise.all(keys.map(k => load(wanted[k]))); } catch { toast(msg('loadFailed'), true); return; }
+    if (JSON.stringify(paths()) !== JSON.stringify(wanted) || overlay.querySelector('.dialog')) return; // the user moved on
+    const records = Object.fromEntries(keys.map((k, i) => [k, got[i]]));
+    formDialog(c, { ...c.dialog, records });
+  }
   function formDialog(c, d = c.dialog, transform = input => input) {
+    if (c.each) { // every row starts chosen, and any can be left out
+      const given = eachRow(c).map(({ r, id, pane }) => ({ id, on: true, label: pane.row ? [bind(pane.row.primary, r), bind(pane.row.meta, r)].filter(Boolean).join(' · ') : id }));
+      d = { ...d, title: msg('eachTitle', { title: d.title, count: given.length }),
+        fields: [...d.fields.filter(f => f.name !== 'eachRows'), { ...d.fields.find(f => f.name === 'eachRows'), name: 'eachRows', type: 'checks', required: true, label: msg('eachRows'), optionsFrom: { given, value: '{id}', label: '{label}', selected: 'on' } }] };
+    }
     const prev = document.activeElement;
     const XHTML = 'http://www.w3.org/1999/xhtml';
     const h = (tag, props) => Object.assign(document.createElementNS(XHTML, tag), props || {});
-    const W = Math.min(520, window.innerWidth - 32);
+    const W = Math.min(520, viewW() - 32);
     const g = el('g', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': d.title }, overlay);
     el('rect', { class: 'dialog-scrim', x: 0, y: 0, width: '100%', height: '100%' }, g);
     const card = el('g', null, g);
     const bg = el('rect', { class: 'dialog-card', x: 0, y: 0, width: W, rx: 10 }, card);
-    text(card, 24, 40, d.title, 'detail-title');
-    let top = 60;
+    const titled = wrapped(card, 24, 40, d.title, W - 48, 26, 'detail-title');
+    heading(titled.t, 2);
+    let top = 34 + titled.height;
     const about = selectedLabel(c); // what is being acted on, such as the selected task
-    if (about) { clip(text(card, 24, 66, about, 'detail-subtitle'), W - 48); top = 80; }
+    if (about) { clip(text(card, 24, top + 6, about, 'detail-subtitle'), W - 48); top += 20; }
     const fo = el('foreignObject', { x: 24, y: top, width: W - 48, height: 40 }, card);
     const form = h('form', { className: 'dialog-form', noValidate: true });
     form.addEventListener('submit', e => e.preventDefault()); // Enter must never navigate
     fo.appendChild(form);
-    const getters = {};
+    const getters = {}, chipsOf = {};
     const lookups = [];
     let firstField = null;
+    const rowsOf = o => {
+      if (o.given) return o.given;
+      const rec = d.records && d.records[o.source || o.pane] || (state.data[state.view + '/' + o.pane] || {}).value;
+      const rows = rec ? get(rec, o.rows) : null;
+      return Array.isArray(rows) ? rows : [];
+    };
     d.fields.forEach(f => {
+      if (f.valueFrom) {
+        const v = get(d.records[f.valueFrom.source || f.valueFrom.pane], f.valueFrom.field);
+        f = { ...f, value: f.kept ?? (v == null ? '' : String(v)) };
+      }
+      if (f.type === 'hidden') { getters[f.name] = () => f.value; return; }
       const fid = 'field-' + f.name + '-' + Math.random().toString(36).slice(2, 8);
       const wrap = h('div', { className: 'field' });
       const label = h('label', { htmlFor: fid, textContent: f.label });
@@ -2322,7 +3042,7 @@
         getters[f.name] = () => inp.value.trim();
         firstField = firstField || inp;
       } else if (f.type === 'date') { // a native date picker; sends YYYY-MM-DD
-        const inp = h('input', { id: fid, name: f.name, type: 'date' });
+        const inp = h('input', { id: fid, name: f.name, type: 'date', value: f.value || '' });
         inp.required = !!f.required;
         inp.addEventListener('input', update);
         wrap.append(inp);
@@ -2333,28 +3053,69 @@
         sel.required = !!f.required;
         let opts = f.options || [];
         if (f.optionsFrom) {
-          const o = f.optionsFrom, rec = state.data[state.view + '/' + o.pane];
-          const rows = rec && rec.value ? get(rec.value, o.rows) : null;
-          opts = Array.isArray(rows) ? rows.map(r => ({ value: bind(o.value, r), label: bind(o.label, r) })) : [];
+          const o = f.optionsFrom;
+          opts = rowsOf(o).map(r => ({ value: bind(o.value, r), label: bind(o.label, r), selected: !!o.selected && truthy(get(r, o.selected)) }));
           if (!opts.length) wrap.append(h('p', { className: 'hint', textContent: o.empty }));
         }
         if (!f.required || opts.length !== 1) sel.append(h('option', { value: '', textContent: f.placeholder || '' }));
-        opts.forEach(o => sel.append(h('option', { value: o.value, textContent: o.label })));
+        opts.forEach(o => sel.append(h('option', { value: o.value, textContent: o.label, selected: f.kept !== undefined ? f.kept === o.value : !!o.selected })));
         sel.addEventListener('change', update);
         wrap.append(sel);
         getters[f.name] = () => sel.value;
         firstField = firstField || sel;
+      } else if (f.type === 'checks') { // any number of the options; a long list has a filter
+        const o = f.optionsFrom, rows = rowsOf(o);
+        const set = h('fieldset', { className: 'checks' });
+        const count = h('span', { className: 'checks-count' });
+        const legend = h('legend', { textContent: f.label });
+        const box = h('div', { className: 'checks-list' });
+        const items = [];
+        let group = null, head = null;
+        rows.forEach(r => {
+          const name = o.group ? String(get(r, o.group) ?? '') : '';
+          if (name && name !== group) { head = h('div', { className: 'checks-group', textContent: name }); box.append(head); }
+          group = name;
+          const row = h('label', { className: 'check' });
+          const cb = h('input', { type: 'checkbox', name: f.name, value: bind(o.value, r), checked: f.kept ? f.kept.includes(bind(o.value, r)) : !!o.selected && truthy(get(r, o.selected)) });
+          cb.addEventListener('change', () => { tally(); update(); });
+          row.append(cb, h('span', { textContent: bind(o.label, r) }));
+          box.append(row);
+          items.push({ cb, row, head: name ? head : null, text: (name + ' ' + bind(o.label, r)).toLowerCase() });
+        });
+        const chosen = () => items.filter(i => i.cb.checked).map(i => i.cb.value);
+        const tally = () => { count.textContent = msg('chosen', { count: chosen().length }); };
+        tally();
+        legend.append(' ', count);
+        set.append(legend);
+        if (!rows.length) set.append(h('p', { className: 'hint', textContent: o.empty }));
+        if (rows.length > 10) {
+          const find = h('input', { type: 'search', autocomplete: 'off', placeholder: msg('filter') });
+          find.setAttribute('aria-label', msg('filterOptions', { title: f.label }));
+          find.addEventListener('input', () => {
+            const q = find.value.trim().toLowerCase();
+            items.forEach(i => { i.row.hidden = !i.text.includes(q); });
+            new Set(items.map(i => i.head)).forEach(hd => { if (hd) hd.hidden = !items.some(i => i.head === hd && !i.row.hidden); });
+            layout();
+          });
+          set.append(find);
+          firstField = firstField || find;
+        }
+        if (rows.length) set.append(box);
+        wrap.replaceChildren(set);
+        getters[f.name] = chosen;
+        firstField = firstField || (items[0] && items[0].cb);
       } else if (f.type === 'textarea') {
-        const ta = h('textarea', { id: fid, name: f.name, rows: 4, maxLength: 4000, placeholder: f.placeholder || '' });
+        const ta = h('textarea', { id: fid, name: f.name, rows: f.valueFrom ? 2 : 4, value: f.value || '', maxLength: 4000, placeholder: f.placeholder || '' });
         ta.required = !!f.required;
         ta.addEventListener('input', update);
         wrap.append(ta);
         getters[f.name] = () => ta.value.trim();
         firstField = firstField || ta;
       } else {
-        const chosen = [];
+        const chosen = [...(f.keptChips || [])];
         const chips = h('div', { className: 'chips', role: 'list' });
         const input = h('input', { id: fid, type: 'search', autocomplete: 'off', placeholder: f.placeholder || '' });
+        input.dataset.field = f.name;
         const draw = () => {
           chips.replaceChildren(...chosen.map((r, i) => {
             const b = h('button', { type: 'button', className: 'chip', textContent: r.title + '  ×' });
@@ -2373,6 +3134,8 @@
           input.focus();
         }));
         wrap.append(chips, input);
+        if (chosen.length) draw();
+        chipsOf[f.name] = chosen;
         getters[f.name] = () => chosen.map(r => ({ kind: r.kind, id: r.id }));
         firstField = firstField || input;
       }
@@ -2382,15 +3145,30 @@
     const buttons = [];
     const close = () => { lookups.forEach(l => l.close()); g.remove(); if (prev && prev.focus) prev.focus(); };
     const submit = () => {
-      if (!ready()) return;
+      if (!ready()) { // go to what is missing, and say so
+        const f = d.fields.find(f => !filled(f));
+        const at = form.querySelector(`[name="${CSS.escape(f.name)}"], [data-field="${CSS.escape(f.name)}"]`);
+        form.querySelectorAll('.missing').forEach(n => n.remove());
+        const note = h('div', { className: 'missing', id: 'missing-field', textContent: msg('fillIn', { label: f.label }) });
+        note.setAttribute('role', 'alert');
+        (at.closest('.field') || at).append(note);
+        at.setAttribute('aria-invalid', 'true');
+        at.setAttribute('aria-describedby', 'missing-field');
+        layout();
+        at.focus();
+        return;
+      }
       const input = {};
       d.fields.forEach(f => {
         const v = getters[f.name]();
-        if (Array.isArray(v) ? v.length : v) input[f.name] = v;
+        // A form that shows present values sends them all: an empty one clears it.
+        if (f.valueFrom || f.type === 'checks' || (f.optionsFrom && f.optionsFrom.selected) || (Array.isArray(v) ? v.length : v)) input[f.name] = v;
       });
       const payload = transform(input);
+      // Refused, the form can be opened again with what was entered.
+      const again = () => formDialog(c, { ...d, fields: d.fields.map(f => ({ ...f, kept: getters[f.name](), value: f.type === 'hidden' ? f.value : getters[f.name](), keptChips: chipsOf[f.name] })) }, transform);
       close();
-      if (payload) send(c, payload);
+      if (payload) send(c, payload, null, again);
     };
     [{ label: msg('cancel'), run: close }, { label: d.submit, primary: true, run: submit }].forEach(b => {
       const bg2 = el('g', { class: 'btn' + (b.primary ? ' primary' : ''), role: 'button', tabindex: 0 }, card);
@@ -2400,32 +3178,44 @@
       bg2.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.run(); } });
       buttons.push(bg2);
     });
-    function ready() {
-      return d.fields.every(f => !f.required || (f.type !== 'recipients' ? getters[f.name]() !== '' : getters[f.name]().length > 0));
+    function filled(f) { return !f.required || getters[f.name]().length > 0; }
+    function ready() { return d.fields.every(filled); }
+    function update() {
+      buttons[1].setAttribute('aria-disabled', !ready());
+      const note = form.querySelector('.missing');
+      const at = note && note.parentElement.querySelector('[aria-invalid]');
+      if (!at || !filled(d.fields.find(f => f.name === (at.name || at.dataset.field)))) return;
+      note.remove();
+      at.removeAttribute('aria-invalid');
+      at.removeAttribute('aria-describedby');
+      layout();
     }
-    function update() { buttons[1].setAttribute('aria-disabled', !ready()); }
+    let placed = null;
     // layout sizes the form to its content and places the buttons under it.
     function layout() {
+      form.style.maxHeight = narrow() ? 'none' : Math.max(160, window.innerHeight - top - 120) + 'px'; // a long form scrolls; a narrow page does instead
       const fh = Math.ceil(form.getBoundingClientRect().height) + 4;
       fo.setAttribute('height', fh);
-      const by = top + fh + 16;
+      let by = top + fh + 16;
       let x = W - 24;
       [...buttons].reverse().forEach(b => {
         const t = b.querySelector('text'), r = b.querySelector('rect');
         const bw = width(t) + 32;
+        if (x < W - 24 && x - bw < 24) { x = W - 24; by += 40; } // the next line
         x -= bw;
         r.setAttribute('x', x); r.setAttribute('y', by); r.setAttribute('width', bw);
         t.setAttribute('x', x + 16); t.setAttribute('y', by + 21);
         x -= 8;
       });
       bg.setAttribute('height', by + 32 + 24);
-      card.setAttribute('transform', `translate(${(window.innerWidth - W) / 2},${Math.max(16, (window.innerHeight - by - 56) / 3)})`);
+      if (placed === null || !narrow()) placed = pageY() + Math.max(16, (window.innerHeight - by - 56) / 3); // typing does not move it down a scrolled page
+      card.setAttribute('transform', `translate(${(viewW() - W) / 2},${placed})`);
     }
     g.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); }
       else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
       else if (e.key === 'Tab') { // keep focus inside the dialog
-        const stops = [...form.querySelectorAll('textarea, input, select, button'), ...buttons];
+        const stops = [...[...form.querySelectorAll('textarea, input, select, button')].filter(n => n.getClientRects().length), ...buttons];
         const i = stops.indexOf(document.activeElement);
         e.preventDefault();
         stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
@@ -2449,13 +3239,14 @@
   // dialog shows a modal with a message (string or lines) and buttons.
   function dialog(title, body, buttons) {
     const prev = document.activeElement;
-    const W = Math.min(460, window.innerWidth - 32);
+    const W = Math.min(460, viewW() - 32);
     const g = el('g', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, overlay);
     el('rect', { class: 'dialog-scrim', x: 0, y: 0, width: '100%', height: '100%' }, g);
     const card = el('g', null, g);
     const bg = el('rect', { class: 'dialog-card', x: 0, y: 0, width: W, rx: 10 }, card);
-    text(card, 24, 40, title, 'detail-title');
-    let y = 72;
+    const titled = wrapped(card, 24, 40, title, W - 48, 26, 'detail-title');
+    heading(titled.t, 2);
+    let y = 46 + titled.height;
     (Array.isArray(body) ? body : [body]).forEach(line => { y += wrap(card, 24, y, line, W - 48, 22, 'body-text'); });
     y += 12;
     let x = W - 24;
@@ -2466,6 +3257,7 @@
       const r = el('rect', { y, height: 32, rx: 6 }, bg2);
       const t = text(bg2, 0, y + 21, b.label);
       const bw = width(t) + 32;
+      if (x < W - 24 && x - bw < 24) { x = W - 24; y += 40; r.setAttribute('y', y); t.setAttribute('y', y + 21); } // the next line
       x -= bw;
       r.setAttribute('x', x); r.setAttribute('width', bw); t.setAttribute('x', x + 16);
       x -= 8;
@@ -2475,7 +3267,7 @@
       btns.unshift(bg2);
     });
     bg.setAttribute('height', y + 56);
-    card.setAttribute('transform', `translate(${(window.innerWidth - W) / 2},${Math.max(16, (window.innerHeight - y - 56) / 3)})`);
+    card.setAttribute('transform', `translate(${(viewW() - W) / 2},${pageY() + Math.max(16, (window.innerHeight - y - 56) / 3)})`);
     g.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); close(); }
       if (e.key === 'Tab') { // keep focus inside the dialog
@@ -2497,7 +3289,7 @@
     show(popup, true);
     const tr = title.getBoundingClientRect();
     const w = popup.querySelector('.menu-card').getBBox().width;
-    popup.setAttribute('transform', `translate(${Math.min(tr.left, window.innerWidth - w - 8)},${MENUBAR_H - 2})`);
+    popup.setAttribute('transform', `translate(${Math.max(0, Math.min(tr.left, viewW() - w - 8))},${pageY() + tr.bottom + 4})`);
     title.setAttribute('aria-expanded', 'true');
     state.openMenu = id;
     const items = [...popup.querySelectorAll('.menu-item:not([hidden])')];
@@ -2601,6 +3393,27 @@
     tabs[(i + (e.key === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length].focus();
   });
 
+  // Letters in a date box, as court staff know them from other systems. The
+  // arrow keys still change the day, month, or year they are in.
+  document.addEventListener('keydown', e => {
+    const box = e.target;
+    if (box.tagName !== 'INPUT' || box.type !== 'date' || box.readOnly || e.ctrlKey || e.altKey || e.metaKey) return;
+    const now = new Date(), key = e.key.toLowerCase();
+    const at = box.value ? new Date(box.value + 'T12:00') : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    if (key === 't' || key === 'y') at.setFullYear(now.getFullYear(), now.getMonth(), now.getDate() - (key === 'y' ? 1 : 0));
+    else if (key === 'w') at.setDate(at.getDate() + (e.shiftKey ? -7 : 7));
+    else if (key === 'b') at.setDate(1);
+    else if (key === 'e') at.setMonth(at.getMonth() + 1, 0);
+    else if (key === 'n') at.setDate(at.getDate() + ((8 - at.getDay()) % 7 || 7)); // next Monday
+    else if (key === '+' || key === '=') at.setDate(at.getDate() + 1);
+    else if (key === '-') at.setDate(at.getDate() - 1);
+    else return;
+    e.preventDefault();
+    box.value = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
   // ------------------------------------------------------------ shortcuts
   const shortcutMap = {};
   for (const [id, c] of Object.entries(spec.commands)) if (c.shortcut) shortcutMap[c.shortcut] = () => run(id);
@@ -2633,6 +3446,10 @@
     altAlone = e.key === 'Alt' && !e.ctrlKey && !e.shiftKey && !e.metaKey;
     if (e.defaultPrevented) return;
     if (e.key === 'F10') { e.preventDefault(); focusMenuBar(); return; }
+    if (e.key === 'Escape' && !overlay.querySelector('.dialog') && !(e.target.closest && e.target.closest('input, textarea, select, .menu-title'))) {
+      const last = [...document.querySelectorAll('.toast.kept')].pop();
+      if (last) { e.preventDefault(); last._dismiss(); return; }
+    }
     const tag = e.target.tagName ? e.target.tagName.toLowerCase() : '';
     const typing = tag === 'input' || tag === 'select' || tag === 'textarea' || e.target.isContentEditable;
     const name = keyName(e);
@@ -2677,22 +3494,37 @@
       saveWidths();
     });
   });
-  window.addEventListener('resize', () => { redrawSoon(); stackToasts(); closeMenu(false); });
+  let resizing = 0;
+  window.addEventListener('resize', () => {
+    redrawSoon(); stackToasts(); closeMenu(false);
+    cancelAnimationFrame(resizing);
+    resizing = requestAnimationFrame(() => {
+      layoutMenuBar(); layoutStatus();
+      if (state.view) layoutToolbar(document.querySelector(`#view-${state.view} .toolbar`));
+    });
+  });
 
   // ------------------------------------------------- measured relayout
   // The generator estimates text widths; these functions measure real text.
   function layoutToolbar(svg) {
     if (!svg) return;
-    let x = 8;
+    // Buttons that do not fit beside the view's search go on another line.
+    const rowH = Number(svg.dataset.rowHeight || (svg.dataset.rowHeight = svg.getAttribute('height')));
+    const bar = svg.parentNode;
+    const room = (bar.clientWidth || Infinity) - (!narrow() && bar.querySelector('.view-search') ? 212 : 0) - 8;
+    let x = 8, row = 0, widest = 0;
     svg.querySelectorAll(':scope > .cmd-btn:not([hidden])').forEach(g => {
       const t = g.querySelector('text');
       const hasIcon = !!g.querySelector('use');
       const w = width(t) + (hasIcon ? 42 : 20);
       g.querySelector('.hit').setAttribute('width', w);
-      g.setAttribute('transform', `translate(${x},0)`);
+      if (x > 8 && x + w > room) { x = 8; row++; }
+      g.setAttribute('transform', `translate(${x},${row * rowH})`);
       x += w + 4;
+      widest = Math.max(widest, x);
     });
-    svg.setAttribute('width', x + 8);
+    svg.setAttribute('width', widest + 8);
+    svg.setAttribute('height', (row + 1) * rowH);
   }
   function layoutMenuBar() {
     const brandSvg = document.querySelector('.menubar-brand');
@@ -2701,14 +3533,17 @@
     brandSvg.querySelector('.brand-mark .hit').setAttribute('width', brandEnd);
     brandSvg.setAttribute('width', brandEnd + 16);
     const svg = document.querySelector('.menubar-menus');
-    let x = 8;
+    let x = 8, row = 0, widest = 0;
     titles().forEach(g => {
       const w = width(g.querySelector('text')) + 20;
       g.querySelector('.hit').setAttribute('width', w);
-      g.setAttribute('transform', `translate(${x},0)`);
+      if (narrow() && x > 8 && x + w > viewW() - 8) { x = 8; row++; }
+      g.setAttribute('transform', `translate(${x},${row * MENUBAR_H})`);
       x += w + 2;
+      widest = Math.max(widest, x);
     });
-    svg.setAttribute('width', x + 8);
+    svg.setAttribute('width', widest + 8);
+    svg.setAttribute('height', (row + 1) * MENUBAR_H);
     document.querySelectorAll('.menu-popup').forEach(p => {
       show(p, true);
       let lw = 0, sw = 0;
@@ -2729,16 +3564,34 @@
   }
   function layoutStatus() {
     document.querySelectorAll('.statusbar svg').forEach(svg => {
-      let x = 12;
+      const rowH = Number(svg.dataset.rowHeight || (svg.dataset.rowHeight = svg.getAttribute('height')));
+      let x = 12, row = 0, widest = 0;
       svg.querySelectorAll('.status-item').forEach(g => {
         if (g.hasAttribute('hidden')) return;
         const t = g.querySelector('text');
         const hasIcon = !!g.querySelector('use');
+        if (t.firstElementChild) t.textContent = t.textContent; // one line again, if it was wrapped
+        const w = width(t) + (hasIcon ? 18 : 0);
+        if (narrow() && 12 + w > viewW() - 8) { // longer than a line: on lines of its own
+          if (x > 12) { x = 12; row++; }
+          if (hasIcon) g.querySelector('use').setAttribute('x', x);
+          const tx = x + (hasIcon ? 18 : 0), { lines, ends } = layoutLines(svg, t.textContent, viewW() - 8 - tx, null);
+          t.textContent = '';
+          lines.forEach((ln, i) => { el('tspan', { x: tx, dy: i ? 16 : 0 }, t).textContent = ln + ends[i]; });
+          g.setAttribute('transform', `translate(0,${row * rowH})`);
+          row += Math.ceil(lines.length * 16 / rowH);
+          widest = viewW() - 4;
+          return;
+        }
+        if (narrow() && x > 12 && x + w > viewW() - 8) { x = 12; row++; }
+        g.setAttribute('transform', `translate(0,${row * rowH})`);
         if (hasIcon) { g.querySelector('use').setAttribute('x', x); x += 18; }
         t.setAttribute('x', x);
         x += width(t) + 20;
+        widest = Math.max(widest, x);
       });
-      svg.setAttribute('width', x);
+      svg.setAttribute('width', widest);
+      svg.setAttribute('height', (row + 1) * rowH);
     });
   }
 
@@ -2772,18 +3625,24 @@
     setTimeout(updateEnablement); // permissions decide some commands
     const svg = document.querySelector('.menubar-user');
     const name = bind(userSpec.label, d);
-    svg.querySelector('.avatar-initials').textContent = bind(userSpec.initials, d);
+    // The initials stand in for a picture, and only then are part of the name.
+    const initials = svg.querySelector('.avatar-initials');
+    const pictured = on => {
+      show(img, on);
+      show(initials, !on);
+      svg.setAttribute('aria-label', (on || !initials.textContent ? '' : initials.textContent + ', ') + msg('currentUser', { name }));
+    };
+    initials.textContent = bind(userSpec.initials, d);
     svg.querySelector('title').textContent = devSwitch ? `${name}. ${msg('switchUser')}` : name;
-    svg.setAttribute('aria-label', msg('currentUser', { name }));
     const img = svg.querySelector('.avatar-img');
     const src = bind(userSpec.avatar, d);
+    pictured(false);
     if (src) {
-      img.onerror = () => show(img, false);
-      img.onload = () => show(img, true);
+      img.onerror = () => pictured(false);
+      img.onload = () => pictured(true);
       img.setAttribute('href', src);
     } else {
       img.removeAttribute('href');
-      show(img, false);
     }
   }
 
@@ -2791,7 +3650,7 @@
     const avatar = document.querySelector('.menubar-user');
     closeUserMenu();
     let users;
-    try { users = await load(devSwitch.source); } catch { toast(msg('loadFailed')); return; }
+    try { users = await load(devSwitch.source); } catch { toast(msg('loadFailed'), true); return; }
     const currentId = currentUser ? bind(devSwitch.id, currentUser) : null;
     const W = 280, rowH = 44;
     const g = el('g', { class: 'user-menu', id: 'user-menu', role: 'menu', 'aria-label': msg('switchUser') }, overlay);
@@ -2814,7 +3673,7 @@
       item.addEventListener('click', () => chooseUser(u));
     });
     const r = avatar.getBoundingClientRect();
-    g.setAttribute('transform', `translate(${Math.max(8, r.right - W)},${MENUBAR_H - 2})`);
+    g.setAttribute('transform', `translate(${Math.max(8, r.right - W)},${pageY() + r.bottom - 2})`);
     avatar.setAttribute('aria-expanded', 'true');
     const items = [...g.querySelectorAll('.user-option')];
     (items.find(n => n.getAttribute('aria-checked') === 'true') || items[0]).focus();
@@ -2854,7 +3713,7 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       announceSessionChange(API);
       location.reload();
-    } catch { toast(msg('loadFailed')); }
+    } catch { toast(msg('loadFailed'), true); }
   }
 
   if (devSwitch) {
@@ -2891,7 +3750,7 @@
       });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       announceSessionChange(API);
-    } catch { toast(msg('loadFailed')); }
+    } catch { toast(msg('loadFailed'), true); }
   }
 
   async function bindShell() {
@@ -2909,14 +3768,24 @@
   async function start() {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     layoutMenuBar();
-    const fromHash = (location.hash.match(/^#view=(\w+)/) || [])[1];
+    // #view=cases opens a view, and #view=cases&list=<id> a record in it.
+    const asked = new URLSearchParams(location.hash.slice(1));
+    const fromHash = asked.get('view');
     await signInFromLink();
     await bindShell();
     if (!document.querySelector('.menubar-user')) applyRole(null);
-    showView(spec.views[fromHash] && viewAllowed(fromHash) ? fromHash : startView());
+    if (Object.hasOwn(spec.views, fromHash || '') && viewAllowed(fromHash)) {
+      const list = spec.views[fromHash].panes.find(p => p.type === 'list');
+      const id = list && asked.get(list.id);
+      if (id) openTarget({ view: fromHash, pane: list.id, id: '{id}' }, { id });
+      else showView(fromHash);
+    } else showView(startView());
     loadBadges();
     loadBookmarks();
-    if (cfg.mode !== 'preview') commands.connect();
+    if (cfg.mode !== 'preview') {
+      commands.connect();
+      watchSession(API, msg, lang);
+    }
     if (cfg.mode === 'preview') toast(msg('preview'));
   }
   start();

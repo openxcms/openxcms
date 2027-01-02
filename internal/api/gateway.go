@@ -33,8 +33,17 @@ func (s *Server) gateway() {
 
 // toStandIn passes a request to the stand-in as the signed-in user.
 func (s *Server) toStandIn(w http.ResponseWriter, r *http.Request) {
+	who, err := s.standInUser(r)
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
+	r = r.Clone(r.Context())
+	r.Header.Del(DevUserHeader)
+	if who != "" {
+		r.Header.Set(DevUserHeader, who)
+	}
 	if s.signIn != nil {
-		r = r.Clone(r.Context())
 		if c := s.standInCookie(r); c != "" {
 			r.Header.Set("Cookie", c)
 		} else {
@@ -78,6 +87,14 @@ func (s *Server) fetchFallback(r *http.Request) (data []byte, status int, ok boo
 	if v := s.standInCookie(r); v != "" {
 		req.Header.Set("Cookie", v)
 	}
+	who, err := s.standInUser(r)
+	if err != nil {
+		s.cfg.Log.Error("user not read for the stand-in", "error", err)
+		return nil, http.StatusServiceUnavailable, false
+	}
+	if who != "" {
+		req.Header.Set(DevUserHeader, who)
+	}
 	if v := r.Header.Get("Accept-Language"); v != "" {
 		req.Header.Set("Accept-Language", v)
 	}
@@ -103,6 +120,9 @@ func (s *Server) relay(ctx context.Context, r *http.Request, c *client, fromClie
 	h := http.Header{}
 	if v := s.standInCookie(r); v != "" {
 		h.Set("Cookie", v)
+	}
+	if v, err := s.standInUser(r); err == nil && v != "" {
+		h.Set(DevUserHeader, v)
 	}
 	dctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	up, _, err := websocket.Dial(dctx, u.String(), &websocket.DialOptions{HTTPHeader: h})

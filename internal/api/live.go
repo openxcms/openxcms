@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"openxcms/internal/access"
 	"openxcms/ui/caselists"
 	"slices"
 	"strings"
@@ -322,6 +323,14 @@ func (s *Server) changeFor(ctx context.Context, v viewer, table, row string) (st
 			return "", nil, false
 		}
 		return "account/" + row, []string{"/api/v1/ledgers", "/api/v1/ledgers/" + feesLedger + "/accounts", "/api/v1/accounts/" + row, "/api/v1/cases/" + caseID}, true
+	}
+	// User Admin's records reach the users whose roles open them (ADR 0057).
+	if admin := map[string][2]string{"app_user": {usersView, "users"}, "app_group": {groupsView, "groups"}, "workspace_role": {rolesView, "roles"}}[table]; admin[0] != "" {
+		held, err := access.Resolve(ctx, db, v.Roles)
+		if err != nil || !held.Role.AllowsView(admin[0]) {
+			return "", nil, false
+		}
+		return "", []string{"/api/v1/admin/" + strings.TrimSuffix(admin[1], "s") + "-lists*", "/api/v1/admin/" + admin[1] + "/" + row}, true
 	}
 	return "", nil, false
 }

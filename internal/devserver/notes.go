@@ -240,6 +240,7 @@ var partyLists = []partyList{
 		return len(cases) > 0 && cases[0] < listLimit
 	}},
 	{"several", "In more than one case", "people", func(s *Server, records *records, id string) bool { return len(records.CasesOf(id)) > 1 }},
+	{"frequent", "In three or more cases", "folder", func(s *Server, records *records, id string) bool { return len(records.CasesOf(id)) >= 3 }},
 	{"noted", "With notes", "doc", func(s *Server, records *records, id string) bool {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -281,7 +282,13 @@ func (s *Server) handlePartyList(w http.ResponseWriter, r *http.Request) {
 				ids = append(ids, p.ID)
 			}
 		}
-		sort.SliceStable(ids, func(a, b int) bool { return d.CasesOf(ids[a])[0] < d.CasesOf(ids[b])[0] })
+		sort.SliceStable(ids, func(a, b int) bool {
+			ca, cb := d.CasesOf(ids[a]), d.CasesOf(ids[b])
+			if id == "frequent" && len(ca) != len(cb) {
+				return len(ca) > len(cb)
+			}
+			return ca[0] < cb[0]
+		})
 		if len(ids) > listLimit {
 			ids = ids[:listLimit]
 		}

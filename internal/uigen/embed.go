@@ -13,4 +13,6 @@ var workspaceJS []byte
 var runtimeJS = webclient.WithCommands(workspaceJS)
 
 //go:embed runtime/natui.css
-var runtimeCSS []byte
+var workspaceCSS []byte
+
+var runtimeCSS = webclient.WithSessionStyles(workspaceCSS)

@@ -101,7 +101,9 @@ The queue database is its own RDS for PostgreSQL **Multi-AZ** instance, never a 
 
 Each organization's annotation database is its own RDS instance, from the migrations in `migrations/annotation/`. It has its own Secrets Manager secret, KMS key, backup plan, and retention.
 
+- Attorney offices share one annotation database and one `cmd/counsel` service, unless an office asks for its own ([ADR 0059](adr/0059-attorney-offices.md)). The service reaches that database, the reader replica, and the queue database's sessions.
 - The court's annotation database is sized like the queue database.
+- The judges have one of their own ([ADR 0065](adr/0065-judges-bench.md)), reached only by the API, with its own credentials and key. Few people should be able to restore its backups.
 - A law firm or agency with few users can use **Aurora Serverless v2**, which can scale to zero when idle. A firm that holds its own database can run it in its own AWS account and grant the API's role access to that one secret.
 - The API opens a connection only to the signed-in user's organization's database. Keep a table of organization → secret ARN in the API's configuration, never in the court record.
 
@@ -156,6 +158,7 @@ Object Lock in compliance mode cannot be shortened, even by the account's root u
 | `OPENXCMS_PUBLIC_URL` | The public replica instance |
 | `OPENXCMS_EXTERNAL_URL` | The reader replica |
 | `OPENXCMS_QUEUE_*_URL` | The queue database, one role per service |
+| `OPENXCMS_JUDGES_URL` | The judges' annotation database. Without it there is no bench. |
 | `OPENXCMS_ANNOTATION_URL` | The court's annotation database. Other organizations' come from the organization table. |
 | Write-once object store directory | The S3 Object Lock bucket |
 | nginx in front of `../websites/openxcms` | CloudFront in front of S3 and the ALB |

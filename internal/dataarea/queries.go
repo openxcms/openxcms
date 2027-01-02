@@ -22,10 +22,10 @@ var queryFiles embed.FS
 // maxSQL is the longest query that can be saved, in characters.
 const maxSQL = 8192
 
-// reportQueries gives each report's query by its ID. A report whose records
+// ReportQueries gives each report's query by its ID. A report whose records
 // are not in the database yet, such as protective orders, has none: its
 // query reads the listing the workspace computes.
-func reportQueries() (map[string]string, error) {
+func ReportQueries() (map[string]string, error) {
 	all, err := template.ParseFS(queryFiles, "queries/*")
 	if err != nil {
 		return nil, err

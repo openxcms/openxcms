@@ -172,7 +172,10 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request) {
 
 // Sign makes an ES256 ID token from claims with the issuer's key, so tests
 // can also make tokens the flow would not.
-func (i *Issuer) Sign(claims map[string]any) string {
+func (i *Issuer) Sign(claims map[string]any) string { return i.SignJSON(claims) }
+
+// SignJSON signs any JSON value, for tests of claims that are not an object.
+func (i *Issuer) SignJSON(claims any) string {
 	i.init()
 	enc := func(v any) string { b, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(b) }
 	signed := enc(map[string]string{"alg": "ES256", "typ": "JWT", "kid": i.kid}) + "." + enc(claims)

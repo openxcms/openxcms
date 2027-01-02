@@ -25,6 +25,7 @@ __pycache__/
 
 # Binaries built at the repository root (go build ./cmd/...)
 /api
+/benchgen
 /formgen
 /processor
 /olap

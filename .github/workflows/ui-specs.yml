@@ -21,7 +21,11 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
           go vet ./...
-      - run: go test ./internal/... ./cmd/... ./ui/... ./schemas
+      - name: Install the fonts that archival copies embed
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+      - name: Unit tests, and the functions they must cover in full
+        run: scripts/unit-coverage.sh
+      - run: go test ./schemas
       - name: Validate case type definitions and run their scenarios
         run: |
           go run ./cmd/defsim -check $(ls definitions/examples/*.yaml | grep -v '\.scenario\.yaml$')
@@ -58,7 +62,7 @@ jobs:
           dpkg-deb --extract clickhouse.deb ch
           echo "OPENXCMS_TEST_CLICKHOUSE_BIN=$RUNNER_TEMP/ch/usr/bin/clickhouse" >> "$GITHUB_ENV"
       - name: Install accessibility scanner
-        run: npm install --prefix "$RUNNER_TEMP/axe" --no-save --ignore-scripts axe-core@4.10.3
+        run: npm install --prefix "$RUNNER_TEMP/axe" --no-save --ignore-scripts axe-core@4.14.1
       - name: Test the write path, browser and accessibility without skips
         shell: bash
         run: |

@@ -640,6 +640,18 @@ areas:
           - [Organization, The court's staff (ADR 0018)]
         defaults:
           retention: 3650
+      - id: annotation-judges
+        kind: service_database
+        title: Judges' annotations
+        icon: note
+        summary: Each judge's private notes, work, and prepared orders. Not the court record.
+        tags: [annotations, judges]
+        facts:
+          - [Address, '127.0.0.1:5436']
+          - [Database, openxcms_annotation_judges]
+          - [Organization, 'The judges, each apart from the others (ADR 0065)']
+        defaults:
+          retention: 3650
       - id: config
         kind: service_database
         title: Configuration database

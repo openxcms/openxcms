@@ -23,6 +23,9 @@ var workspace = func() *uigen.Roles {
 	return cfg
 }()
 
+// Workspace is the workspace's role file. Treat it as read-only.
+func Workspace() *uigen.Roles { return workspace }
+
 // AllowsView applies the union of direct and inherited role grants.
 func AllowsView(names []string, view string) bool {
 	for _, name := range names {

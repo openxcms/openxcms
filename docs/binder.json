@@ -576,6 +576,17 @@
               ]
             },
             {
+              "title": "Felony case type with warrants and bonds (version 3)",
+              "type": "Text",
+              "filename": "definitions/examples/criminal-felony-counts.v3.yaml",
+              "description": "Version 2 with bonds, and warrants that are issued, served, or recalled.",
+              "tags": [
+                "case type",
+                "warrants",
+                "CR-FELONY-COUNTS"
+              ]
+            },
+            {
               "title": "Felony case type for filing demos",
               "type": "Text",
               "filename": "definitions/examples/criminal-felony.v1.yaml",
@@ -597,6 +608,16 @@
               ]
             },
             {
+              "title": "Traffic citation with a searchable number (version 2)",
+              "type": "Text",
+              "filename": "definitions/examples/traffic-citation.v2.yaml",
+              "description": "Version 1 with the citation number, which the public search finds.",
+              "tags": [
+                "case type",
+                "TR-CITATION"
+              ]
+            },
+            {
               "ref": "docs/adr/0043-payment-and-waiver-authority.md",
               "description": "How payments and signed waivers are checked, which fines and fees also rely on."
             },
@@ -615,6 +636,22 @@
             {
               "ref": "definitions/reporting/nods.v1.json",
               "description": "How criminal and traffic case types are counted in national court statistics."
+            },
+            {
+              "ref": "docs/requirements/attorney-offices.md",
+              "description": "What prosecutors and defenders expect of their own office's system (AO)."
+            },
+            {
+              "ref": "docs/attorney-offices.md",
+              "description": "How a prosecutor's or defender's office runs its own work beside the court."
+            },
+            {
+              "ref": "docs/requirements/supervision.md",
+              "description": "What probation, parole, pretrial, and specialty court agencies expect of their own system (SV)."
+            },
+            {
+              "ref": "docs/supervision-agencies.md",
+              "description": "How a supervision agency runs its own work beside the court."
             }
           ]
         },
@@ -747,6 +784,26 @@
             {
               "ref": "definitions/reporting/nods.v1.json",
               "description": "How a dissolution is counted in national court statistics."
+            },
+            {
+              "title": "Dependency case type",
+              "type": "Text",
+              "filename": "definitions/examples/dependency.v1.yaml",
+              "description": "A fictional dependency case with its time limits, and protection orders with their service.",
+              "tags": [
+                "case type",
+                "JV-DEPENDENCY"
+              ]
+            },
+            {
+              "title": "Dependency example, step by step",
+              "type": "Text",
+              "filename": "definitions/examples/dependency.v1.scenario.yaml",
+              "description": "A fictional case run through the time limits, with the steps the court refuses and why.",
+              "tags": [
+                "scenario",
+                "JV-DEPENDENCY"
+              ]
             }
           ]
         },
@@ -789,6 +846,16 @@
             {
               "ref": "definitions/reporting/nods.v1.json",
               "description": "How an estate is counted in national court statistics."
+            },
+            {
+              "title": "Estate case type",
+              "type": "Text",
+              "filename": "definitions/examples/estate.v1.yaml",
+              "description": "A fictional estate: letters, the inventory deadline, and closing.",
+              "tags": [
+                "case type",
+                "PR-ESTATE"
+              ]
             }
           ]
         },
@@ -926,6 +993,10 @@
             {
               "ref": "docs/research/california-ccms-v4/README.md",
               "description": "One system for every case category: what California learned."
+            },
+            {
+              "ref": "docs/requirements/ui.md",
+              "description": "What the screens must do in every practice area, ranked by priority (UI)."
             }
           ]
         }
@@ -1018,6 +1089,53 @@
             "criminal",
             "traffic"
           ]
+        },
+        {
+          "title": "Attorney office requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/attorney-offices.md",
+          "description": "What prosecutors, defenders, and law firms expect of their own office's system, and what is built.",
+          "tags": [
+            "attorney",
+            "prosecutor",
+            "defender",
+            "law firm"
+          ]
+        },
+        {
+          "title": "Supervision agency requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/supervision.md",
+          "description": "What probation, parole, pretrial, diversion, and specialty court agencies expect, and what is built.",
+          "tags": [
+            "probation",
+            "parole",
+            "pretrial",
+            "diversion",
+            "treatment court"
+          ]
+        },
+        {
+          "title": "Judges' bench requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/judges.md",
+          "description": "What judges expect of the screen they work from, and what is built.",
+          "tags": [
+            "judges",
+            "bench",
+            "orders"
+          ]
+        },
+        {
+          "title": "User interface requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/ui.md",
+          "description": "What the screens must do, ranked by priority from the manuals of other courts' systems, and what is built.",
+          "tags": [
+            "screens",
+            "priority",
+            "requirements"
+          ]
         }
       ],
       "layout": {
@@ -1025,6 +1143,877 @@
         "y": 14,
         "columns": 2
       }
+    },
+    {
+      "label": "Sources",
+      "footer": "Where the requirements come from",
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "columns": 6
+      },
+      "tiles": [
+        {
+          "title": "Sources of the requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/README.md",
+          "description": "Every source in one table, with its code, what it contributed and how many requirements cite it.",
+          "tags": [
+            "sources",
+            "requirements",
+            "evidence"
+          ],
+          "thumbnail": "checklist"
+        },
+        {
+          "title": "North Dakota: case system requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/north-dakota.md",
+          "description": "North Dakota Supreme Court, UCIS Replacement RFP 180-08-01, Attachment 4: Requirements. 2008.",
+          "tags": [
+            "source",
+            "requirements",
+            "ND"
+          ]
+        },
+        {
+          "title": "Hawaii: case system requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/hawaii.md",
+          "description": "Hawaii State Judiciary, RFP J12282, Appendix 4: Judiciary Integrated Case Management Functional Requirements.",
+          "tags": [
+            "source",
+            "requirements",
+            "HI"
+          ]
+        },
+        {
+          "title": "District of Columbia: work statement",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/district-of-columbia.md",
+          "description": "District of Columbia Superior Court, CMS Implementation Statement of Work, 2019.",
+          "tags": [
+            "source",
+            "requirements",
+            "DC"
+          ]
+        },
+        {
+          "title": "San Luis Obispo, California: requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/san-luis-obispo.md",
+          "description": "San Luis Obispo Superior Court, California, business and functional requirements, 2012. 95 pages.",
+          "tags": [
+            "source",
+            "requirements",
+            "SLO"
+          ]
+        },
+        {
+          "title": "California CCMS V4",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/california-ccms-v4.md",
+          "description": "California's statewide case management system, version 4: its requirements, tests, assessments and end.",
+          "tags": [
+            "source",
+            "requirements",
+            "CA"
+          ]
+        },
+        {
+          "title": "Joint Technology Committee standards",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/joint-technology-committee.md",
+          "description": "COSCA/NACM Joint Technology Committee, functional standards for civil (2001), domestic relations (2003), criminal (2003), juvenile (2004), and traffic (2005), and the 2017 court component model.",
+          "tags": [
+            "source",
+            "requirements",
+            "JTC"
+          ]
+        },
+        {
+          "title": "National Open Court Data Standards",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/national-open-court-data-standards.md",
+          "description": "National Center for State Courts, National Open Court Data Standards, with its guides for criminal, family, domestic violence and guardianship cases.",
+          "tags": [
+            "source",
+            "requirements",
+            "NODS"
+          ]
+        },
+        {
+          "title": "Guardianship technology standards",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/guardianship-technology-standards.md",
+          "description": "National Center for State Courts, ABA Commission on Law and Aging, and National Disability Rights Network, guardianship technology standards.",
+          "tags": [
+            "source",
+            "requirements",
+            "GTS"
+          ]
+        },
+        {
+          "title": "Survey of court systems: accepted proposals",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/survey-proposals.md",
+          "description": "This project's survey of court case management systems. It proposes candidate requirements, CS-01 onward, each with the systems it came from.",
+          "tags": [
+            "source",
+            "requirements",
+            "CS"
+          ]
+        },
+        {
+          "title": "California: Assembly Bill 747",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/california-ab-747.md",
+          "description": "California's proof of service law, read through the Judicial Council's 2026 proposal to carry it out.",
+          "tags": [
+            "source",
+            "requirements",
+            "AB747"
+          ]
+        },
+        {
+          "title": "California: dependency lawyers",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/california-dependency-lawyers.md",
+          "description": "What lawyers for children and parents in California dependency cases need from a case system.",
+          "tags": [
+            "source",
+            "requirements",
+            "CDL"
+          ]
+        },
+        {
+          "title": "California: Los Angeles dispositions",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/los-angeles.md",
+          "description": "Los Angeles Superior Court, report on criminal results that never reached the state's records, February 2026.",
+          "tags": [
+            "source",
+            "requirements",
+            "LA"
+          ]
+        },
+        {
+          "title": "California: MyCitations",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/california-mycitations.md",
+          "description": "California's online service for asking for a lower fine, described in a 2025 report to the legislature.",
+          "tags": [
+            "source",
+            "requirements",
+            "MYC"
+          ]
+        },
+        {
+          "title": "California State Auditor: restitution",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/california-state-auditor.md",
+          "description": "California State Auditor, report 2025-117 on restitution, 2026.",
+          "tags": [
+            "source",
+            "requirements",
+            "CSA"
+          ]
+        },
+        {
+          "title": "Florida: functional requirements",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/florida.md",
+          "description": "Florida courts, functional requirements, 2002.",
+          "tags": [
+            "source",
+            "requirements",
+            "FL"
+          ]
+        },
+        {
+          "title": "Indiana: abstract of judgment, foreclosure",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/indiana.md",
+          "description": "Indiana's electronic Abstract of Judgment, and Allen County's program for money left over after a foreclosure sale.",
+          "tags": [
+            "source",
+            "requirements",
+            "IN"
+          ]
+        },
+        {
+          "title": "Maryland: family services",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/maryland.md",
+          "description": "Family services at Maryland's circuit courts, such as Harford County.",
+          "tags": [
+            "source",
+            "requirements",
+            "MD"
+          ]
+        },
+        {
+          "title": "Missouri: charge codes and warrant audit",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/missouri.md",
+          "description": "Missouri's statewide charge code table, and a state audit of court records in Wellston.",
+          "tags": [
+            "source",
+            "requirements",
+            "MO"
+          ]
+        },
+        {
+          "title": "Nebraska: JUSTICE 2.0 request",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/nebraska.md",
+          "description": "Nebraska Judicial Branch, request for proposals for JUSTICE 2.0, November 2026.",
+          "tags": [
+            "source",
+            "requirements",
+            "NE"
+          ]
+        },
+        {
+          "title": "New Mexico: garnishment procedure",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/new-mexico.md",
+          "description": "New Mexico courts, garnishment procedure, 2016.",
+          "tags": [
+            "source",
+            "requirements",
+            "NM"
+          ]
+        },
+        {
+          "title": "Ohio: standards and victims' rights",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/ohio.md",
+          "description": "Supreme Court of Ohio, functional standards and victims' rights toolkit, and the Attorney General's disposition reporting manual.",
+          "tags": [
+            "source",
+            "requirements",
+            "OH"
+          ]
+        },
+        {
+          "title": "Oregon: tribal children in dependency cases",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/oregon.md",
+          "description": "Oregon courts, data capacity assessment for dependency cases.",
+          "tags": [
+            "source",
+            "requirements",
+            "OR"
+          ]
+        },
+        {
+          "title": "Pennsylvania: record clearing",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/pennsylvania.md",
+          "description": "Pennsylvania's automatic clearing of records, as described in a 2026 study of clean slate laws.",
+          "tags": [
+            "source",
+            "requirements",
+            "PA"
+          ]
+        },
+        {
+          "title": "Texas: bail reports and evictions",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/texas.md",
+          "description": "Texas courts: the Public Safety Report System for bail decisions, and eviction practice while rental aid is pending.",
+          "tags": [
+            "source",
+            "requirements",
+            "TX"
+          ]
+        },
+        {
+          "title": "Texas State Auditor: competency waits",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/texas-state-auditor.md",
+          "description": "Texas State Auditor, report 25-007 on competency waiting lists.",
+          "tags": [
+            "source",
+            "requirements",
+            "TSA"
+          ]
+        },
+        {
+          "title": "Dallas County, Texas: warrants and jail",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/dallas-county.md",
+          "description": "News reports on Dallas County's warrant audits, and on people held in jail past their release dates.",
+          "tags": [
+            "source",
+            "requirements",
+            "DAL"
+          ]
+        },
+        {
+          "title": "Philadelphia: coordinated cases",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/philadelphia.md",
+          "description": "Philadelphia courts, asbestos case management order, 2025.",
+          "tags": [
+            "source",
+            "requirements",
+            "PHL"
+          ]
+        },
+        {
+          "title": "Utah: record clearing",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/utah.md",
+          "description": "Utah's automatic clearing of records, as described in a 2026 study of clean slate laws.",
+          "tags": [
+            "source",
+            "requirements",
+            "UT"
+          ]
+        },
+        {
+          "title": "Washington: protection orders",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/washington.md",
+          "description": "Washington state courts, online protection order requirements, 2022, and court codes for firearm surrender.",
+          "tags": [
+            "source",
+            "requirements",
+            "WA"
+          ]
+        },
+        {
+          "title": "Federal child welfare exchange rule",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/federal-child-welfare.md",
+          "description": "The federal rule for child welfare information systems, as cited in a federal data sharing toolkit.",
+          "tags": [
+            "source",
+            "requirements",
+            "CCWIS"
+          ]
+        },
+        {
+          "title": "Pew: debt cases in state courts",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/pew.md",
+          "description": "The Pew Charitable Trusts, How Debt Collectors Are Transforming the Business of State Courts, 2020.",
+          "tags": [
+            "source",
+            "requirements",
+            "PEW"
+          ]
+        },
+        {
+          "title": "New America: eviction data standards",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/new-america.md",
+          "description": "New America, court eviction data standards.",
+          "tags": [
+            "source",
+            "requirements",
+            "NA"
+          ]
+        },
+        {
+          "title": "Common practice in state courts",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/common-practice.md",
+          "description": "Common practice in U.S. state courts, stated where no single published source covers it.",
+          "tags": [
+            "source",
+            "requirements",
+            "Practice"
+          ]
+        },
+        {
+          "title": "This project's own decisions",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/this-project.md",
+          "description": "Requirements that come from this project's model, decisions and design documents, or that follow another requirement.",
+          "tags": [
+            "source",
+            "requirements",
+            "Project"
+          ]
+        },
+        {
+          "title": "Tyler Enterprise Attorney Manager",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/tyler-enterprise-attorney-manager.md",
+          "description": "Tyler Technologies, product page for Enterprise Attorney Manager, formerly Odyssey Attorney Manager: case management for prosecutors and public defenders.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Odyssey for Kansas prosecutors",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/odyssey-kansas-prosecutors.md",
+          "description": "Tyler Technologies, Odyssey Kansas Prosecutor product sheet, given to the Kansas County and District Attorneys Association, fall 2020.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Odyssey Prosecutor",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/odyssey-prosecutor.md",
+          "description": "Tyler Technologies, product page for Odyssey Prosecutor, an earlier name in the same line.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Prosecutor case management: national specification",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/prosecutor-case-management-specification.md",
+          "description": "SEARCH and the National District Attorneys Association, Prosecutor Case Management System Functional Requirements, September 2018.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Nevada County, California: attorney offices",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/nevada-county.md",
+          "description": "Nevada County, California, request for proposals for a case management system for its District Attorney and Public Defender.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Journal Technologies eProsecutor",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/eprosecutor.md",
+          "description": "Journal Technologies, product page for eProsecutor.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Journal Technologies eDefender",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/edefender.md",
+          "description": "Journal Technologies, product page for eDefender.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "DEFENDERbyKarpel",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/defenderbykarpel.md",
+          "description": "Karpel Solutions, announcement of DEFENDERbyKarpel, a criminal defense case management system.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "LegalServer",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/legalserver.md",
+          "description": "LegalServer, product site for legal aid and public defense organizations.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Filevine for prosecutors",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/filevine.md",
+          "description": "Filevine, product page for prosecutor case management.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Missouri State Public Defender",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/missouri-public-defender.md",
+          "description": "Missouri Office of the State Public Defender, request for information on case management systems, March 2025.",
+          "tags": [
+            "source",
+            "attorney"
+          ]
+        },
+        {
+          "title": "Tyler Enterprise Supervision",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/tyler-enterprise-supervision.md",
+          "description": "Tyler Technologies, product page and brochure for Enterprise Supervision: case management for probation, parole, pretrial, and diversion agencies.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "Tyler Judge Edition",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/tyler-judge-edition.md",
+          "description": "Tyler Technologies, product page and summary for Enterprise Justice Judge Edition, formerly Odyssey Judge Edition.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Washington: judges' questions on Odyssey",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/washington-judge-edition.md",
+          "description": "Washington State Courts, questions and answers on documents and Judge Edition in the superior courts' case system.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Missouri eBench",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/missouri-ebench.md",
+          "description": "Missouri Courts, description of the state's eBench for judges.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "aiSmartBench",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/aismartbench.md",
+          "description": "ImageSoft, product page for aiSmartBench.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Wisconsin: CCAP judge tools",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/wisconsin-ccap-judges.md",
+          "description": "Wisconsin Court System, Consolidated Court Automation Programs, tools for judges.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Justicealign Judge's Workbench",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/justicealign-workbench.md",
+          "description": "Justicealign, product page for the Judge's Workbench.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Florida: court technology standards",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/florida-technology-standards.md",
+          "description": "Florida Supreme Court, Florida Courts Technology Standards, version 4, adopted May 2025, and Rule 2.215 on matters under advisement.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Iowa: matters under advisement",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/iowa-advisement.md",
+          "description": "Iowa Court Rules, chapter 22, rule 22.10.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Ohio: a judge's personal notes",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/ohio-judges-notes.md",
+          "description": "Supreme Court of Ohio, State ex rel. Steffen v. Kraft (1993), as quoted in State ex rel. Cranford v. Cleveland, 2004-Ohio-4884.",
+          "tags": [
+            "source",
+            "judges"
+          ]
+        },
+        {
+          "title": "Probation functional standards (APPA)",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/probation-functional-standards.md",
+          "description": "American Probation and Parole Association, functional standards for automated case management systems for adult probation, 2003.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "Arizona: probation system",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/arizona-probation.md",
+          "description": "Arizona Administrative Office of the Courts, request for proposals 21-03 for a probation case management system.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "Rhode Island: probation and parole system",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/rhode-island-probation.md",
+          "description": "Rhode Island Department of Corrections, questions and answers on its request for proposals for a probation and parole case management system.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "Montana: drug court technical needs",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/montana-drug-courts.md",
+          "description": "Montana Judicial Branch, draft evaluation of the technical needs of the state's drug courts.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "All Rise treatment court standards",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/all-rise-standards.md",
+          "description": "All Rise, formerly the National Association of Drug Court Professionals, adult treatment court best practice standards, summary.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "Federal privacy rule for substance use treatment",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/federal-substance-use-privacy.md",
+          "description": "42 CFR part 2, section 2.35: disclosures to people in the criminal justice system who referred a patient.",
+          "tags": [
+            "source",
+            "supervision"
+          ]
+        },
+        {
+          "title": "North Carolina: Odyssey tips for judges",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/north-carolina-judges.md",
+          "description": "University of North Carolina School of Government, Odyssey Tips and Tricks for Judges, fall 2024 conference.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "New Mexico: Odyssey shortcuts",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/new-mexico-shortcuts.md",
+          "description": "New Mexico courts, quick guide to Odyssey shortcuts and hot keys.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Winnebago County, Illinois: FullCourt public guide",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/winnebago-fullcourt.md",
+          "description": "Winnebago County Circuit Clerk, FullCourt Enterprise public user's guide, 2010.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Pennsylvania: guardianship tracking manual",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/pennsylvania-guardianship-tracking.md",
+          "description": "Administrative Office of Pennsylvania Courts, Guardianship Tracking System court user manual.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Arkansas: dependency case manual",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/arkansas-dependency.md",
+          "description": "Arkansas Administrative Office of the Courts, DNet case management user manual for dependency and neglect cases.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Arkansas: probate case handouts",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/arkansas-probate.md",
+          "description": "Arkansas Administrative Office of the Courts, training handouts on creating and closing a probate case.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Lakewood, Ohio: OCourt guide",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/lakewood-ocourt.md",
+          "description": "Lakewood Municipal Court, Ohio, OCourt user's guide, 2023.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Montana: citation payments",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/montana-citation-payments.md",
+          "description": "Montana Judicial Branch, CitePay USA and FullCourt best practices for limited jurisdiction courts.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Clearfield County: civil court manual",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/clearfield-civil.md",
+          "description": "Clearfield County, Pennsylvania, CountySuite Civil Court how-to manual by Teleosoft, 2014.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Montana: orders of protection",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/montana-orders-of-protection.md",
+          "description": "Montana Judicial Branch, guide to entering orders of protection in FullCourt Enterprise, 2022.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Arkansas: processing in court",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/arkansas-session-direct.md",
+          "description": "Arkansas Administrative Office of the Courts, Session Direct training slides, 2019.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Philadelphia: small claims manual",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/philadelphia-claims.md",
+          "description": "Philadelphia Municipal Court, CLAIMS electronic filing user manual for small claims and landlord–tenant cases, 2018.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Tyler Enterprise Case Manager",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/tyler-enterprise-case-manager.md",
+          "description": "Tyler Technologies, application brochure for Enterprise Case Manager.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "ref": "docs/research/court-systems-survey.md",
+          "description": "Material: the systems and documents found worldwide, each with its link and the date found."
+        },
+        {
+          "ref": "docs/research/legal-forms/README.md",
+          "description": "Material: 118 blank official court forms, with links to the issuing courts. No requirement cites it directly."
+        },
+        {
+          "ref": "docs/research/dawson/README.md",
+          "description": "Material: the U.S. Tax Court's open-source system. No requirement cites it directly."
+        },
+        {
+          "ref": "docs/research/hmcts-ccd/README.md",
+          "description": "Material: the case engine of the courts of England and Wales. No requirement cites it directly."
+        },
+        {
+          "ref": "docs/research/federal-ocfs/README.md",
+          "description": "Material: an open-source filing system for federal courts. No requirement cites it directly."
+        },
+        {
+          "ref": "docs/research/oasis-ecf/README.md",
+          "description": "Material: the standard for exchanging electronic filings. No requirement cites it directly."
+        },
+        {
+          "title": "Pennsylvania: juvenile system manual",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/pennsylvania-juvenile.md",
+          "description": "Pennsylvania Juvenile Court Judges' Commission, juvenile case management system user manual, 2006.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Texas: juvenile system guide",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/texas-juvenile.md",
+          "description": "Texas Juvenile Justice Department, juvenile case management system basic user's guide, 2021.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Cook County: justice partner portal",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/cook-county-portal.md",
+          "description": "Clerk of the Circuit Court of Cook County, Illinois, portal user guide for justice partners, 2024.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Tyler Clerk Edition",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/tyler-clerk-edition.md",
+          "description": "Tyler Technologies, module sheet for Enterprise Justice Clerk Edition, 2022.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        },
+        {
+          "title": "Virginia: specialty dockets",
+          "type": "Markdown",
+          "filename": "docs/requirements/sources/virginia-specialty-dockets.md",
+          "description": "Virginia Office of the Executive Secretary, specialty dockets database user's guide, 2021.",
+          "tags": [
+            "source",
+            "screens"
+          ]
+        }
+      ]
     },
     {
       "label": "Use Cases",
@@ -1298,6 +2287,17 @@
           ]
         },
         {
+          "title": "Query workspace",
+          "type": "Markdown",
+          "filename": "docs/query-workspace.md",
+          "description": "What the query editor took from FiveQL, what it left out, and the tests for each.",
+          "tags": [
+            "reports",
+            "data",
+            "testing"
+          ]
+        },
+        {
           "title": "ClickHouse analytics",
           "type": "Markdown",
           "filename": "docs/clickhouse.md",
@@ -1404,6 +2404,42 @@
           "tags": [
             "development",
             "demo"
+          ]
+        },
+        {
+          "title": "Attorney offices",
+          "type": "Markdown",
+          "filename": "docs/attorney-offices.md",
+          "description": "How a prosecutor, defender, or law firm runs its own work beside the court, on a shared service or its own.",
+          "tags": [
+            "attorney",
+            "matters",
+            "discovery",
+            "evidence",
+            "annotation database"
+          ]
+        },
+        {
+          "title": "Supervision agencies",
+          "type": "Markdown",
+          "filename": "docs/supervision-agencies.md",
+          "description": "How a probation, parole, pretrial, or specialty court agency runs its own work, on a shared service or its own.",
+          "tags": [
+            "probation",
+            "parole",
+            "pretrial",
+            "annotation database"
+          ]
+        },
+        {
+          "title": "The judges' bench",
+          "type": "Markdown",
+          "filename": "docs/judges-bench.md",
+          "description": "A judge's own notes, marks, work, and orders to sign, beside the court's record.",
+          "tags": [
+            "judges",
+            "bench",
+            "annotation database"
           ]
         }
       ],
@@ -1685,6 +2721,38 @@
             "ADR",
             "replicas",
             "read path"
+          ]
+        },
+        {
+          "title": "0058. Modify the original",
+          "type": "Markdown",
+          "filename": "docs/adr/0058-modify-original-reports.md",
+          "description": "Modify publishes a change to the report itself. Clone makes a copy.",
+          "tags": [
+            "ADR",
+            "data",
+            "reports"
+          ]
+        },
+        {
+          "title": "0057. User Admin",
+          "type": "Markdown",
+          "filename": "docs/adr/0057-user-admin.md",
+          "description": "Users, groups, and the court's own roles are maintained in the workspace and stored on the primary.",
+          "tags": [
+            "ADR",
+            "roles",
+            "users"
+          ]
+        },
+        {
+          "title": "0056. Query drafts",
+          "type": "Markdown",
+          "filename": "docs/adr/0056-query-drafts.md",
+          "description": "Unsaved queries are kept as private drafts.",
+          "tags": [
+            "ADR",
+            "data"
           ]
         },
         {
@@ -2055,6 +3123,76 @@
             "forms",
             "demo"
           ]
+        },
+        {
+          "title": "0059. Attorney offices",
+          "type": "Markdown",
+          "filename": "docs/adr/0059-attorney-offices.md",
+          "description": "Attorney offices share one service and one annotation database, or ask for their own.",
+          "tags": [
+            "attorney",
+            "annotation database"
+          ]
+        },
+        {
+          "title": "0060. Supervision agencies",
+          "type": "Markdown",
+          "filename": "docs/adr/0060-supervision-offices.md",
+          "description": "Supervision agencies are a type of office, in the same service and database.",
+          "tags": [
+            "probation",
+            "annotation database"
+          ]
+        },
+        {
+          "title": "0061. Accessible forms",
+          "type": "Markdown",
+          "filename": "docs/adr/0061-accessible-forms.md",
+          "description": "Every court form has a simple layout that wraps to any screen, and its documents are tagged for screen readers.",
+          "tags": [
+            "forms",
+            "accessibility"
+          ]
+        },
+        {
+          "title": "0062. Narrow windows and session warning",
+          "type": "Markdown",
+          "filename": "docs/adr/0062-workspace-at-any-width-and-session-warning.md",
+          "description": "The workspace shows one pane at a time in narrow or zoomed windows, warns before a session ends, and keeps refusals until dismissed.",
+          "tags": [
+            "workspace",
+            "accessibility"
+          ]
+        },
+        {
+          "title": "0063. Practice facts and personal tools",
+          "type": "Markdown",
+          "filename": "docs/adr/0063-practice-facts-and-personal-work-tools.md",
+          "description": "Each practice gives its facts to the case page, and tasks set aside stay out of the record.",
+          "tags": [
+            "screens",
+            "workspace"
+          ]
+        },
+        {
+          "title": "0064. Standing orders, concerns, and stamps",
+          "type": "Markdown",
+          "filename": "docs/adr/0064-standing-orders-concerns-and-stamps.md",
+          "description": "Keep warrants, bonds, protection orders, and letters in one record, and a reviewer's cleared concerns out of it.",
+          "tags": [
+            "decision",
+            "orders"
+          ]
+        },
+        {
+          "title": "0065. Judges' annotation database",
+          "type": "Markdown",
+          "filename": "docs/adr/0065-judges-bench.md",
+          "description": "Judges have an annotation database of their own.",
+          "tags": [
+            "judges",
+            "annotation database"
+          ]
         }
       ],
       "layout": {
@@ -2220,6 +3358,51 @@
           "tags": [
             "e-filing",
             "standard"
+          ]
+        },
+        {
+          "title": "Attorney office systems",
+          "type": "Markdown",
+          "filename": "docs/research/attorney-office-systems.md",
+          "description": "Tyler's Enterprise Attorney Manager and similar systems: what they offer, and how each was read.",
+          "tags": [
+            "attorney",
+            "survey",
+            "Tyler",
+            "prosecutor",
+            "defender"
+          ]
+        },
+        {
+          "title": "Supervision systems",
+          "type": "Markdown",
+          "filename": "docs/research/supervision-systems.md",
+          "description": "Tyler's Enterprise Supervision and similar systems: what they offer, and how each was read.",
+          "tags": [
+            "probation",
+            "survey",
+            "Tyler"
+          ]
+        },
+        {
+          "title": "Judges' tools",
+          "type": "Markdown",
+          "filename": "docs/research/judge-tools.md",
+          "description": "Tyler's Judge Edition and similar tools: what they offer, and how each was read.",
+          "tags": [
+            "judges",
+            "survey",
+            "Tyler"
+          ]
+        },
+        {
+          "title": "User interface examples",
+          "type": "Markdown",
+          "filename": "docs/research/ui-examples.md",
+          "description": "What the screens of other courts' systems show, for each type of case.",
+          "tags": [
+            "screens",
+            "survey"
           ]
         }
       ],

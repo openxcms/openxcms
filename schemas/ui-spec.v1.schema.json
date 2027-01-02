@@ -453,7 +453,10 @@
             "shortcuts",
             "about",
             "history",
-            "toggleTheme"
+            "toggleTheme",
+            "nextItem",
+            "goToSection",
+            "openWindow"
           ]
         },
         "api": {
@@ -546,7 +549,9 @@
                       "textarea",
                       "recipients",
                       "date",
-                      "choice"
+                      "choice",
+                      "checks",
+                      "hidden"
                     ]
                   },
                   "label": {
@@ -590,10 +595,9 @@
                   },
                   "optionsFrom": {
                     "type": "object",
-                    "description": "A choice field's options from the record a detail pane of the view shows: one per element of rows.",
+                    "description": "The options of a choice or checks field: one per element of rows, in the record a detail pane of the view shows or in the answer of an API path.",
                     "additionalProperties": false,
                     "required": [
-                      "pane",
                       "rows",
                       "value",
                       "label",
@@ -617,6 +621,68 @@
                         "minLength": 1
                       },
                       "empty": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^/api/"
+                      },
+                      "selected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A row field that is true for the options chosen to begin with."
+                      },
+                      "group": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A row field that heads the options of a checks field."
+                      }
+                    },
+                    "oneOf": [
+                      {
+                        "required": [
+                          "pane"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "source"
+                        ]
+                      }
+                    ]
+                  },
+                  "valueFrom": {
+                    "type": "object",
+                    "description": "What a text, textarea, or hidden field starts with. The field is then always sent.",
+                    "additionalProperties": false,
+                    "required": [
+                      "field"
+                    ],
+                    "oneOf": [
+                      {
+                        "required": [
+                          "pane"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "source"
+                        ]
+                      }
+                    ],
+                    "properties": {
+                      "pane": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^/api/"
+                      },
+                      "field": {
                         "type": "string",
                         "minLength": 1
                       }
@@ -669,19 +735,77 @@
                     },
                     "else": {
                       "not": {
-                        "anyOf": [
-                          {
-                            "required": [
-                              "options"
-                            ]
-                          },
-                          {
-                            "required": [
-                              "optionsFrom"
-                            ]
-                          }
+                        "required": [
+                          "options"
                         ]
                       }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "choice",
+                            "checks"
+                          ]
+                        }
+                      }
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "optionsFrom"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "checks"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "optionsFrom"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "text",
+                            "textarea",
+                            "hidden"
+                          ]
+                        }
+                      }
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "valueFrom"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "hidden"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "valueFrom"
+                      ]
                     }
                   }
                 ]
@@ -726,11 +850,10 @@
         },
         "form": {
           "type": "object",
-          "description": "Opens a court packet on the forms page in a new tab, with shared answers filled in from the selected item.",
+          "description": "Opens a court packet on the forms page in a new tab, with shared answers filled in from the selected item, or without a packet another page with those values in its address.",
           "additionalProperties": false,
           "required": [
-            "href",
-            "packet"
+            "href"
           ],
           "properties": {
             "href": {
@@ -749,6 +872,32 @@
               "additionalProperties": {
                 "type": "string"
               }
+            }
+          }
+        },
+        "each": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pane"
+          ],
+          "description": "Sends the api command once for every row of a list pane that meets the condition; it needs a dialog or confirm.",
+          "properties": {
+            "pane": {
+              "$ref": "#/$defs/id"
+            },
+            "field": {
+              "$ref": "#/$defs/fieldPath"
+            },
+            "in": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "truthy": {
+              "type": "boolean"
             }
           }
         }
@@ -1096,6 +1245,10 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]*$",
               "description": "The record type a detail or list pane shows, such as court_case; roles' field rules apply to it."
+            },
+            "skip": {
+              "$ref": "#/$defs/fieldPath",
+              "description": "A row field; the nextItem action passes over rows where it is true."
             }
           },
           "required": [
@@ -1116,7 +1269,7 @@
             "empty": true,
             "calendar": {
               "type": "object",
-              "description": "A calendar pane's week grid: items placed at their start, a column per day and a row per hour. The source answers { week, items } for ?week=YYYY-MM-DD.",
+              "description": "A calendar pane's week grid: items placed at their start, a column per day and a row per hour. The source answers { week, items } for ?week=YYYY-MM-DD, and { week, month, items } for ?month= with a day in the month or now.",
               "additionalProperties": false,
               "required": [
                 "start",
@@ -1126,6 +1279,11 @@
                 "minutes"
               ],
               "properties": {
+                "color": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The field an item's color stands for, such as its type. The key above the calendar names each color."
+                },
                 "start": {
                   "type": "string",
                   "minLength": 1
@@ -1336,6 +1494,54 @@
                   "type": "string",
                   "pattern": "^\\{\\w+\\.selected\\.[\\w.]+\\}$"
                 }
+              }
+            },
+            "sectionBar": {
+              "type": "boolean",
+              "description": "Shows the sections as buttons above the record, with how many rows each has."
+            },
+            "attention": {
+              "type": "array",
+              "description": "What to act on first, above the sections: a line for each element of rows, or one when a field of the record is true.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "icon"
+                ],
+                "properties": {
+                  "rows": {
+                    "$ref": "#/$defs/fieldPath"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/fieldPath"
+                  },
+                  "text": {
+                    "$ref": "#/$defs/template"
+                  },
+                  "icon": {
+                    "$ref": "#/$defs/icon"
+                  },
+                  "tone": {
+                    "$ref": "#/$defs/tone"
+                  },
+                  "open": {
+                    "$ref": "#/$defs/openList"
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "rows"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "when"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -1711,6 +1917,15 @@
                   }
                 }
               }
+            },
+            "hideEmpty": {
+              "type": "boolean",
+              "description": "Leaves the section out when it has no rows."
+            },
+            "filter": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a box that narrows the rows by their text, beside a button for the newest first."
             }
           }
         },
@@ -1745,6 +1960,10 @@
                   "$ref": "#/$defs/template"
                 }
               }
+            },
+            "hideEmpty": {
+              "type": "boolean",
+              "description": "Leaves the section out when it has no rows."
             }
           }
         },
@@ -1829,6 +2048,10 @@
                   "$ref": "#/$defs/template"
                 }
               }
+            },
+            "hideEmpty": {
+              "type": "boolean",
+              "description": "Leaves the section out when it has no rows."
             }
           }
         }

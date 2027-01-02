@@ -96,6 +96,9 @@ func Compute(c *Calendar, r Request) (Result, error) {
 		d = d.AddDays(r.Add.Days)
 		step(d, "%+d calendar days", r.Add.Days)
 	}
+	if !d.Writable() {
+		return Result{}, errors.New("calendar: the due date is beyond the year 9999")
+	}
 	touched := []Date{r.From, d}
 	if n := r.Add.CourtDays; n != 0 {
 		dir := 1

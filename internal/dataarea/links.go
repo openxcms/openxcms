@@ -26,7 +26,7 @@ var references = func() []reference {
 	}
 	for _, p := range [][2]string{
 		{"appearance", "participant_key"}, {"civil_judgment", "creditor"}, {"civil_judgment_debtor", "participant"},
-		{"civil_judgment_payment", "paid_by"}, {"civil_service", "defendant"}, {"civil_writ", "against"},
+		{"civil_judgment_payment", "paid_by"}, {"civil_service", "defendant"}, {"civil_writ", "against"}, {"case_standing", "participant"},
 		{"criminal_count", "defendant"}, {"criminal_excluded_time", "defendant"}, {"deadline", "responsible_participant"}, {"gc_appointment", "protected_person"},
 		{"obligation", "payer_key"}, {"party_notice", "participant_key"}, {"service_record", "participant_key"},
 	} {

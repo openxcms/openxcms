@@ -141,6 +141,11 @@ func Validate(d *Definition, o Options) (*Version, error) {
 		}
 		return rr
 	}
+	for _, f := range d.Fields {
+		if f.PublicSearch && f.Type != "string" {
+			bad("field %s: only a string field may be searched by the public", f.Code)
+		}
+	}
 	for i := range d.Events {
 		e := &d.Events[i]
 		where := "event " + e.Code

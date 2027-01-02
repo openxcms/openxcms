@@ -32,10 +32,13 @@ import (
 // notice. The queue database lets the delivery role submit nothing else.
 const MailService = processor.MailServiceAuthority
 
-// sendNotices records and sends the notices of one notice effect.
-func sendNotices(ctx context.Context, env *processor.Env, caseID uuid.UUID, eventID int64, purpose string, audience []string, doc *uuid.UUID, text string, today calendar.Date) error {
+// sendNotices records and sends the notices of one notice effect, to every
+// participant in the audience's roles, or to one of them when only is set.
+func sendNotices(ctx context.Context, env *processor.Env, caseID uuid.UUID, eventID int64, purpose string, audience []string, only *string, doc *uuid.UUID, text string, today calendar.Date) error {
 	var number string
-	_ = env.Tx.QueryRow(ctx, `SELECT number FROM case_number WHERE case_id = $1 ORDER BY issued_at LIMIT 1`, caseID).Scan(&number)
+	if err := env.Tx.QueryRow(ctx, `SELECT number FROM case_number WHERE case_id = $1 ORDER BY issued_at LIMIT 1`, caseID).Scan(&number); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 	// The mail house prints the archival rendition when there is one.
 	printDoc := doc
 	if doc != nil {
@@ -54,8 +57,8 @@ func sendNotices(ctx context.Context, env *processor.Env, caseID uuid.UUID, even
 		FROM case_participation p
 		LEFT JOIN party_name_current n ON n.party_id = p.party_id AND n.name_type = 'legal' AND n.valid_during @> $3::date
 		LEFT JOIN party_address_current a ON a.party_id = p.party_id AND a.purpose = 'mailing' AND a.valid_during @> $3::date
-		WHERE p.case_id = $1 AND p.until_at IS NULL AND p.role = ANY($2)
-		ORDER BY p.from_at, p.participant_key, p.role`, caseID, audience, today.String())
+		WHERE p.case_id = $1 AND p.until_at IS NULL AND p.role = ANY($2) AND ($4::text IS NULL OR p.participant_key = $4)
+		ORDER BY p.from_at, p.participant_key, p.role`, caseID, audience, today.String(), only)
 	if err != nil {
 		return err
 	}

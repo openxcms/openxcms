@@ -32,6 +32,7 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 * { box-sizing: border-box; }
+html { scroll-padding-top: 64px; } /* the sticky bar never covers the focus */
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -50,7 +51,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
 h1 { font-size: 22px; margin: 0 0 8px; }
 .fictional { color: var(--text); background: var(--note-bg); border: 1px solid var(--note-border); border-radius: 6px; padding: 8px 12px; display: inline-block; }
 
-.packets { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.packets { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .packet-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .packet-card h2 { font-size: 17px; margin: 0; }
 .packet-card p { margin: 0; color: var(--muted); }
@@ -64,15 +65,23 @@ h1 { font-size: 22px; margin: 0 0 8px; }
 .btn:disabled { opacity: .6; cursor: progress; }
 
 .packet-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.packet-head h1 { margin: 0; }
+.packet-head h1 { margin: 0; flex: 1; }
+.packet-head .btn { flex: none; }
 .packet-body { display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start; }
 .toc { position: sticky; top: 64px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
 .toc ol { margin: 0 0 12px; padding-left: 20px; }
 .toc li { margin-bottom: 8px; }
 .toc .include { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .toc-actions { display: flex; flex-direction: column; gap: 8px; }
+.keep { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; }
+.keep .btn { width: 100%; }
+.keep select { max-width: 100%; }
+.keep p { margin: 0 0 8px; }
 .form-title { font-size: 15px; margin: 0 0 8px; color: var(--text); }
-.form[hidden] { display: none; }
+.form[hidden], .btn[hidden] { display: none; }
+.forms { min-width: 0; }
+.required-note { margin: 0 0 8px; color: var(--muted); }
+html[data-form-layout="simple"] .pages, html:not([data-form-layout="simple"]) .simple { display: none; }
 
 .errors { background: var(--error-bg); border: 1px solid var(--danger); border-radius: 8px; padding: 10px 14px 4px; margin-bottom: 16px; }
 .errors h2 { font-size: 15px; margin: 0 0 6px; color: var(--text); }
@@ -120,17 +129,57 @@ h1 { font-size: 22px; margin: 0 0 8px; }
   font: 10px Arial, Helvetica, "Liberation Sans", sans-serif; padding: 0 3px;
 }
 .paper input::placeholder, .paper textarea::placeholder { color: var(--paper-muted); opacity: 1; }
+/* The control covers the rule drawn under it, so it draws the field's edge. */
+.paper input:not([type="checkbox"], [type="radio"]) { border-bottom: 1px solid var(--paper-line); }
+.paper textarea { border: 1px solid var(--paper-line); }
 .paper textarea { resize: none; line-height: 14px; padding: 3px 5px; }
 .paper input:focus, .paper textarea:focus { outline: 1.5px solid var(--paper-focus); outline-offset: 0; background: var(--paper-field-focus); }
 .paper .opt { display: flex; align-items: center; gap: 5px; height: 100%; font: 9.5px Arial, Helvetica, "Liberation Sans", sans-serif; color: var(--paper-text); cursor: pointer; }
 .paper .opt input { width: 10px; height: 10px; flex: none; margin: 0; background: none; accent-color: var(--paper-focus); }
 .paper .opt input:focus-visible { outline: 1.5px solid var(--paper-focus); outline-offset: 1px; }
 .paper [aria-invalid="true"] { outline: 1.5px solid var(--paper-error); background: var(--paper-error-bg); }
-.paper g[aria-invalid="true"] .opt { color: var(--paper-error); }
+.paper g[data-invalid] .opt { color: var(--paper-error); }
 
-@media (max-width: 860px) {
-  .packet-body { grid-template-columns: 1fr; }
+/* The simple layout (ADR 0061): one column that wraps to any width and text
+   size, in the page's own colors. Sizes are relative, so larger text and
+   wider spacing never cut anything off. */
+.simple { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; max-width: 46rem; margin: 0 0 20px; font-size: 1rem; overflow-wrap: anywhere; }
+.simple h3 { font-size: 1.15rem; margin: 1.75rem 0 .5rem; }
+.simple p { margin: 0 0 .75rem; }
+.simple .s-meta, .simple .s-hint { color: var(--muted); font-size: .875rem; }
+.simple .s-court-name { font-weight: 700; }
+.s-field { margin: 0 0 1.25rem; }
+.s-court { background: var(--hover); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .75rem; display: flex; gap: .5rem; justify-content: space-between; }
+.simple .s-court p { margin: 0; }
+.s-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; font-weight: 600; margin-bottom: .25rem; }
+.simple .req { color: var(--danger); }
+.simple input:not([type="checkbox"], [type="radio"]), .simple textarea {
+  display: block; width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: inherit;
+  color: var(--text); background: var(--bg); border: 1px solid var(--muted); border-radius: 6px;
+}
+.simple textarea { min-height: 8rem; resize: vertical; }
+.simple .opt { display: flex; align-items: flex-start; gap: .625rem; padding: .5rem 0; font-weight: 400; cursor: pointer; }
+.simple .opt input { width: 1.25rem; height: 1.25rem; flex: none; margin: .1rem 0 0; accent-color: var(--accent); }
+.simple [aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; }
+.simple [data-group][data-invalid] { border-left: 4px solid var(--danger); padding-left: .75rem; }
+.simple .field-help { width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: transparent; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.simple .field-help:hover { background: var(--hover); }
+.simple :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Beside the contents a page is drawn at full size or not at all: a page
+   that shrank to fit would undo the reader's zoom. */
+@media (max-width: 1199.98px) {
+  .packet-body { grid-template-columns: minmax(0, 1fr); }
   .toc { position: static; }
+}
+@media (max-width: 640px) {
+  html { scroll-padding-top: 0; }
+  .bar { position: static; height: auto; flex-wrap: wrap; padding: 8px 16px; }
+  main { padding: 16px 12px 48px; }
+  .packet-head { flex-wrap: wrap; }
+  .packet-head h1 { flex-basis: 100%; order: 1; }
+  .receipt dl { grid-template-columns: minmax(0, 1fr); }
+  .attach-input { max-width: 100%; }
 }
 @media print {
   html[data-theme] {
@@ -139,7 +188,7 @@ h1 { font-size: 22px; margin: 0 0 8px; }
     --ink: #0b2a6f; --paper-field: #ffffff; --paper-error: #b3261e; --paper-error-bg: #ffffff;
     color-scheme: light;
   }
-  .bar, .toc, .packet-head .btn, .errors { display: none; }
+  .bar, .toc, .packet-head .btn, .errors, .required-note { display: none; }
   body { background: #fff; }
   .paper { box-shadow: none; border: 0; max-width: none; break-after: page; }
 }
@@ -168,3 +217,9 @@ h1 { font-size: 22px; margin: 0 0 8px; }
 
 /* The product mark's light-theme colors, as in the workspace. */
 html[data-theme="light"] .product-logo { --logo-hi: #2f6fcc; --logo-mid: #1d5bb8; --logo-core: #157a5e; }
+
+/* The ruling a judge stamps on an order when signing it. */
+.stamp { margin: 0; }
+.stamp label { display: block; margin-bottom: 4px; font-weight: 600; }
+.stamp select { width: 100%; min-height: 36px; padding: 4px 8px; color: var(--text); background: var(--input); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.stamp select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

@@ -96,6 +96,17 @@ func TestHearingsAndDeadlines(t *testing.T) {
 	if week.Week != monday || !inWeek {
 		t.Errorf("hearing week %s lacks hearing %s: %v", monday, first, week.Items)
 	}
+	// So does its month, whichever day of it is asked for.
+	var month struct {
+		Week, Month string
+		Items       []map[string]any
+	}
+	if code := clerk.do("GET", "/hearing-week?month="+monday, "", nil, &month); code != 200 || month.Month != monday[:7] || month.Week != monday[:7]+"-01" || len(month.Items) != 1 {
+		t.Errorf("hearing month %d %+v", code, month)
+	}
+	if code := clerk.do("GET", "/hearing-week?month=June", "", nil, nil); code != 400 {
+		t.Errorf("a month that is no date: %d", code)
+	}
 	prev, _ := time.Parse(time.DateOnly, monday)
 	clerk.do("GET", "/hearing-week?week="+prev.AddDate(0, 0, -7).Format(time.DateOnly), "", nil, &week)
 	for _, it := range week.Items {
@@ -139,6 +150,30 @@ func TestHearingsAndDeadlines(t *testing.T) {
 	if session == "" {
 		t.Fatalf("calendars %v", cals)
 	}
+	// The calendars, by courtroom, judge, and day.
+	var calOpts map[string][]string
+	clerk.do("GET", "/calendar-filter-options", "", nil, &calOpts)
+	if !strings.Contains(strings.Join(calOpts["courtroom"], ","), "Department 12") {
+		t.Errorf("calendar filter options %v", calOpts)
+	}
+	for q, n := range map[string]int{"courtroom=Department+12&from=2027-03-01&to=2027-03-01": 1, "courtroom=Department+99": 0, "to=2027-01-01": 0, "judge=Nobody": 0} {
+		var some []map[string]any
+		if code := clerk.do("GET", "/calendars?"+q, "", nil, &some); code != 200 || len(some) != n {
+			t.Errorf("calendars %s: %d %v, want %d", q, code, some, n)
+		}
+	}
+	if code := clerk.do("GET", "/calendars?from=soon", "", nil, nil); code != 400 {
+		t.Errorf("a bad day: %d", code)
+	}
+	// The hearing brings its case along: who is in it, its other hearings,
+	// and the newest docket entries first.
+	clerk.do("GET", "/hearings/"+second, "", nil, &h)
+	bench, _ := h["case"].(map[string]any)
+	if bench == nil || len(bench["parties"].([]any)) == 0 || len(bench["hearings"].([]any)) != 1 || bench["hearings"].([]any)[0].(map[string]any)["id"] != first {
+		t.Errorf("the case at the bench %v", bench)
+	} else if entries := bench["docket"].([]any); !strings.Contains(entries[0].(map[string]any)["text"].(string), "continued to March 1, 2027") {
+		t.Errorf("newest docket entry %v", entries[0])
+	}
 	var settings []map[string]any
 	clerk.do("GET", "/calendars/"+session+"/settings", "", nil, &settings)
 	if len(settings) != 1 || settings[0]["id"] != second || settings[0]["status"] != "scheduled" || settings[0]["day"] != "Morning" {
@@ -158,8 +193,13 @@ func TestHearingsAndDeadlines(t *testing.T) {
 		t.Errorf("third hearing %v", third["start"])
 	}
 	setClock("2027-02-22 10:00")
+	var begun map[string]any
+	clerk.do("GET", "/cases/"+caseID+"?lsn="+ev["lsn"].(string), "", nil, &begun)
+	if len(begun["hearingsWithoutOutcome"].([]any)) != 1 || len(begun["nextHearing"].([]any)) != 0 {
+		t.Errorf("a hearing that began has no outcome: %v, next %v", begun["hearingsWithoutOutcome"], begun["nextHearing"])
+	}
 	want(run(clerk, "hearing.vacate", "v2", onCase, nil), "rejected", "has begun")
-	ev = run(clerk, "hearing.outcome", "o1", onCase, map[string]any{"outcome": "decided", "note": "Fictional note."})
+	ev = run(clerk, "hearing.outcome", "o1", onCase, map[string]any{"outcome": "decided", "note": "Fictional note.", "docket": "Fictional: the petitioner did not appear."})
 	want(ev, "committed", "")
 	var cs map[string]any
 	clerk.do("GET", "/cases/"+caseID+"?lsn="+ev["lsn"].(string), "", nil, &cs)
@@ -169,7 +209,7 @@ func TestHearingsAndDeadlines(t *testing.T) {
 	}
 	joined := strings.Join(texts, "\n")
 	for _, w := range []string{"Hearing of February 22, 2027 continued to March 1, 2027. Reason: Fictional: the investigator's report is not in.",
-		"Hearing of March 1, 2027 vacated.", "Hearing of February 22, 2027 held; matter decided."} {
+		"Hearing of March 1, 2027 vacated.", "Hearing of February 22, 2027 held; matter decided. Fictional: the petitioner did not appear."} {
 		if !strings.Contains(joined, w) {
 			t.Errorf("docket lacks %q:\n%s", w, joined)
 		}
@@ -210,6 +250,42 @@ func TestHearingsAndDeadlines(t *testing.T) {
 	if r := readReport(t, clerk, "oversight"); r.Total != 1 || r.Stats["overdue"] != float64(1) || r.Rows[0]["daysLate"] != float64(1) {
 		t.Fatalf("overdue %+v", r)
 	}
+	// The overdue deadline leads the case and the Deadlines view, for those
+	// who may see the case.
+	clerk.do("GET", "/cases/"+caseID, "", nil, &cs)
+	if late := cs["overdueDeadlines"].([]any); len(late) != 1 || late[0].(map[string]any)["id"] != deadline {
+		t.Errorf("overdue on the case %v", late)
+	}
+	if held := cs["appointments"].([]any); len(held) != 1 || held[0].(map[string]any)["standing"] != "In effect" || held[0].(map[string]any)["from"] != "2027-03-15" {
+		t.Errorf("appointments %v", held)
+	}
+	count := func(c *apiClient, list string) (n int) {
+		t.Helper()
+		var lists, rows []map[string]any
+		c.do("GET", "/deadline-lists", "", nil, &lists)
+		c.do("GET", "/deadline-lists/"+list+"/cases", "", nil, &rows)
+		for _, l := range lists {
+			if l["id"] == list && l["count"] != float64(len(rows)) {
+				t.Errorf("%s counts %v, lists %d", list, l["count"], len(rows))
+			}
+		}
+		return len(rows)
+	}
+	if count(clerk, "overdue") != 1 || count(clerk, "gc") != 1 || count(clerk, "week") != 0 || count(clerk, "cr") != 0 {
+		t.Error("the overdue case is not in its deadline lists")
+	}
+	if n := count(wp.client(t, base, outsider), "overdue"); n != 0 {
+		t.Errorf("a user with no part in the case sees its deadline: %d", n)
+	}
+	// A reminder goes to the conservator, once, with a docket entry.
+	want(run(clerk, "deadline.remind", "r1", onCase, map[string]any{"note": "Fictional: call the clerk for more time."}), "committed", "")
+	want(run(clerk, "deadline.remind", "r2", onCase, map[string]any{}), "rejected", "already sent on March 16, 2028")
+	want(run(wp.client(t, base, outsider), "deadline.remind", "r3", onCase, map[string]any{}), "rejected", "cannot do this")
+	var sent, entries int
+	if err := wp.primary.Pool.QueryRow(wp.ctx, `SELECT (SELECT count(*) FROM party_notice WHERE case_id = $1 AND purpose = 'overdue_reminder'),
+		(SELECT count(*) FROM docket_entry WHERE case_id = $1 AND text LIKE 'Reminder issued: deadline (%) passed on March 15, 2028.')`, caseID).Scan(&sent, &entries); err != nil || sent != 1 || entries != 1 {
+		t.Errorf("reminders sent %d, docketed %d, %v", sent, entries, err)
+	}
 	want(run(clerk, "deadline.extend", "x0", onCase, map[string]any{"deadline": deadline, "due": "2028-04-14"}), "rejected", "reason")
 	want(run(clerk, "deadline.extend", "x1", onCase, map[string]any{"deadline": deadline, "due": "2028-03-01", "reason": "Fictional."}), "rejected", "after March 15, 2028")
 	ev = run(clerk, "deadline.extend", "x2", onCase, map[string]any{"deadline": deadline, "due": "2028-04-14", "reason": "Fictional order granting 30 days."})
@@ -219,6 +295,7 @@ func TestHearingsAndDeadlines(t *testing.T) {
 	if r := readReport(t, clerk, "oversight"); r.Total != 1 || r.Stats["overdue"] != float64(0) || r.Rows[0]["due"] != "2028-04-14" {
 		t.Fatalf("extended %+v", r)
 	}
+	want(run(clerk, "deadline.remind", "r4", onCase, map[string]any{}), "rejected", "Nothing in this case is overdue")
 	want(run(clerk, "deadline.satisfy", "s0", onCase, map[string]any{"deadline": deadline}), "rejected", "open deadline")
 	ev = run(clerk, "deadline.satisfy", "s1", onCase, map[string]any{"deadline": next, "note": "Fictional: the accounting was filed."})
 	want(ev, "committed", "")

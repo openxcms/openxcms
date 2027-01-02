@@ -465,7 +465,7 @@ func (s *Server) handleQueueTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	viewer := me(s, r)
-	out := []any{}
+	out, aside := []any{}, []any{}
 	s.mu.Lock()
 	opened := s.opened[viewer]
 	for i := len(s.filings) - 1; i >= 0; i-- {
@@ -475,6 +475,11 @@ func (s *Server) handleQueueTasks(w http.ResponseWriter, r *http.Request) {
 			if opened[fl.TaskID] {
 				row["isNew"] = false
 			}
+			if p, ok := s.pausedLocked(viewer, fl.TaskID); ok {
+				p.mark(row)
+				aside = append(aside, row)
+				continue
+			}
 			out = append(out, row)
 		}
 	}
@@ -482,7 +487,8 @@ func (s *Server) handleQueueTasks(w http.ResponseWriter, r *http.Request) {
 		if !row.access.permits(viewer) {
 			continue
 		}
-		if !opened[row.ID] {
+		pause, paused := s.pausedLocked(viewer, row.ID)
+		if !opened[row.ID] && !paused {
 			out = append(out, row.Item)
 			continue
 		}
@@ -491,10 +497,18 @@ func (s *Server) handleQueueTasks(w http.ResponseWriter, r *http.Request) {
 			out = append(out, row.Item)
 			continue
 		}
-		m["isNew"] = false
+		if opened[row.ID] {
+			m["isNew"] = false
+		}
+		if paused {
+			pause.mark(m)
+			aside = append(aside, m)
+			continue
+		}
 		out = append(out, m)
 	}
 	s.mu.Unlock()
+	out = append(out, aside...)
 	writeJSON(w, 200, out)
 }
 

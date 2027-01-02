@@ -102,7 +102,8 @@
           "codeList": { "$ref": "#/$defs/code" },
           "items": { "enum": ["string", "integer", "date", "money", "code", "participantRef", "documentRef"] },
           "label": { "type": "string", "minLength": 1 },
-          "validation": { "$ref": "#/$defs/cel" }
+          "validation": { "$ref": "#/$defs/cel" },
+          "publicSearch": { "type": "boolean", "description": "The public finds a public case by this value, such as a citation number. Only for a string field. The value itself is not published." }
         }
       }
     },

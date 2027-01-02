@@ -173,7 +173,7 @@ func TestReportsMergeTheStandInsCases(t *testing.T) {
 func TestReportReplicaSelection(t *testing.T) {
 	wp := newWritePath(t)
 	wp.waitReplica(t, "")
-	reporting, err := store.OpenReplica(wp.ctx, os.Getenv("OPENXCMS_TEST_REPLICA_URL"), store.Options{SearchPath: wp.schema + ", public"})
+	reporting, err := store.OpenReplica(wp.ctx, os.Getenv("OPENXCMS_TEST_REPLICA_URL"), store.Options{SearchPath: wp.schema + ", public", Tracer: faults{}})
 	if err != nil {
 		t.Fatal(err)
 	}

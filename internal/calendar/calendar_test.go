@@ -33,6 +33,37 @@ func example(t *testing.T, closures ...Closure) *Calendar {
 	return c
 }
 
+// A date nobody could read back is refused, at the last day that has four
+// digits for its year and in both directions.
+func TestComputeStaysReadable(t *testing.T) {
+	from := MustDate("2027-02-01")
+	for _, c := range []struct {
+		add Offset
+		due string // "" is refused
+	}{
+		{Offset{Years: 7972}, "9999-02-01"},
+		{Offset{Years: 7972, Months: 10, Days: 30}, "9999-12-31"},
+		{Offset{Years: 7972, Months: 10, Days: 31}, ""},
+		{Offset{Years: 7973}, ""},
+		{Offset{Years: 7973, Days: -366}, "9999-01-31"}, // 10000 is a leap year, but only its January is crossed
+		{Offset{Years: 1<<31 - 1}, ""},
+		{Offset{Days: 1<<31 - 1}, ""},
+		{Offset{Years: -2026}, "0001-02-01"},
+		{Offset{Years: -2027}, ""},
+	} {
+		r, err := Compute(nil, Request{From: from, Add: c.add, CalendarDays: true})
+		if (err != nil) != (c.due == "") || (err == nil && r.Due.String() != c.due) {
+			t.Errorf("%+v: %v %v, want %q", c.add, r.Due, err, c.due)
+			continue
+		}
+		if err == nil {
+			if back, err := ParseDate(r.Due.String()); err != nil || back != r.Due {
+				t.Errorf("%v reads back as %v, %v", r.Due, back, err)
+			}
+		}
+	}
+}
+
 func TestCompute(t *testing.T) {
 	c := example(t)
 	for _, tc := range []struct {

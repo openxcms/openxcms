@@ -2,7 +2,7 @@
 
 Court forms are defined in YAML and drawn in SVG ([ADR 0006](adr/0006-svg-court-forms.md)). One definition gives three things:
 
-- the **fillable form**: SVG pages in the browser with native HTML controls placed over the layout;
+- the **fillable form**: SVG pages in the browser with native HTML controls placed over the layout, and the same form as a [simple layout](adr/0061-accessible-forms.md) of one column;
 - the **filed document**: the filer's answers, stored as a `.form` document and drawn as the completed SVG form (see [Completed forms](#completed-forms-form-documents));
 - the **issued document**: for forms the court completes or generates, such as a summons, a citation, or an order, the pages drawn with the filing's answers and the court's values.
 
@@ -44,7 +44,9 @@ Layout is computed in Go in points on US Letter pages, with Helvetica metrics pl
 
 ## Packets
 
-A `*.packet.yaml` file ([schema](../schemas/form-packet.v8.schema.json)) lists forms that are filed together as one filing. The library also reads packet versions 1 through 7.
+A `*.packet.yaml` file ([schema](../schemas/form-packet.v9.schema.json)) lists forms that are filed together as one filing. The library also reads packet versions 1 through 8.
+
+Packet version 9 adds the optional `order.stamps`: the rulings a judge chooses from when signing, of `granted`, `granted_in_part`, and `denied`. The choice is then required, and the stamp is part of the signed document and of its title. The [example order on a motion](../definitions/forms/6-ruling-order.packet.yaml) uses it.
 
 Packet version 8 adds the optional `order.waiver` mapping. It names the signed decision, applicant and limit fields and the payer key for covered fees. The [example order](../definitions/forms/6-fw-order.packet.yaml) uses the rule in [ADR 0043](adr/0043-payment-and-waiver-authority.md).
 
@@ -94,7 +96,7 @@ The workspace shows intake filings and the resulting case state, docket and dead
 
 ## Filing
 
-The filing page shows each packet's forms in order, with a table of contents, Submit, and Clear. Answers are kept as a draft in the browser until the packet is filed. There is no signature step: Submit files the packet.
+The filing page shows each packet's forms in order, with a table of contents, Submit, and Clear. Answers are kept as a draft in the browser until the packet is filed. A draft outlasts a session that ran out, and returns when the same person signs in again in that tab. There is no signature step: Submit files the packet.
 
 Submit sends one command:
 
@@ -185,7 +187,7 @@ The clerk's **Enter order** then runs the event with the order's answers as inpu
 
 ## Archival copies (PDF/A)
 
-`internal/pdfa` writes PDF/A-2b from the SVG that `internal/forms` draws. It embeds subset DejaVu fonts with a ToUnicode map and an sRGB output intent. Each page group becomes a page, and the output is deterministic. Overflowing text is paginated by the Go layout before drawing, so the PDF has the same pages as the SVG. Every issued document and signed order gets an archival `document_version` (`rendition = 'archival'`, `source_version_id`). `GET /api/v1/cases/{id}/documents/{doc}` serves a case document: a `.form` as SVG, or a rendition as PDF.
+`internal/pdfa` writes PDF/A-2b from the SVG that `internal/forms` draws, tagged for screen readers from the SVG's roles ([ADR 0061](adr/0061-accessible-forms.md)). It embeds subset DejaVu fonts with a ToUnicode map and an sRGB output intent. Each page group becomes a page, and the output is deterministic. Overflowing text is paginated by the Go layout before drawing, so the PDF has the same pages as the SVG. Every issued document and signed order gets an archival `document_version` (`rendition = 'archival'`, `source_version_id`). `GET /api/v1/cases/{id}/documents/{doc}` serves a case document: a `.form` as SVG, or a rendition as PDF.
 
 ## Accepting or returning a filing
 

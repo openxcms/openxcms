@@ -175,10 +175,7 @@ func Cents(s string) (int64, bool) {
 	}
 	s = strings.ReplaceAll(strings.TrimPrefix(s, "$"), ",", "")
 	whole, frac, _ := strings.Cut(s, ".")
-	w, err := strconv.ParseInt(whole, 10, 64)
-	if err != nil {
-		return 0, false
-	}
+	w, _ := strconv.ParseInt(whole, 10, 64) // at most twelve digits
 	c := int64(0)
 	if frac != "" {
 		c, _ = strconv.ParseInt(frac, 10, 64)

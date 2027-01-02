@@ -452,11 +452,20 @@ var weekZone = func() *time.Location {
 // this week), on cases the viewer may see.
 func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 	from, ok := weekStart(r.URL.Query().Get("week"), s.cfg.Now(), weekZone)
+	to := from.AddDate(0, 0, 7)
+	month := r.URL.Query().Get("month")
+	if month != "" {
+		day, err := time.ParseInLocation(time.DateOnly, month, weekZone)
+		if month == "now" {
+			day, err = s.cfg.Now().In(weekZone), nil
+		}
+		from, ok = time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, weekZone), err == nil
+		to = from.AddDate(0, 1, 0)
+	}
 	if !ok {
-		fail(w, 400, "week must be a date, YYYY-MM-DD")
+		fail(w, 400, "week and month must be a date, YYYY-MM-DD")
 		return
 	}
-	to := from.AddDate(0, 0, 7)
 	in := func(t time.Time) bool { return !t.Before(from) && t.Before(to) }
 	viewer := me(s, r)
 	a := s.accessOf(s.current(r))
@@ -473,7 +482,7 @@ func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		m := map[string]any{"id": h.ID}
-		for _, k := range []string{"caseId", "caseCaption", "caseNumber", "hearingType", "courtroom", "start", "status", "statusLabel"} {
+		for _, k := range []string{"caseId", "caseCaption", "caseNumber", "hearingType", "courtroom", "officer", "start", "status", "statusLabel"} {
 			if v, ok := h.Values[k]; ok {
 				m[k] = v
 			}
@@ -505,7 +514,11 @@ func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.Slice(items, func(i, j int) bool { return fmt.Sprint(items[i]["start"]) < fmt.Sprint(items[j]["start"]) })
-	writeJSON(w, 200, map[string]any{"week": from.Format(time.DateOnly), "items": items})
+	out := map[string]any{"week": from.Format(time.DateOnly), "items": items}
+	if month != "" {
+		out["month"] = from.Format("2006-01")
+	}
+	writeJSON(w, 200, out)
 }
 
 // weekStart is the first day of a calendar week: the date given, or the

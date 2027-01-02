@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"openxcms/internal/configarea"
@@ -164,16 +165,27 @@ func (s *Server) schema(w http.ResponseWriter, r *http.Request, v configarea.Vie
 
 func (s *Server) saveDesign(w http.ResponseWriter, r *http.Request, v configarea.Viewer) {
 	var d design
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&d) != nil || d.Revision < 0 || len(d.Name) > 100 || strings.TrimSpace(d.Name) == "" || len(d.SQL) > maxSQL || !isQuery(d.SQL) {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&d) != nil || d.Revision < 0 || utf8.RuneCountInString(d.Name) > 100 || strings.TrimSpace(d.Name) == "" || utf8.RuneCountInString(d.SQL) > maxSQL || !isQuery(d.SQL) {
 		w.WriteHeader(400)
 		return
 	}
+	// In a transaction, so that a save whose answer is lost is not kept: sent
+	// again, it would otherwise look like someone else's change.
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	defer tx.Rollback(context.WithoutCancel(r.Context()))
 	var revision int
-	err := s.pool.QueryRow(r.Context(), `INSERT INTO editor_design(owner_id,service,name,source_name,statement,revision)
+	err = tx.QueryRow(r.Context(), `INSERT INTO editor_design(owner_id,service,name,source_name,statement,revision)
  SELECT $1,$2,$3,$4,$5,$6::integer+1 WHERE EXISTS (SELECT FROM editor_column WHERE relation_name=$4)
  AND ($2='' OR EXISTS (SELECT FROM config_item WHERE item_id=$2 AND kind='integration' AND retired_at IS NULL))
  AND $6=coalesce((SELECT max(revision) FROM editor_design WHERE owner_id=$1 AND service=$2 AND name=$3),0)
  ON CONFLICT DO NOTHING RETURNING revision`, v.UserID, d.Service, d.Name, d.Source, d.SQL, d.Revision).Scan(&revision)
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		w.WriteHeader(409)
 		return

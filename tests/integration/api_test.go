@@ -37,13 +37,13 @@ func startAPI(t *testing.T, wp *writePath) string {
 // startAPIWith starts the API, in front of a stand-in server if fallback is set.
 func startAPIWith(t *testing.T, wp *writePath, fallback *url.URL) string {
 	t.Helper()
-	srv := api.New(api.Config{Now: wp.apiNow, Queue: wp.queue, Replica: wp.replica, Staging: wp.objects, Objects: wp.objects, Forms: wp.lib,
-		Auth: api.DevSessions{Replica: wp.replica}, ReadWait: 300 * time.Millisecond, Fallback: fallback, Annotation: wp.annot, Public: wp.public})
+	srv := api.New(api.Config{Now: wp.apiNow, Queue: wp.queue, Replica: wp.replica, Staging: shaky{wp.objects}, Objects: shaky{wp.objects}, Forms: wp.lib,
+		Auth: api.DevSessions{Replica: wp.replica}, ReadWait: 300 * time.Millisecond, Fallback: fallback, Annotation: wp.annot, Judges: wp.judges, Public: wp.public, EnforceRoles: wp.enforceRoles})
 	ctx, cancel := context.WithCancel(wp.ctx)
 	t.Cleanup(cancel)
 	go func() { _ = srv.Run(ctx) }()
 	go func() { _ = wp.proc.Run(ctx) }()
-	hs := httptest.NewServer(srv)
+	hs := httptest.NewServer(sweepAll(t, srv))
 	t.Cleanup(hs.Close)
 	wp.apiBase = hs.URL
 	return hs.URL
@@ -116,7 +116,7 @@ func (c *apiClient) command(v map[string]any) (int, string) {
 // outcome waits on the socket for the command's outcome.
 func (c *apiClient) outcome(id string) map[string]any {
 	c.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second) // the command's queries are first made to fail in turn
 	defer cancel()
 	for {
 		_, data, err := c.events.Read(ctx)
@@ -284,7 +284,7 @@ func TestFilingThroughTheAPI(t *testing.T) {
 // The metrics in operations.md, as an internal endpoint shows them.
 func TestWritePathMetrics(t *testing.T) {
 	wp := newWritePath(t)
-	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Staging: wp.objects, Auth: api.DevSessions{Replica: wp.replica}})
+	srv := api.New(api.Config{Queue: wp.queue, Replica: wp.replica, Staging: shaky{wp.objects}, Auth: api.DevSessions{Replica: wp.replica}})
 	_, _ = wp.submit(t, celia, "req-m1", uuid.New(), wp.packet(t, "GC-PETITION-PACKET"))
 	if _, err := wp.proc.RunOnce(wp.ctx); err != nil {
 		t.Fatal(err)

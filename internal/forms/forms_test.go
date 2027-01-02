@@ -278,6 +278,9 @@ func TestLayoutStaysOnThePage(t *testing.T) {
 					right := o.x + o.w
 					if o.kind == opText && o.anchor != "middle" && o.anchor != "end" {
 						right = o.x + textWidth(o.text, o.size, o.bold)
+						for _, line := range o.lines {
+							right = max(right, o.x+textWidth(line, o.size, o.bold))
+						}
 					}
 					if o.x < margin-0.5 || right > PageW-margin+0.5 {
 						t.Errorf("%s %s page %d: %q spans x %.1f–%.1f, outside the margins", code, mode, pi+1, o.text, o.x, right)
@@ -709,7 +712,7 @@ func TestGenerateOrderPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(files["index.html"])
-	for _, code := range []string{"GC-ORDER-PACKET", "FW-ORDER-PACKET"} {
+	for _, code := range []string{"GC-ORDER-PACKET", "FW-ORDER-PACKET", "RULING-ORDER-PACKET"} {
 		if !strings.Contains(page, `id="packet-`+code+`"`) || !strings.Contains(page, `aria-describedby="sign-note-`+code+`"`) || !strings.Contains(page, `id="sign-note-`+code+`"`) {
 			t.Errorf("order packet %s is missing or its signing statement is not tied to the button", code)
 		}
@@ -756,6 +759,46 @@ func TestOrderPackets(t *testing.T) {
 		p, _ := lib.Packet("GC-ORDER-PACKET")
 		edit(p)
 		if err := lib.Validate(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// A court that allows it stamps the ruling above the signature.
+func TestStampedOrder(t *testing.T) {
+	lib := loadLib(t)
+	doc := NewCompleted(lib.Forms["RULING-ORDER"], map[string]Value{"motion_title": {Text: "Motion to continue"}}, "cmd-1")
+	sig := func(stamp string) *Signature {
+		return &Signature{UserID: "u1", Name: "Celia Navarro", Date: "2027-03-15", Time: "10:02 AM PDT", At: "2027-03-15T17:02:00Z", Stamp: stamp}
+	}
+	doc.Signature = sig("granted_in_part")
+	back, err := ReadCompleted(doc.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if svg, _, err := back.Render(lib, nil); err != nil || !strings.Contains(svg, "GRANTED IN PART") {
+		t.Errorf("the stamp is not drawn: %v", err)
+	}
+	doc.Signature = sig("maybe")
+	if _, err := ReadCompleted(doc.Bytes()); err == nil {
+		t.Error("an unknown stamp is read")
+	}
+	files, err := GeneratePage(lib, PageOptions{Orders: true}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page := string(files["index.html"]); strings.Count(page, `<p class="stamp">`) != 1 || !strings.Contains(page, `<label for="stamp-RULING-ORDER-PACKET">`) {
+		t.Error("only the packet that allows a stamp asks for one")
+	}
+	for name, edit := range map[string]func(o *OrderEntry, p *Packet){
+		"older spec":    func(o *OrderEntry, p *Packet) { p.PacketSpec = 8 },
+		"unknown stamp": func(o *OrderEntry, p *Packet) { o.Stamps = []string{"maybe"} },
+		"twice":         func(o *OrderEntry, p *Packet) { o.Stamps = []string{"denied", "denied"} },
+	} {
+		lib := loadLib(t)
+		p, _ := lib.Packet("RULING-ORDER-PACKET")
+		edit(p.Order, p)
+		if lib.Validate() == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

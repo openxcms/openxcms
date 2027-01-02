@@ -172,6 +172,7 @@ func (s *Spec) mapTexts(f func(string) string, messages map[string]string) map[s
 				t(&sec.Title)
 				t(&sec.Text)
 				t(&sec.Empty)
+				t(&sec.Filter)
 				sec.Fields = append([]Field(nil), sec.Fields...)
 				for k := range sec.Fields {
 					t(&sec.Fields[k].Label)
@@ -193,6 +194,10 @@ func (s *Spec) mapTexts(f func(string) string, messages map[string]string) map[s
 				secs[j] = sec
 			}
 			p.Sections = secs
+			p.Attention = append([]Attention(nil), p.Attention...)
+			for j := range p.Attention {
+				t(&p.Attention[j].Text)
+			}
 			if p.History != nil {
 				hs := *p.History
 				t(&hs.Entry.When)

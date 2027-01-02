@@ -85,6 +85,9 @@ main h2 { font-size: 18px; margin: 28px 0 10px; }
 .r-title { font-size: 18px; text-decoration: none; }
 .r-title:hover { text-decoration: underline; }
 .r-sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.next-date { margin: 16px 0; }
+.next-date h2 { margin-top: 0; }
+.next-date p { margin: 6px 0; }
 .notice { background: var(--notice-bg); border: 1px solid var(--notice-border); border-radius: 8px; padding: 10px 14px; }
 
 /* -------------------------------------------------------- record */

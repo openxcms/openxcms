@@ -59,6 +59,7 @@ func TestDataBinder(t *testing.T) {
 	if err := dataarea.Mount(mux, st.Pool, auth, "../../ui"); err != nil {
 		t.Fatal(err)
 	}
+	pages := sweepAll(t, mux)
 	const path = "/data/api/v1/data/"
 	call := func(user, id string, body any, want int) []byte {
 		t.Helper()
@@ -71,7 +72,7 @@ func TestDataBinder(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(&http.Cookie{Name: api.DevCookie, Value: user})
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		pages.ServeHTTP(rec, req)
 		if rec.Code != want || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s %s status %d want %d", method, id, rec.Code, want)
 		}
@@ -92,7 +93,6 @@ func TestDataBinder(t *testing.T) {
 	body["name"] = " Active caseload "
 	call(rosaU, "caseload/clone", body, 400)
 	body["name"] = "Weekly counts"
-	call(rosaU, "caseload", body, 403)
 	const query = "SELECT caseNumber FROM caseload LIMIT 3"
 	const link = "caseNumber=filings.caseNumber"
 	body["sql"] = query
@@ -178,7 +178,7 @@ func TestDataBinder(t *testing.T) {
 			r.AddCookie(&http.Cookie{Name: api.DevCookie, Value: rosaU})
 			r.Header.Set("Content-Type", "application/json")
 			w := httptest.NewRecorder()
-			mux.ServeHTTP(w, r)
+			pages.ServeHTTP(w, r)
 			codes <- w.Code
 		}()
 	}

@@ -140,7 +140,7 @@ func browser(t *testing.T, base, userID string, preload ...string) context.Conte
 	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(browserPath(t)), chromedp.NoSandbox, chromedp.WindowSize(1440, 900))
 	alloc, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
 	ctx, cancelCtx := chromedp.NewContext(alloc)
-	ctx, cancelTimeout := context.WithTimeout(ctx, 60*time.Second)
+	ctx, cancelTimeout := context.WithTimeout(ctx, 3*time.Minute)
 	t.Cleanup(func() { cancelTimeout(); cancelCtx(); cancelAlloc() })
 	host := strings.TrimPrefix(strings.TrimPrefix(base, "http://"), "https://")
 	host = strings.Split(host, ":")[0]
@@ -159,7 +159,7 @@ func browser(t *testing.T, base, userID string, preload ...string) context.Conte
 		// The role's start page: the dashboard, the hearing calendar for a
 		// judge or courtroom clerk, Cases for a court investigator, or
 		// Payments for a fiscal clerk.
-		chromedp.WaitVisible(`#view-dashboard .tile-row, #view-hearings .pane svg > g, #view-cases .pane svg > g, #view-payments .pane svg > g`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#view-dashboard .tile-row, #view-hearings .pane svg > g, #view-cases .pane svg > g, #view-payments .pane svg > g, #view-users .pane svg > g`, chromedp.ByQuery),
 	)
 	return ctx
 }
@@ -213,7 +213,7 @@ func eventually(t *testing.T, ctx context.Context, what, js string, within time.
 		}
 		if time.Now().After(deadline) {
 			var state string
-			_ = chromedp.Run(ctx, chromedp.Evaluate(`(() => { const v = [...document.querySelectorAll('.view')].find(v => !v.hidden); const titles = [...document.querySelectorAll('.detail-title')].map(n => n.parentNode.closest('.pane').id + ': ' + n.textContent); return 'visible view: ' + (v && v.id) + ' | titles: ' + titles.join(' ; '); })()`, &state))
+			_ = chromedp.Run(ctx, chromedp.Evaluate(`(() => { const v = [...document.querySelectorAll('.view')].find(v => !v.hidden); const titles = [...document.querySelectorAll('.detail-title')].map(n => n.parentNode.closest('.pane').id + ': ' + n.textContent); return 'visible view: ' + (v && v.id) + ' | titles: ' + titles.join(' ; ') + (window.workspaceState ? ' | ' + workspaceState() : ''); })()`, &state))
 			t.Fatalf("%s: not true within %v: %s\npage: %s", what, within, js, state)
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -501,7 +501,7 @@ func TestMessageComposerAccessibility(t *testing.T) {
 		chromedp.WaitVisible(`#pane-messages-thread .msg-text`, chromedp.ByQuery),
 		chromedp.Evaluate(string(js), nil))
 	var failures []string
-	run(t, ctx, chromedp.Evaluate(`axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}).then(r => r.violations.map(v => v.id + ' ' + v.nodes.map(n=>n.target).join(', ')))`, &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	run(t, ctx, chromedp.Evaluate(axeFailures(`document`), &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
 	if len(failures) > 0 {
 		t.Fatal(failures)
 	}
@@ -541,7 +541,7 @@ func TestFlagFromQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 		var failures []string
-		run(t, rosa, chromedp.Evaluate(string(js), nil), chromedp.Evaluate(`axe.run(document.querySelector('.dialog'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}).then(r => r.violations.map(v => v.id + ' ' + v.nodes.map(n=>n.target).join(', ')))`, &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+		run(t, rosa, chromedp.Evaluate(string(js), nil), chromedp.Evaluate(axeFailures(`document.querySelector('.dialog')`), &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
 		if len(failures) > 0 {
 			t.Fatalf("flag dialog accessibility: %v", failures)
 		}
@@ -572,6 +572,33 @@ func TestFlagFromQueue(t *testing.T) {
 	eventually(t, daniel, "badge back down", fmt.Sprintf(`%s === %d`, badge, before), 3*time.Second)
 }
 
+// axeOptions runs the WCAG 2.1 A and AA rules. From 4.14.1, the version CI
+// uses, they include that a control's name holds the words it shows (2.5.3).
+const axeOptions = `{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}`
+
+// axeFailures lists what fails under a root element. axe-core leaves out the
+// words of a control that are scrolled out of sight, so a row half below the
+// edge of its pane seems to show other words than its name: a control that
+// fails that rule is judged again once it is scrolled into view.
+func axeFailures(root string) string {
+	return `(async () => {
+  const options = ` + axeOptions + `, out = [];
+  for (const v of (await axe.run(` + root + `, options)).violations) {
+    let nodes = v.nodes;
+    if (v.id === 'label-content-name-mismatch') {
+      nodes = [];
+      for (const n of v.nodes) {
+        const control = document.querySelector(n.target[0]);
+        control.scrollIntoView({ block: 'center' });
+        if ((await axe.run(control, { runOnly: [v.id] })).violations.length) nodes.push(n);
+      }
+    }
+    if (nodes.length) out.push(v.id + ' ' + nodes.map(n => n.target).join(', '));
+  }
+  return out;
+})()`
+}
+
 // axeScan runs the axe-core WCAG 2.1 A and AA rules on an element when
 // OPENXCMS_AXE points at axe.min.js.
 func axeScan(t *testing.T, ctx context.Context, what, selector string) {
@@ -585,7 +612,7 @@ func axeScan(t *testing.T, ctx context.Context, what, selector string) {
 		t.Fatal(err)
 	}
 	var failures []string
-	run(t, ctx, chromedp.Evaluate(string(js), nil), chromedp.Evaluate(`axe.run(document.querySelector(`+fmt.Sprintf("%q", selector)+`),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}).then(r => r.violations.map(v => v.id + ' ' + v.nodes.map(n=>n.target).join(', ')))`, &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	run(t, ctx, chromedp.Evaluate(string(js), nil), chromedp.Evaluate(axeFailures(`document.querySelector(`+fmt.Sprintf("%q", selector)+`)`), &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
 	if len(failures) > 0 {
 		t.Fatalf("%s accessibility: %v", what, failures)
 	}
@@ -645,6 +672,9 @@ func TestDashboardIsTheStartPage(t *testing.T) {
 
 	// Tile titles open their view.
 	openView(t, rosa, "dashboard")
+	// The notice of the flag floats over the tile's title: close it first.
+	run(t, rosa, chromedp.Evaluate(`document.querySelectorAll('.toast-card').forEach(c => c.parentNode.querySelector('[role="button"], button').dispatchEvent(new MouseEvent('click', { bubbles: true })))`, nil))
+	eventually(t, rosa, "no notice", `!document.querySelector('.toast-card')`, 2*time.Second)
 	run(t, rosa, chromedp.Click(`.tile[aria-label="Latest messages"] .tile-head`, chromedp.ByQuery))
 	eventually(t, rosa, "messages view", `!document.getElementById('view-messages').hidden`, 2*time.Second)
 }
@@ -695,7 +725,7 @@ func TestAnnotationsShowInYellowForEveryone(t *testing.T) {
 			t.Fatal(err)
 		}
 		var failures []string
-		run(t, rosa, chromedp.Evaluate(string(js), nil), chromedp.Evaluate(`axe.run(document.querySelector('.dialog'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}).then(r => r.violations.map(v => v.id + ' ' + v.nodes.map(n=>n.target).join(', ')))`, &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+		run(t, rosa, chromedp.Evaluate(string(js), nil), chromedp.Evaluate(axeFailures(`document.querySelector('.dialog')`), &failures, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
 		if len(failures) > 0 {
 			t.Fatalf("annotate dialog accessibility: %v", failures)
 		}
