@@ -168,7 +168,7 @@ func TestPageOffersAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := string(files["index.html"])
+	page := wholePage(files)
 	for _, p := range lib.Packets {
 		if p.Order != nil {
 			continue // signed in the workspace, never filed

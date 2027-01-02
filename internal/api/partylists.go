@@ -16,7 +16,7 @@ const frequentList = "frequent"
 // see. A sealed case is not counted: it would tell that it exists.
 const frequentParties = `SELECT p.party_id, count(DISTINCT c.case_id) AS cases, max(c.opened_at) AS latest
 	FROM case_participation p JOIN court_case c ON c.case_id = p.case_id
-	WHERE ` + visibleCases + ` AND case_disclosure(c.case_id, $1, $2, $3) <> 'sealed'
+	WHERE ` + visibleCases + ` AND ` + notSealed + `
 	GROUP BY p.party_id HAVING count(DISTINCT c.case_id) >= $4`
 
 // handlePartyLists adds the write path's parties in many cases to the

@@ -273,6 +273,9 @@ General rules:
 - `scripts/unit-coverage.sh` runs the unit tests and fails if a function listed in `scripts/unit-coverage.txt` is no longer covered in full. The list holds functions that need no database: text, dates, money, rules, and validators. After adding or renaming one, run it with `-update`. Database handlers are covered by the integration tests instead.
 - The integration tests also run every command, page, and office or bench write with its first query failing, then its answer being unreadable, then the second query, and so on (`tests/integration/faults_test.go`, `unreadable_test.go`). A failure must be reported as one (an error for the processor to retry, or a 5xx answer), never shown as missing data or as the user's mistake. `OPENXCMS_TEST_FAULTS=off` leaves this out for a quicker run.
 - PostgreSQL stores no null byte and no broken UTF-8. A service checks addresses and JSON bodies with `internal/plaintext` before a query sees them, and answers 400 (`tests/integration/text_test.go`).
+- `scripts/test-integration.sh` runs the integration tests in two halves at once, balanced by how long each took the last time. Tests never depend on being the only ones on the databases: channels and sessions are shared.
+- Load specs, form libraries, and other slow fixtures with `testenv.Loaded`, which reads them once and gives each test its own copy. `newWritePath` and `officeDB` prepare the next test's schemas while the current one runs.
+- `OPENXCMS_TEST_SCALE=50000 go test ./tests/integration -run TestPagesAtScale` holds the workspace's pages to their time at a full court's size. Compare IDs with `as_id`, never `id::text`, and keep the ordinary-case shortcut equal to `case_disclosure` ([ADR 0066](docs/adr/0066-faster-reads-and-tests.md)).
 - Test text at its edges in `strings_test.go`: other alphabets, exact limits counted in characters, control and direction marks, quotes and markup, and dates that do not exist.
 - Every definition change is validated against the schema and its simulator scenarios in CI.
 - For each restriction type, test that restricted records are absent from every read path for an unauthorized user.
@@ -296,6 +299,7 @@ go run ./cmd/delivery                     # sends handed-off messages (developme
 go run ./cmd/reader -oidc-issuer … -oidc-client-id … -oidc-redirect … -oidc-amr hwk  # the external reader service, given an identity provider
 go run ./cmd/counsel -dev -clock-shift 2472h  # the attorney office service on 127.0.0.1:8098, with two fictional offices
 scripts/dev-db.sh destroy --yes           # delete every development database
+scripts/dev-clickhouse.sh start | stop | status  # ClickHouse reporting, only when working on it; reports use PostgreSQL without it
 ```
 
 ## Development deployment
@@ -333,5 +337,4 @@ Record each decision as an ADR once made.
 - **Identity providers:** for staff, attorneys, and the public.
 - **Tenancy:** one deployment per state, or many courts sharing one database. This affects every key and every access check.
 - **Retention and destruction:** how retention schedules and destruction orders remove or redact records, audit entries, and object-storage bytes.
-- **Search:** full-text search on the replica (PostgreSQL), or a separate index built from the outbox. The development server's in-memory prefix index shows the expected behavior: results on every keypress.
 - **Messages and notes:** retention, records status, and who may read notes on restricted records.

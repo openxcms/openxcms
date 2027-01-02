@@ -46,6 +46,9 @@ var PageMessages = map[string]string{
 	"fictional":             "These are fictional test forms for OPEN x CMS development. Do not enter real information.",
 	"start":                 "Start",
 	"allForms":              "All packets",
+	"packetOpening":         "Opening the packet…",
+	"packetFailed":          "The packet could not be opened. Check your connection and try again.",
+	"packetRetry":           "Try again",
 	"formsInPacket":         "Forms in this packet",
 	"optional":              "optional",
 	"include":               "Include this form",
@@ -159,7 +162,8 @@ type PageOptions struct {
 
 var reSafeURL = regexp.MustCompile(`^(/|\./|\.\./|https://)[^"'<>\s]*$|^[a-z0-9][^"'<>\s:]*$`)
 
-// GeneratePage renders the filing page: every packet, each form fillable in
+// GeneratePage renders the filing page: the list of packets, and a file for
+// each packet, read when it is opened (ADR 0066), with each form fillable in
 // the browser, submitted together as one filing command.
 func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]string) (map[string][]byte, error) {
 	if msgs == nil {
@@ -216,9 +220,13 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 		Prefix   string     `json:"prefix"`
 		Fields   []cfgField `json:"fields"`
 	}
+	// What the page needs to offer a packet, and what its own file adds.
 	type cfgPacket struct {
-		Code  string    `json:"code"`
-		Title string    `json:"title"`
+		Code  string `json:"code"`
+		Title string `json:"title"`
+		Page  string `json:"page"`
+	}
+	type packetData struct {
 		Stamp bool      `json:"stamp,omitempty"`
 		Forms []cfgForm `json:"forms"`
 	}
@@ -233,12 +241,13 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 	policy := DefaultAttachmentPolicy
 	attachIntro := strings.NewReplacer("{mb}", strconv.FormatInt(policy.MaxBytes>>20, 10), "{max}", strconv.Itoa(policy.MaxCount)).Replace(m("attachIntro"))
 
-	var picker, packets strings.Builder
+	out := map[string][]byte{"forms.js": runtimeJS, "forms.css": runtimeCSS, "theme.js": themeJS}
+	var picker strings.Builder
 	for pi, p := range lib.Packets {
 		if (p.Order != nil) != opt.Orders {
 			continue
 		}
-		cp := cfgPacket{Code: p.Code, Title: p.Title, Stamp: p.Order != nil && len(p.Order.Stamps) > 0}
+		data := packetData{Stamp: p.Order != nil && len(p.Order.Stamps) > 0}
 		fmt.Fprintf(&picker, `<li class="packet-card"><h2>%s</h2><p>%s</p><ul class="packet-forms">`, esc(p.Title), esc(p.Description))
 		var toc, body strings.Builder
 		for _, pf := range p.Forms {
@@ -271,9 +280,8 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 				}
 				cf.Fields = append(cf.Fields, c)
 			}
-			cp.Forms = append(cp.Forms, cf)
+			data.Forms = append(data.Forms, cf)
 		}
-		cfg.Packets = append(cfg.Packets, cp)
 		fmt.Fprintf(&picker, `</ul><a class="btn primary" href="#packet=%s">%s <span class="sr-only">%s</span></a></li>`+"\n", esc(p.Code), m("start"), esc(p.Title))
 		// Attachments follow the forms: uploaded and verified one by one.
 		// Orders have none; the signing statement takes their place.
@@ -305,22 +313,27 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 			keep = `<div class="keep" hidden><p class="keep-for"><label for="` + id + `">` + m("keepFor") + `</label> <select id="` + id + `"></select></p><button type="button" class="btn">` + m("keep") + `</button><p class="hint keep-status" role="status"></p></div>`
 			described = ` aria-describedby="sign-note-` + esc(p.Code) + `"`
 		}
-		fmt.Fprintf(&packets, `<section class="packet" id="packet-%s" data-packet="%s" aria-labelledby="packet-%s-title" hidden>
+		dataJSON, err := scriptJSON(data)
+		if err != nil {
+			return nil, err
+		}
+		section := fmt.Sprintf(`<section class="packet" id="packet-%s" data-packet="%s" aria-labelledby="packet-%s-title" hidden>
 <div class="packet-head"><a class="btn" href="#">%s</a><h1 id="packet-%s-title">%s</h1><button type="button" class="btn layout-toggle">%s</button></div>
 <div class="packet-body">
 <nav class="toc" aria-label="%s"><ol>%s</ol>
 <div class="toc-actions">%s<button type="button" class="btn primary submit"%s>%s</button><button type="button" class="btn clear">%s</button><p class="sr-only submit-status" role="status"></p>%s</div></nav>
 <div class="forms"><div class="errors" role="alert" tabindex="-1" hidden></div>
-%s</div></div></section>
-`, esc(p.Code), esc(p.Code), esc(p.Code), m("allForms"), esc(p.Code), esc(p.Title), m("layoutSimple"), m("formsInPacket"), toc.String(), submitNote, described, m("submit"), m("clear"), keep, body.String())
+%s</div></div><script class="packet-data" type="application/json">%s</script></section>
+`, esc(p.Code), esc(p.Code), esc(p.Code), m("allForms"), esc(p.Code), esc(p.Title), m("layoutSimple"), m("formsInPacket"), toc.String(), submitNote, described, m("submit"), m("clear"), keep, body.String(), dataJSON)
+		sum := sha256.Sum256([]byte(section))
+		name := "packet-" + p.Code + ".html"
+		out[name] = []byte(section)
+		cfg.Packets = append(cfg.Packets, cfgPacket{Code: p.Code, Title: p.Title, Page: name + "?v=" + hex.EncodeToString(sum[:])[:10]})
 	}
-	cfgJSON, err := json.Marshal(cfg)
+	cfgText, err := scriptJSON(cfg)
 	if err != nil {
 		return nil, err
 	}
-	// Keep the JSON safe inside a script element.
-	cfgText := strings.NewReplacer("<", `<`, ">", `>`, "&", `&`).Replace(string(cfgJSON))
-
 	mark := ""
 	switch opt.Logo {
 	case BuiltinLogo:
@@ -360,7 +373,12 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 <ul class="packets">
 %s</ul>
 </section>
-%s<section id="receipt" class="receipt" aria-labelledby="receipt-title" tabindex="-1" hidden>
+<section id="opening" tabindex="-1" hidden>
+<p role="status"></p>
+<p><button type="button" class="btn primary" hidden>%s</button> <a class="btn" href="#">%s</a></p>
+</section>
+<div id="packets"></div>
+<section id="receipt" class="receipt" aria-labelledby="receipt-title" tabindex="-1" hidden>
 <h1 id="receipt-title">%s</h1>
 <p>%s</p>
 <dl><dt>%s</dt><dd class="receipt-number"></dd><dt>%s</dt><dd class="receipt-title"></dd><dt>%s</dt><dd><ul class="receipt-forms"></ul></dd><dt class="receipt-attachments-label">%s</dt><dd class="receipt-attachments-list"><ul class="receipt-attachments"></ul></dd></dl>
@@ -375,7 +393,14 @@ func GeneratePage(lib *Library, opt PageOptions, msgs, pageMsgs map[string]strin
 </body>
 </html>
 `, esc(opt.Lang), m("pageTitle"), ver, ver, cfgText, ver, brand, m("pageTitle"), m("themeToggle"), m("themeLight"), clerk,
-		m("heading"), m("intro"), m("fictional"), picker.String(), packets.String(),
+		m("heading"), m("intro"), m("fictional"), picker.String(), m("packetRetry"), m("allForms"),
 		m("filed"), m("receiptIntro"), m("receipt"), m("filingTitle"), m("formsFiled"), m("attachments"), m("fileMore"), m("helpClose"))
-	return map[string][]byte{"index.html": []byte(page), "forms.js": runtimeJS, "forms.css": runtimeCSS, "theme.js": themeJS}, nil
+	out["index.html"] = []byte(page)
+	return out, nil
+}
+
+// scriptJSON is v as JSON that is safe inside a script element.
+func scriptJSON(v any) (string, error) {
+	data, err := json.Marshal(v) // writes <, >, and & as escapes
+	return string(data), err
 }

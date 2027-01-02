@@ -28,7 +28,7 @@ func TestEveryRouteRefusesNonsense(t *testing.T) {
 	m := id(boss.matter("王 v. Ñ"))
 	e.agencyRoutes(t)
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	base := startAPI(t, wp)
 	judge := &benchUser{apiClient: wp.client(t, base, celia), judge: celia}
 

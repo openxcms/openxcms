@@ -267,7 +267,7 @@ func (s *Server) handlePublicCase(w http.ResponseWriter, r *http.Request) {
 		Hearings []publicHearing     `json:"hearings"`
 		Docket   []map[string]any    `json:"docket"`
 	}
-	err := db.QueryRow(ctx, `SELECT case_id::text, number, caption, type, status, filed::text, county, judge FROM public_case WHERE case_id::text = $1`, id).
+	err := db.QueryRow(ctx, `SELECT case_id::text, number, caption, type, status, filed::text, county, judge FROM public_case WHERE case_id = as_id($1)`, id).
 		Scan(&c.ID, &c.Number, &c.Caption, &c.Type, &c.Status, &c.Filed, &c.County, &c.Judge)
 	if errors.Is(err, pgx.ErrNoRows) {
 		s.notFound(w, r, "not found")
@@ -276,7 +276,7 @@ func (s *Server) handlePublicCase(w http.ResponseWriter, r *http.Request) {
 		s.readFailed(w, err)
 		return
 	}
-	rows, err := db.Query(ctx, `SELECT party_id::text, name, role FROM public_party WHERE case_id::text = $1 ORDER BY role, name`, id)
+	rows, err := db.Query(ctx, `SELECT party_id::text, name, role FROM public_party WHERE case_id = as_id($1) ORDER BY role, name`, id)
 	if err == nil {
 		c.Parties, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (map[string]string, error) {
 			var pid, name, role string
@@ -285,13 +285,13 @@ func (s *Server) handlePublicCase(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	if err == nil {
-		rows, err = db.Query(ctx, `SELECT `+publicHearingColumns+` WHERE c.case_id::text = $1 ORDER BY h.starts_at`, id)
+		rows, err = db.Query(ctx, `SELECT `+publicHearingColumns+` WHERE c.case_id = as_id($1) ORDER BY h.starts_at`, id)
 		if err == nil {
 			c.Hearings, err = pgx.CollectRows(rows, scanPublicHearing)
 		}
 	}
 	if err == nil {
-		rows, err = db.Query(ctx, `SELECT number, entered::text, text FROM public_docket WHERE case_id::text = $1 ORDER BY number`, id)
+		rows, err = db.Query(ctx, `SELECT number, entered::text, text FROM public_docket WHERE case_id = as_id($1) ORDER BY number`, id)
 		if err == nil {
 			c.Docket, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (map[string]any, error) {
 				var n int
@@ -311,7 +311,7 @@ func (s *Server) handlePublicCase(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePublicParty(w http.ResponseWriter, r *http.Request) {
 	ctx, id := r.Context(), r.PathValue("id")
 	rows, err := s.publicDB().Query(ctx, `SELECT p.name, c.case_id::text, c.number, c.caption, p.role, c.status, c.filed::text, c.county
-		FROM public_party p JOIN public_case c USING (case_id) WHERE p.party_id::text = $1 ORDER BY c.filed DESC, c.number`, id)
+		FROM public_party p JOIN public_case c USING (case_id) WHERE p.party_id = as_id($1) ORDER BY c.filed DESC, c.number`, id)
 	if err != nil {
 		s.readFailed(w, err)
 		return
@@ -334,7 +334,7 @@ func (s *Server) handlePublicParty(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePublicHearing(w http.ResponseWriter, r *http.Request) {
-	h, err := pgx.CollectExactlyOneRow(mustQuery(s.publicDB().Query(r.Context(), `SELECT `+publicHearingColumns+` WHERE h.hearing_id::text = $1`, r.PathValue("id"))), scanPublicHearing)
+	h, err := pgx.CollectExactlyOneRow(mustQuery(s.publicDB().Query(r.Context(), `SELECT `+publicHearingColumns+` WHERE h.hearing_id = as_id($1)`, r.PathValue("id"))), scanPublicHearing)
 	if errors.Is(err, pgx.ErrNoRows) {
 		s.notFound(w, r, "not found")
 		return

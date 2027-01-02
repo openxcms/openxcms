@@ -177,6 +177,8 @@ order:
 
 Every option of a mapped answer must be mapped; an empty value drops it. Without an event, entering the order dockets it, and a confidential order is docketed without its title.
 
+The page lists the packets. Each packet's forms are in a file of their own, `packet-CODE.html`, read when the packet is opened, with the settings of its fields ([ADR 0066](adr/0066-faster-reads-and-tests.md)).
+
 `formgen -orders` generates the **order page**, which offers only order packets; the filing page never does. In the workspace, the judge's **Sign an order** opens it for the selected case. The page fills in the court's draft from `GET /api/v1/cases/{id}/order-draft`: the document issued with the case's filing, and the case number and judge. The judge completes the order, reads the signing statement, and signs. Signing sends `order.sign`, which needs a fresh sign-in. The processor:
 
 - sets the case number, judge, and date itself;

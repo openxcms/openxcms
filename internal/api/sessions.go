@@ -33,7 +33,7 @@ func (a StaffAccounts) Find(ctx context.Context, issuer, subject string) (string
 
 func (a StaffAccounts) Active(ctx context.Context, userID, issuer, subject string) (bool, error) {
 	var ok bool
-	err := a.Replica.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM app_user WHERE user_id::text = $1 AND status = 'active' AND kind = 'staff'
+	err := a.Replica.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM app_user WHERE user_id = as_id($1) AND status = 'active' AND kind = 'staff'
 		AND oidc_issuer = $2 AND oidc_subject = $3)`, userID, issuer, subject).Scan(&ok)
 	return ok, err
 }
@@ -131,25 +131,30 @@ func (s *Server) standInCookie(r *http.Request) string {
 
 // mayRead refuses a GET that only views hidden from the user's roles make;
 // ok is false if it has answered.
-func (s *Server) mayRead(w http.ResponseWriter, r *http.Request) bool {
+func (s *Server) mayRead(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	path := strings.TrimPrefix(r.URL.Path, s.cfg.Base)
 	if !s.cfg.EnforceRoles || r.Method != http.MethodGet || strings.HasPrefix(path, "/api/v1/public/") || strings.HasPrefix(path, "/api/v1/auth/") {
-		return true
+		return r, true
 	}
 	me := s.cfg.Auth.User(r)
 	if me == "" {
-		return true // each read answers that itself
+		return r, true // each read answers that itself
 	}
 	held, err := access.Of(r.Context(), s.cfg.Replica.Pool, me)
 	if err != nil {
 		s.readFailed(w, err)
-		return false
+		return r, false
 	}
 	if !held.Reads(path) {
 		fail(w, http.StatusForbidden, "your role cannot read this")
-		return false
+		return r, false
 	}
-	return true
+	// A read that waits for a write must see the roles after it, which may be
+	// what changed. An open socket outlives any role, so it never keeps them.
+	if path != "/api/v1/events" && r.Header.Get("X-Consistency-Token") == "" && r.URL.Query().Get("lsn") == "" {
+		r = r.WithContext(context.WithValue(r.Context(), requestRoles{}, gateRoles{me, held}))
+	}
+	return r, true
 }
 
 // workspaceUser is a user as the workspace's shell reads them.
@@ -171,13 +176,13 @@ type workspaceUser struct {
 func (s *Server) workspaceUser(ctx context.Context, id string) (workspaceUser, error) {
 	db := s.cfg.Replica.Pool
 	me := workspaceUser{UserID: id}
-	held, err := access.Of(ctx, db, id)
+	held, err := s.held(ctx, id)
 	if err != nil {
 		return me, err
 	}
 	err = db.QueryRow(ctx, `SELECT u.display_name, u.initials, u.role_title, COALESCE(u.avatar_url, ''), COALESCE(ur.role, ''),
 			COALESCE((SELECT array_agg(permission ORDER BY permission) FROM user_permission p WHERE p.user_id = u.user_id), '{}')
-		FROM app_user u LEFT JOIN user_role ur USING (user_id) WHERE u.user_id::text = $1`, id).
+		FROM app_user u LEFT JOIN user_role ur USING (user_id) WHERE u.user_id = as_id($1)`, id).
 		Scan(&me.DisplayName, &me.Initials, &me.RoleTitle, &me.AvatarURL, &me.Role, &me.Permissions)
 	me.Roles, me.RoleLabel, me.RoleDefinitions = held.Names, held.Role.Label, held.Custom
 	for _, p := range held.Role.Permissions {

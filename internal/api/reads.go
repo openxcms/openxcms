@@ -171,15 +171,24 @@ func (s *Server) search(ctx context.Context, v viewer, kind, q string) ([]search
 	}
 	db := s.cfg.Replica.Pool
 	out := []searchResult{}
+	// The longest word narrows the rows through the word indexes; every word
+	// is then checked on what is left.
+	longest := slices.MaxFunc(pats, func(a, b string) int { return utf8.RuneCountInString(a) - utf8.RuneCountInString(b) })
 	args := append(v.args(), pats, searchLimit, strings.TrimSpace(q))
+	named := append(slices.Clone(args), longest)
 	if kind == "" || kind == "case" {
 		rows, err := db.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE `+visibleCases+`
-			AND ((SELECT bool_and(lower(COALESCE(cap.caption, '') || ' ' || COALESCE(n.number, '')) ~ p) FROM unnest($4::text[]) p)
+			AND (c.case_id IN (SELECT case_id FROM case_caption_current WHERE upper_inf(valid_during) AND lower(caption) ~ $7
+					UNION SELECT case_id FROM case_number WHERE lower(number) ~ $7)
+				AND lower(COALESCE(cap.caption, '') || ' ' || COALESCE(n.number, '')) ~ ALL($4::text[])
 				-- or by a number from outside the court, such as a citation's, given in full
-				OR case_disclosure(c.case_id, $1, $2, $3) <> 'sealed' AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(t.definition->'fields') WHEN 'array' THEN t.definition->'fields' ELSE '[]' END) fd
-					WHERE fd->>'publicSearch' = 'true' AND upper(c.fields->>(fd->>'code')) = upper($6)))
-			AND (case_disclosure(c.case_id, $1, $2, $3) <> 'sealed' OR upper(n.number) = upper($6))
-			ORDER BY c.opened_at DESC LIMIT $5`, args...)
+				OR c.case_id IN (SELECT x.case_id FROM case_type_version xt
+						CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(xt.definition->'fields') WHEN 'array' THEN xt.definition->'fields' ELSE '[]' END) fd
+						JOIN court_case x USING (case_type_version_id)
+						WHERE fd->>'publicSearch' = 'true' AND upper(x.fields->>(fd->>'code')) = upper($6))
+					AND `+notSealed+`)
+			AND (`+notSealed+` OR upper(n.number) = upper($6))
+			ORDER BY c.opened_at DESC LIMIT $5`, named...)
 		if err != nil {
 			return nil, err
 		}
@@ -196,9 +205,8 @@ func (s *Server) search(ctx context.Context, v viewer, kind, q string) ([]search
 			FROM case_participation p JOIN party_name_current pn ON pn.party_id = p.party_id AND upper_inf(pn.valid_during)
 			JOIN court_case c ON c.case_id = p.case_id
 			LEFT JOIN filing f ON f.filing_id = c.filing_id LEFT JOIN case_number n ON n.case_id = c.case_id
-			WHERE `+visibleCases+` AND case_disclosure(c.case_id, $1, $2, $3) <> 'sealed' AND (SELECT bool_and(lower(pn.full_name) ~ q) FROM unnest($4::text[]) q) AND $6 <> ''
-			
-			ORDER BY p.party_id, c.opened_at DESC LIMIT $5`, args...)
+			WHERE `+visibleCases+` AND `+notSealed+` AND lower(pn.full_name) ~ $7 AND lower(pn.full_name) ~ ALL($4::text[]) AND $6 <> ''
+			ORDER BY p.party_id, c.opened_at DESC LIMIT $5`, named...)
 		if err != nil {
 			return nil, err
 		}
@@ -504,14 +512,15 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []map[string]any{}
+	cases, err := s.casesByID(ctx, v, hs)
+	if err != nil {
+		s.readFailed(w, err)
+		return
+	}
 	for _, h := range hs {
-		c, err := pgx.CollectExactlyOneRow(mustQuery(s.cfg.Replica.Pool.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id::text = $4 AND `+visibleCases,
-			append(v.args(), h["caseId"])...)), scanCase)
-		if errors.Is(err, pgx.ErrNoRows) {
+		c, ok := cases[h["caseId"].(string)]
+		if !ok {
 			continue
-		} else if err != nil {
-			s.readFailed(w, err)
-			return
 		}
 		start, _ := time.Parse(time.RFC3339, h["start"].(string))
 		if loc != nil {
@@ -663,14 +672,15 @@ func (s *Server) handleHearingWeek(w http.ResponseWriter, r *http.Request) {
 			s.readFailed(w, err)
 			return
 		}
+		cases, err := s.casesByID(ctx, v, hs)
+		if err != nil {
+			s.readFailed(w, err)
+			return
+		}
 		for _, h := range hs {
-			c, err := pgx.CollectExactlyOneRow(mustQuery(s.cfg.Replica.Pool.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id::text = $4 AND `+visibleCases,
-				append(v.args(), h["caseId"])...)), scanCase)
-			if errors.Is(err, pgx.ErrNoRows) {
+			c, ok := cases[h["caseId"].(string)]
+			if !ok {
 				continue
-			} else if err != nil {
-				s.readFailed(w, err)
-				return
 			}
 			h["caseCaption"], h["caseNumber"] = c.Caption, c.Number
 			items = append(items, h)

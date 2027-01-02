@@ -2,8 +2,6 @@ package uigen
 
 import (
 	"encoding/json"
-	"github.com/santhosh-tekuri/jsonschema/v5"
-	"gopkg.in/yaml.v3"
 	"math"
 	"os"
 	"path/filepath"
@@ -11,6 +9,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v5"
+	"gopkg.in/yaml.v3"
+
+	"openxcms/internal/testenv"
 )
 
 const exampleSpec = "../../ui/specs/clerk.ui.yaml"
@@ -19,12 +22,10 @@ const exampleRoles = "../../ui/roles/clerk.roles.json"
 
 func loadExample(t *testing.T) *Spec {
 	t.Helper()
-	s, err := Load(exampleSpec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return loadedExample(t)
 }
+
+var loadedExample = testenv.Loaded(func() (*Spec, error) { return Load(exampleSpec) })
 
 func TestExampleSpecsAreValid(t *testing.T) {
 	schema, err := jsonschema.Compile("../../schemas/ui-spec.v1.schema.json")

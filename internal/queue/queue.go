@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"openxcms/internal/store"
 )
@@ -187,30 +188,43 @@ func deref(s *string) string {
 
 // Lease is a processor's hold on one partition: a session-level advisory
 // lock on a connection of its own, and the generation it raised on taking
-// the partition over.
+// the partition over. The connection comes from the queue's pool, so taking
+// a partition costs no sign-in (ADR 0066).
 type Lease struct {
 	Partition  int
 	Generation int64
-	conn       *pgx.Conn
+	space      int32
+	conn       *pgxpool.Conn
 }
 
 // advisory lock keys live in a namespace of their own.
 const lockSpace = 0x4e41 // "NA"
 
+func spaceOf(q *store.Queue) int32 {
+	if q.LockSpace != 0 {
+		return q.LockSpace
+	}
+	return lockSpace
+}
+
 // TryLease takes a partition if no other processor holds it, and raises its
 // owner generation. The caller must raise the primary's fence to the same
 // generation before it commits anything for the partition.
 func TryLease(ctx context.Context, q *store.Queue, partition int) (*Lease, error) {
-	conn, err := q.Listen(ctx)
+	conn, err := q.Pool.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var ok bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1, $2)`, lockSpace, partition).Scan(&ok); err != nil || !ok {
-		conn.Close(ctx)
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1, $2)`, spaceOf(q), partition).Scan(&ok); err != nil {
+		discard(conn) // it may hold the lock
 		return nil, err
 	}
-	l := &Lease{Partition: partition, conn: conn}
+	if !ok {
+		conn.Release()
+		return nil, nil
+	}
+	l := &Lease{Partition: partition, space: spaceOf(q), conn: conn}
 	if err := conn.QueryRow(ctx, `UPDATE command_partition SET owner_generation = owner_generation + 1 WHERE partition = $1 RETURNING owner_generation`, partition).Scan(&l.Generation); err != nil {
 		l.Release(ctx)
 		return nil, err
@@ -221,16 +235,29 @@ func TryLease(ctx context.Context, q *store.Queue, partition int) (*Lease, error
 // Held reports whether the lease's session is still alive; a processor
 // checks before each command and stops if it is not.
 func (l *Lease) Held(ctx context.Context) bool {
-	return l.conn != nil && !l.conn.IsClosed() && l.conn.Ping(ctx) == nil
+	return l.conn != nil && !l.conn.Conn().IsClosed() && l.conn.Ping(ctx) == nil
 }
 
-// Release gives the partition up.
+// Release gives the partition up. A connection that did not confirm the
+// unlock is closed, never returned to the pool still holding the lock.
 func (l *Lease) Release(ctx context.Context) {
-	if l.conn != nil {
-		_, _ = l.conn.Exec(ctx, `SELECT pg_advisory_unlock($1, $2)`, lockSpace, l.Partition)
-		l.conn.Close(ctx)
-		l.conn = nil
+	if l.conn == nil {
+		return
 	}
+	var unlocked bool
+	if err := l.conn.QueryRow(ctx, `SELECT pg_advisory_unlock($1, $2)`, l.space, l.Partition).Scan(&unlocked); err != nil || !unlocked {
+		discard(l.conn)
+	} else {
+		l.conn.Release()
+	}
+	l.conn = nil
+}
+
+// discard closes a pooled connection, which ends its session and its locks.
+func discard(conn *pgxpool.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = conn.Hijack().Close(ctx)
 }
 
 // ErrNotDue: the partition's next command waits for a retry time. Later

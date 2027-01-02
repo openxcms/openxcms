@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"openxcms/internal/access"
 	"slices"
 	"strings"
 	"time"
@@ -115,7 +114,7 @@ func (s *Server) recordOf(ctx context.Context, v viewer, table, id string) (ref 
 		} else if err != nil {
 			return ref, false, err
 		}
-		c, err := pgx.CollectExactlyOneRow(mustQuery(db.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id::text = $4 AND `+visibleCases, append(v.args(), caseID)...)), scanCase)
+		c, err := pgx.CollectExactlyOneRow(mustQuery(db.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id = as_id($4) AND `+visibleCases, append(v.args(), caseID)...)), scanCase)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ref, true, nil
 		} else if err != nil {
@@ -217,7 +216,7 @@ func (s *Server) writeAnnotation(ctx context.Context, v viewer, c wireCommand, r
 	}
 	defer tx.Rollback(ctx)
 	var done bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_note WHERE user_id::text = $1 AND request_id = $2)`, v.ID, id).Scan(&done); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_note WHERE user_id = as_id($1) AND request_id = $2)`, v.ID, id).Scan(&done); err != nil {
 		return "", err
 	}
 	if done {
@@ -322,7 +321,7 @@ func (s *Server) writeAnnotation(ctx context.Context, v viewer, c wireCommand, r
 			return "A bookmark names a case, party, hearing, task, or account, and whether it is on.", nil
 		}
 		if !on { // removing needs no access: it deletes only the user's own bookmark
-			if _, err := tx.Exec(ctx, `DELETE FROM user_note WHERE is_bookmark AND user_id::text = $1 AND table_name = $2 AND row_id = $3`, v.ID, ref.table, ref.row); err != nil {
+			if _, err := tx.Exec(ctx, `DELETE FROM user_note WHERE is_bookmark AND user_id = as_id($1) AND table_name = $2 AND row_id = $3`, v.ID, ref.table, ref.row); err != nil {
 				return "", err
 			}
 			break
@@ -331,7 +330,7 @@ func (s *Server) writeAnnotation(ctx context.Context, v viewer, c wireCommand, r
 			return "You can bookmark only a record you can see.", nil
 		}
 		var mine int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM user_note WHERE is_bookmark AND user_id::text = $1`, v.ID).Scan(&mine); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM user_note WHERE is_bookmark AND user_id = as_id($1)`, v.ID).Scan(&mine); err != nil {
 			return "", err
 		}
 		if mine >= MaxBookmarks {
@@ -372,7 +371,7 @@ func (s *Server) recipients(ctx context.Context, raw any) ([]recipient, string, 
 		r := recipient{}
 		r.Kind, _ = m["kind"].(string)
 		r.ID, _ = m["id"].(string)
-		q := map[string]string{"user": `SELECT EXISTS (SELECT 1 FROM app_user WHERE user_id::text = $1)`, "group": `SELECT EXISTS (SELECT 1 FROM app_group WHERE group_id::text = $1)`}[r.Kind]
+		q := map[string]string{"user": `SELECT EXISTS (SELECT 1 FROM app_user WHERE user_id = as_id($1))`, "group": `SELECT EXISTS (SELECT 1 FROM app_group WHERE group_id = as_id($1))`}[r.Kind]
 		known := false
 		if q != "" {
 			var err error
@@ -391,11 +390,11 @@ func (s *Server) recipients(ctx context.Context, raw any) ([]recipient, string, 
 }
 
 func (s *Server) permitted(ctx context.Context, user, permission string) (ok bool, err error) {
-	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_permission WHERE user_id::text = $1 AND permission = $2)`, user, permission).Scan(&ok)
+	err = s.cfg.Replica.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_permission WHERE user_id = as_id($1) AND permission = $2)`, user, permission).Scan(&ok)
 	if err != nil || ok {
 		return ok, err
 	}
-	held, err := access.Of(ctx, s.cfg.Replica.Pool, user) // a role may grant it too
+	held, err := s.held(ctx, user) // a role may grant it too
 	return err == nil && held.Role.HasPermission(permission), err
 }
 
@@ -419,7 +418,7 @@ func (s *Server) userNames(ctx context.Context) (map[string]string, error) {
 
 // groupsOf lists the groups a user belongs to.
 func (s *Server) groupsOf(ctx context.Context, user string) ([]string, error) {
-	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT group_id::text FROM user_group WHERE user_id::text = $1`, user)
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT group_id::text FROM user_group WHERE user_id = as_id($1)`, user)
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +634,7 @@ func (s *Server) handleDashboardFlags(w http.ResponseWriter, r *http.Request) {
 			if !ref.visible() {
 				continue
 			}
-			seen, err := s.annotationExists(ctx, `SELECT EXISTS (SELECT 1 FROM user_note_seen WHERE note_id::text = $1 AND user_id::text = $2)`, n.ID, v.ID)
+			seen, err := s.annotationExists(ctx, `SELECT EXISTS (SELECT 1 FROM user_note_seen WHERE note_id = as_id($1) AND user_id = as_id($2))`, n.ID, v.ID)
 			if err != nil {
 				s.readFailed(w, err)
 				return
@@ -734,7 +733,7 @@ func (s *Server) handleBookmarks(w http.ResponseWriter, r *http.Request) {
 	}
 	all := []tileItem{}
 	if s.cfg.Annotation != nil && v.ID != "" {
-		rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT table_name, row_id::text, created_at FROM user_note WHERE is_bookmark AND user_id::text = $1`, v.ID)
+		rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT table_name, row_id::text, created_at FROM user_note WHERE is_bookmark AND user_id = as_id($1)`, v.ID)
 		if err != nil {
 			s.readFailed(w, err)
 			return
@@ -802,7 +801,7 @@ func (s *Server) handleNotices(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Annotation != nil && v.staff() {
 		ns, err := pgx.CollectRows(mustQuery(s.cfg.Annotation.Pool.Query(ctx, `SELECT `+noteColumns+` FROM user_note n LEFT JOIN user_note_recipient r USING (note_id)
 			WHERE NOT n.is_bookmark AND n.column_name IS NULL AND n.user_id::text <> $1
-			AND NOT EXISTS (SELECT 1 FROM user_note_seen s WHERE s.note_id = n.note_id AND s.user_id::text = $1)
+			AND NOT EXISTS (SELECT 1 FROM user_note_seen s WHERE s.note_id = n.note_id AND s.user_id = as_id($1))
 			GROUP BY n.note_id ORDER BY n.created_at DESC LIMIT 500`, v.ID)), scanNote)
 		if err != nil {
 			s.readFailed(w, err)
@@ -888,7 +887,7 @@ func (s *Server) publishAnnotation(ctx context.Context, table, id, author, kind,
 	var note *storedNote
 	if kind == "note.add" || kind == "note.flag" {
 		if ns, err := pgx.CollectRows(mustQuery(s.cfg.Annotation.Pool.Query(ctx, `SELECT `+noteColumns+` FROM user_note n LEFT JOIN user_note_recipient r USING (note_id)
-			WHERE n.note_id::text = $1 GROUP BY n.note_id`, noteID)), scanNote); err == nil && len(ns) == 1 {
+			WHERE n.note_id = as_id($1) GROUP BY n.note_id`, noteID)), scanNote); err == nil && len(ns) == 1 {
 			note = &ns[0]
 		}
 	}
@@ -902,11 +901,12 @@ func (s *Server) publishAnnotation(ctx context.Context, table, id, author, kind,
 	if table == "court_case" || table == "party" {
 		paths = append(paths, rowPath(table, id)+"/history")
 	}
-	for _, user := range s.hub.users() {
-		v, err := s.viewerByID(ctx, user)
-		if err != nil {
-			return
-		}
+	viewers, err := s.viewersByID(ctx, s.hub.users())
+	if err != nil {
+		return
+	}
+	for _, v := range viewers {
+		user := v.ID
 		ref, _, err := s.recordOf(ctx, v, table, id)
 		if err != nil || !ref.visible() || !v.staff() {
 			continue

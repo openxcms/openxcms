@@ -7,7 +7,7 @@ The workspace's **Reports** view lists the court's reports by group. Each report
 
 Tabs above the report switch between the two (Arrow Left and Arrow Right, Home and End move between them), and the workspace remembers the choice for each report. Both views come from one answer of the API, so the numbers and the rows always agree.
 
-The API uses one read-only, repeatable-read snapshot on the reporting replica. The response includes `replayLSN`, the observed replay position at the start of the query. Ordinary dashboards can lag the workspace. A request carrying `X-Consistency-Token` waits on the workspace replica and reads its snapshot there. The browser omits that token for routine reports.
+The API uses one read-only, repeatable-read snapshot on the reporting replica. It reads only the facts the report needs, and figures that are counts are counted in PostgreSQL ([ADR 0066](adr/0066-faster-reads-and-tests.md)). The response includes `replayLSN`, the observed replay position at the start of the query. Ordinary dashboards can lag the workspace. A request carrying `X-Consistency-Token` waits on the workspace replica and reads its snapshot there. The browser omits that token for routine reports.
 
 **Case flow by practice**, **Clearance rate**, **Filing cohorts**, **Hearing outcomes** and **Six-week hearing demand** can run on [ClickHouse](clickhouse.md) under [ADR 0045](adr/0045-clickhouse-reporting.md) and [ADR 0047](adr/0047-clickhouse-hearings.md). PostgreSQL determines the cases and revisions visible to the viewer. The API uses the PostgreSQL snapshot for the entire calculation when the warehouse is unavailable or incomplete. The response names the engine used for court data. The development server's generated cases are always added separately.
 

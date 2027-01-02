@@ -620,7 +620,7 @@ func (d *pdf) object(id int, body string) {
 func (d *pdf) stream(id int, dict string, data []byte, compress bool) {
 	if compress {
 		var z bytes.Buffer
-		zw, _ := zlib.NewWriterLevel(&z, zlib.BestCompression)
+		zw, _ := zlib.NewWriterLevel(&z, zlib.DefaultCompression)
 		_, _ = zw.Write(data)
 		_ = zw.Close()
 		data = z.Bytes()

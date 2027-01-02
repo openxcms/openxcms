@@ -91,6 +91,7 @@ func TestTheAPIsListenerFails(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- srv().Run(ctx) }()
 	const listeners = `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() AND query = 'LISTEN openxcms_delivery_ready' AND pid <> pg_backend_pid()
+		AND application_name = current_setting('application_name')
 		AND backend_start > $1`
 	began := time.Now().Add(-5 * time.Second)
 	waitFor(t, func() bool { return wp.count(t, wp.queue.Pool, listeners, began) > 0 })

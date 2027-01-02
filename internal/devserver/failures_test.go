@@ -481,10 +481,7 @@ func (f send) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // The form finder's provider is slow, unreachable, or talkative.
 func TestFormFinderAtItsLimits(t *testing.T) {
-	lib, err := forms.Load("../../definitions/forms")
-	if err != nil {
-		t.Fatal(err)
-	}
+	lib := formLibrary(t)
 	ask := func(f http.Handler) (int, string) {
 		r := httptest.NewRequest("POST", "/form-finder", strings.NewReader(`{"prompt":"Necesito una tutela ficticia"}`))
 		r.Header.Set("Content-Type", "application/json")

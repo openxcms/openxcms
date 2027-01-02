@@ -19,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"openxcms/internal/calendar"
-	"openxcms/internal/migrate"
 	"openxcms/internal/objstore"
 	"openxcms/internal/office"
 	"openxcms/internal/reader"
@@ -43,27 +42,13 @@ type officeEnv struct {
 }
 
 // officeDB is an annotation database in a schema of the test's own.
-func officeDB(t *testing.T, ctx context.Context, name string) *store.Annotation {
+func officeDB(t *testing.T, ctx context.Context) *store.Annotation {
 	t.Helper()
 	u := os.Getenv("OPENXCMS_TEST_ANNOTATION_URL")
 	if u == "" {
 		t.Skip("set OPENXCMS_TEST_ANNOTATION_URL to run the attorney office tests (scripts/dev-db.sh env)")
 	}
-	schema := fmt.Sprintf("natcms_%s_%d", name, time.Now().UnixNano())
-	conn, err := pgx.Connect(ctx, u)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema+"; SET search_path TO "+schema); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = conn.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		conn.Close(context.Background())
-	})
-	if _, err := migrate.Apply(ctx, conn, migrate.Dir("../.."), "annotation"); err != nil {
-		t.Fatal(err)
-	}
+	schema := newSchemas(t, "annotation")
 	db, err := store.OpenAnnotation(ctx, "offices", u, store.Options{SearchPath: schema, Tracer: faults{}})
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +60,7 @@ func officeDB(t *testing.T, ctx context.Context, name string) *store.Annotation 
 func newOfficeEnv(t *testing.T) *officeEnv {
 	t.Helper()
 	wp := newWritePath(t)
-	e := &officeEnv{t: t, wp: wp, db: officeDB(t, wp.ctx, "office"), files: t.TempDir(), now: pacific("2027-02-01 09:00")}
+	e := &officeEnv{t: t, wp: wp, db: officeDB(t, wp.ctx), files: t.TempDir(), now: pacific("2027-02-01 09:00")}
 	cal, err := calendar.Load("../../definitions/calendars/example.calendar.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +243,7 @@ func (u *officeUser) upload(doc, name, content string) (int, map[string]any) {
 func TestOfficeKindsMatchTheTables(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	db := officeDB(t, ctx, "kinds")
+	db := officeDB(t, ctx)
 	known, columns := map[string][]string{}, map[string][]string{}
 	for _, k := range slices.Concat(office.KindsOf[office.Law], office.KindsOf[office.Supervision]) {
 		rows, err := db.Pool.Query(ctx, `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, k.Table)
@@ -1266,7 +1251,7 @@ func TestOfficeMoves(t *testing.T) {
 	boss.call("POST", "/evidence/"+id(ev)+"/custody", custody)
 	county(naomi).matter("Stays")
 
-	to, files := officeDB(t, e.wp.ctx, "own"), t.TempDir()
+	to, files := officeDB(t, e.wp.ctx), t.TempDir()
 	own := func(id string) objstore.Store { return objstore.Dir{Root: files + "/" + id} }
 	moved, err := office.Move(e.wp.ctx, e.db, to, e.kept(firmID), own(firmID), uuid.MustParse(firmID))
 	if err != nil {

@@ -15,7 +15,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"openxcms/internal/access"
 	"openxcms/internal/bench"
 	"openxcms/internal/calendar"
 )
@@ -90,7 +89,7 @@ func (c benchCourt) read(r *http.Request, path string, query url.Values, out any
 	in.URL = &url.URL{Path: c.s.cfg.Base + "/api/v1" + path, RawQuery: query.Encode()}
 	in.Pattern = ""
 	w := &answer{header: http.Header{}, code: http.StatusOK}
-	if c.s.mayRead(w, in) {
+	if in, ok := c.s.mayRead(w, in); ok {
 		c.s.mux.ServeHTTP(w, in)
 	}
 	switch {
@@ -112,12 +111,12 @@ func (c benchCourt) Cases(r *http.Request, ids []string) (map[string]bench.Case,
 		return out, err
 	}
 	if c.s.cfg.EnforceRoles {
-		held, err := access.Of(ctx, c.s.cfg.Replica.Pool, v.ID)
+		held, err := c.s.held(ctx, v.ID)
 		if err != nil || !held.Reads("/api/v1/cases/x") {
 			return out, err
 		}
 	}
-	rows, err := c.s.cfg.Replica.Pool.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id::text = ANY($4) AND `+visibleCases, append(v.args(), ids)...)
+	rows, err := c.s.cfg.Replica.Pool.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id IN (SELECT as_id(x) FROM unnest($4::text[]) x) AND `+visibleCases, append(v.args(), ids)...)
 	if err != nil {
 		return nil, err
 	}

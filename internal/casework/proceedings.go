@@ -80,7 +80,7 @@ func scheduledHearing(ctx context.Context, env *processor.Env, sc *staffCase) (*
 	var done bool
 	err := env.Tx.QueryRow(ctx, `SELECT h.hearing_id, s.starts_at, EXISTS (SELECT 1 FROM hearing_outcome o WHERE o.hearing_id = h.hearing_id)
 		FROM hearing h JOIN calendar_session s USING (session_id)
-		WHERE h.case_id = $1 AND ($2 = '' OR h.hearing_id::text = $2)
+		WHERE h.case_id = $1 AND ($2 = '' OR h.hearing_id = as_id($2))
 		ORDER BY EXISTS (SELECT 1 FROM hearing_outcome o WHERE o.hearing_id = h.hearing_id), s.starts_at LIMIT 1 FOR UPDATE OF h`,
 		sc.id, t.HearingID).Scan(&h.id, &h.start, &done)
 	switch {
@@ -267,7 +267,7 @@ func lockDeadline(ctx context.Context, env *processor.Env, sc *staffCase, id str
 	d := &openDeadline{}
 	var due string
 	err := env.Tx.QueryRow(ctx, `SELECT deadline_id, rule, authority, responsible_role, responsible_participant, due::text FROM deadline
-		WHERE case_id = $1 AND deadline_id::text = $2 AND status = 'open' FOR UPDATE`, sc.id, id).Scan(&d.id, &d.rule, &d.authority, &d.responsible, &d.participant, &due)
+		WHERE case_id = $1 AND deadline_id = as_id($2) AND status = 'open' FOR UPDATE`, sc.id, id).Scan(&d.id, &d.rule, &d.authority, &d.responsible, &d.participant, &due)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "Choose an open deadline of this case.", nil
 	} else if err != nil {

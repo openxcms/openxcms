@@ -76,7 +76,7 @@ func submit(lib *forms.Library) processor.Handler {
 		// The filer must be an active user. (Authority from roles and
 		// assignments comes with the case engine; any user may file.)
 		var status string
-		err = env.Tx.QueryRow(ctx, `SELECT status FROM app_user WHERE user_id::text = $1`, c.Authority).Scan(&status)
+		err = env.Tx.QueryRow(ctx, `SELECT status FROM app_user WHERE user_id = as_id($1)`, c.Authority).Scan(&status)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", err
 		}

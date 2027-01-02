@@ -40,8 +40,8 @@ type Held struct {
 // RolesOf lists the roles a user holds, their own first, then their groups'.
 func RolesOf(ctx context.Context, q Querier, user string) ([]string, error) {
 	rows, err := q.Query(ctx, `SELECT role FROM (
-			SELECT role, 0 AS o FROM user_role WHERE user_id::text = $1
-			UNION ALL SELECT gr.role, 1 FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id::text = $1) r
+			SELECT role, 0 AS o FROM user_role WHERE user_id = as_id($1)
+			UNION ALL SELECT gr.role, 1 FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id = as_id($1)) r
 		GROUP BY role ORDER BY min(o), role`, user)
 	if err != nil {
 		return nil, err

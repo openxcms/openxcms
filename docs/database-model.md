@@ -63,6 +63,10 @@ A CHECK lists the tables a row may point at: `court_case`, `party`, and, for not
 
 Party names, addresses, contacts, and identifiers, case-specific participant contacts, attorney admissions, and case captions are kept in history tables with a valid-time range and a recorded-time range. Rows are never overwritten, so the court can show every version with the dates it applied, and what the record said before a correction. See [historization](historization.md) and [ADR 0011](adr/0011-bitemporal-historization.md).
 
+## Identifiers, lists, and search
+
+`as_id(text)` reads an identifier a user sent, and answers null for text that is not one. Queries compare the `uuid` column with it, so the indexes serve. Indexes cover cases by opening and filing, parties' participations, sessions by start, and hearings by session. Trigram indexes on party names, captions, and case numbers serve search ([ADR 0066](adr/0066-faster-reads-and-tests.md)).
+
 ## Practice-specific tables
 
 Shared: `case_standing` (migration 0028) keeps the orders that stand until they end: warrants, bonds, protection orders with their service, and letters ([ADR 0064](adr/0064-standing-orders-concerns-and-stamps.md)).

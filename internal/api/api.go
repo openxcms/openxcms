@@ -163,7 +163,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r, ok := s.gate(w, r)
-	if !ok || !s.mayRead(w, r) {
+	if !ok {
+		return
+	}
+	if r, ok = s.mayRead(w, r); !ok {
 		return
 	}
 	s.mux.ServeHTTP(w, r)

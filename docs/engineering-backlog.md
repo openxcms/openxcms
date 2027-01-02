@@ -54,7 +54,7 @@ Items 11–43 capture the findings after the move to [PostgreSQL 19](adr/0036-po
 ### Schema and data
 
 26. **Index foreign keys.** 55 foreign-key columns on the primary have no index, among them `deadline.case_id`, `task.case_id`, `payment.case_id`, `filing.case_id`, and `case_participation.party_id`. Every case page, and every delete or update of a parent row, scans these tables. Add the indexes in a migration, and add a migration test that fails when a new foreign key arrives without an index or a recorded reason.
-27. **Make disclosure checks set-based on list paths.** `case_disclosure` runs per row, with several subqueries and a `user_id::text` comparison that cannot use an index. Lists and search call it for thousands of candidates. Add a set-returning form for lists, compare `uuid` to `uuid`, and compare the results with the visibility and ordering checks in item 3. Measure the 200 ms read budget against 50,000 cases.
+27. **Make disclosure checks set-based on list paths.** Done for lists, search, calendars, and reports ([ADR 0066](adr/0066-faster-reads-and-tests.md)). At 50,000 cases, party lists, the hearing week, and search by number or name take 47 to 131 ms. Searching for a very common word (239 ms), all calendars (257 ms), and the filter options (208 ms) are still over the 200 ms budget. Measure them again at the pilot court's volume.
 28. **Lock migrations.** `cmd/migrate` takes no advisory lock, so two deploys running at once can race on DDL. Take `pg_advisory_lock` for the duration of a run.
 
 ### Operations

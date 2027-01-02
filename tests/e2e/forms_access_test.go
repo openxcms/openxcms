@@ -29,15 +29,15 @@ func TestEveryFormIsAccessible(t *testing.T) {
 		run(t, ctx, chromedp.Navigate(base+tc.path), chromedp.WaitVisible(`#picker .packet-card`, chromedp.ByQuery))
 		axeScan(t, ctx, tc.path+" picker", "html")
 		var packets []string
-		// The scan walks the whole document, hidden packets too, so only the
-		// packet being scanned is attached.
-		run(t, ctx, chromedp.Evaluate(`(() => { window.packets = new Map([...document.querySelectorAll('.packet')].map(p => [p.dataset.packet, p])); window.packets.forEach(p => p.remove()); return [...window.packets.keys()]; })()`, &packets))
+		run(t, ctx, chromedp.Evaluate(`[...document.querySelectorAll('.packet-card a')].map(a => a.hash.slice('#packet='.length))`, &packets))
 		if len(packets) < 20 {
 			t.Fatalf("%s offers only %d packets", tc.path, len(packets))
 		}
 		for i, p := range packets {
-			run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`(() => { document.querySelector('.packet')?.remove(); document.getElementById('receipt').before(window.packets.get(%q)); location.hash = '#packet=%s'; })()`, p, p), nil))
-			eventually(t, ctx, p+" open", fmt.Sprintf(`!document.getElementById('packet-%s').hidden`, p), 3*time.Second)
+			// The scan walks the whole document, hidden packets too, so the one
+			// before is taken off the page.
+			run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`(() => { document.querySelector('.packet')?.remove(); location.hash = '#packet=%s'; })()`, p), nil))
+			eventually(t, ctx, p+" open", fmt.Sprintf(`document.getElementById('packet-%s')?.hidden === false`, p), 3*time.Second)
 			run(t, ctx, chromedp.Evaluate(fmt.Sprintf(`(() => { const s = document.getElementById('packet-%s'); s.querySelectorAll('[data-include]').forEach(b => { if (!b.checked) b.click(); }); s.querySelector('.submit').click(); })()`, p), nil))
 			// Alternate the theme, so each packet meets one per layout.
 			for j, layout := range []string{"page", "simple"} {

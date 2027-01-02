@@ -59,6 +59,8 @@ type Config struct {
 	// commands they may send and the paths they may read. Nil allows all.
 	Roles *uigen.Roles
 	Spec  *uigen.Spec
+
+	derived *derived // what an earlier server worked out from the same Data and Preview; tests only
 }
 
 type user struct {
@@ -194,8 +196,6 @@ func New(cfg Config) (*Server, error) {
 		requests: map[string]receipt{}, outcomes: map[string]commandResult{},
 		read: map[string]time.Time{}, noteSeen: map[string]bool{}, conns: map[string]map[*client]struct{}{},
 		filingByTask: map[string]*filing{}, opened: map[string]map[string]bool{}, pauses: map[string]taskPause{}, cleared: map[string]clearedConcern{}, reminded: map[string]time.Time{}, caseSeq: map[string]int{}, cases: newCaseSet(), uploads: newUploadSet(),
-		allRecords: newRecords(cfg.Data), sharedRecords: newRecords(cfg.Data.WithoutConfidential()),
-		public: cfg.Data.Public(devdata.DefaultPublicPolicy),
 	}
 	if err := json.Unmarshal(cfg.Preview["/api/v1/dev/users"], &s.users); err != nil || len(s.users) == 0 {
 		return nil, fmt.Errorf("devserver: preview data needs /api/v1/dev/users: %v", err)
@@ -206,8 +206,25 @@ func New(cfg Config) (*Server, error) {
 	s.tasks = previewTasks(cfg.Preview)
 	s.hearings = previewHearings(cfg.Preview)
 	s.accounts = previewAccounts(cfg.Preview)
-	s.hist = buildHistory(cfg.Data, s.hearings)
+	d := cfg.derived
+	if d == nil {
+		d = derive(cfg.Data, s.hearings)
+	}
+	s.allRecords, s.sharedRecords, s.public, s.hist = d.all, d.shared, d.public, d.history.clone()
 	return s, nil
+}
+
+// derived is what a server works out from its generated data. A server only
+// reads it, apart from the history, of which each has its own copy, so the
+// tests give many servers the same one.
+type derived struct {
+	all, shared *records
+	public      *devdata.Public
+	history     *history
+}
+
+func derive(data *devdata.Data, hearings map[string]hearing) *derived {
+	return &derived{newRecords(data), newRecords(data.WithoutConfidential()), data.Public(devdata.DefaultPublicPolicy), buildHistory(data, hearings)}
 }
 
 // Handler returns the HTTP handler for the API, and the UI when Config.Web is set.

@@ -95,6 +95,11 @@ func OpenConfig(ctx context.Context, url string, o Options) (*Config, error) {
 type Queue struct {
 	Pool *pgxpool.Pool
 	cfg  *pgxpool.Config
+	// LockSpace sets this queue's partition locks apart from those of another
+	// queue in the same database; zero is the usual space. Every processor of
+	// one queue must use the same. Only the tests, which put many queues in
+	// one database, set it.
+	LockSpace int32
 }
 
 // Annotation is a pool on one organization's annotation database.

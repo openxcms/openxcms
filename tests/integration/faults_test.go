@@ -172,7 +172,7 @@ var lost struct {
 // a development user who cannot be checked is not signed in, and a sign-in
 // clears old rows as a courtesy.
 var failsSafe = []string{
-	"SELECT user_id::text FROM app_user WHERE user_id::text = $1 AND status = 'active'",
+	"SELECT user_id::text FROM app_user WHERE user_id = as_id($1) AND status = 'active'",
 	"SELECT * FROM (SELECT u.user_id::text, u.display_name, u.role_title,", // the configuration area's System Admin
 	"DELETE FROM oidc_signin WHERE expires_at < now()",
 	"DELETE FROM web_session WHERE expires_at < now()",

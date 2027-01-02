@@ -3,13 +3,16 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"openxcms/internal/access"
-	"openxcms/ui/caselists"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"openxcms/internal/access"
+	"openxcms/internal/intake"
+	"openxcms/ui/caselists"
 )
 
 // Live updates on the write path (ADR 0019, ADR 0026). The processor
@@ -274,71 +277,97 @@ func (s *Server) publishChange(ctx context.Context, ch change) {
 			return // best effort: the client rereads on its next load
 		}
 	}
+	// Every connected user's roles, and who may read each record, are read
+	// in one query each, however many are connected (ADR 0066).
+	viewers, err := s.viewersByID(ctx, s.hub.users())
+	if err != nil {
+		return
+	}
 	for _, r := range p.Rows {
-		for _, user := range s.hub.users() {
-			v, err := s.viewerByID(ctx, user)
-			if err != nil {
-				return
-			}
-			key, paths, ok := s.changeFor(ctx, v, r.Table, r.Row)
-			if ok {
-				s.hub.pushChange(user, key, ch.LSN, paths)
+		c := s.changeOf(ctx, viewers, r.Table, r.Row)
+		for _, v := range viewers {
+			if c.readers[v.ID] {
+				s.hub.pushChange(v.ID, c.key, ch.LSN, c.paths)
 			} else {
 				// A user who may no longer read the record (it was sealed or
 				// expunged) and still shows it reloads it, and finds it gone.
-				s.hub.withdraw(user, withdrawnKey(r.Table, r.Row), ch.LSN)
+				s.hub.withdraw(v.ID, withdrawnKey(r.Table, r.Row), ch.LSN)
 			}
 		}
 	}
 }
 
-// changeFor says, for a changed row the viewer may read, the record key the
-// workspace subscribes to and the list and detail paths that may show it.
-func (s *Server) changeFor(ctx context.Context, v viewer, table, row string) (string, []string, bool) {
+// changed is a changed row as the workspace sees it: the record key it
+// subscribes to, the list and detail paths that may show the row, and which
+// of the connected users may read it.
+type changed struct {
+	key     string
+	paths   []string
+	readers map[string]bool
+}
+
+// changeOf describes a changed row for the connected users. A row that is
+// not shown anywhere, or that could not be read, has no readers.
+func (s *Server) changeOf(ctx context.Context, viewers []viewer, table, row string) changed {
 	db := s.cfg.Replica.Pool
+	id, _ := uuid.Parse(row) // a workspace role has a name instead; nothing has the zero ID
 	switch table {
 	case "filing":
 		var queue string
-		err := db.QueryRow(ctx, `SELECT f.queue FROM filing f WHERE f.filing_id::text = $4 AND `+visibleFilings, append(v.args(), row)...).Scan(&queue)
-		if err != nil {
-			return "", nil, false
+		if db.QueryRow(ctx, `SELECT queue FROM filing WHERE filing_id = $1`, id).Scan(&queue) != nil {
+			return changed{}
 		}
 		task := "filing-" + row
-		return "task/" + task, []string{"/api/v1/queues", "/api/v1/queues/" + queue + "/tasks", "/api/v1/tasks/" + task}, true
+		return changed{"task/" + task, []string{"/api/v1/queues", "/api/v1/queues/" + queue + "/tasks", "/api/v1/tasks/" + task}, s.readers(ctx, viewers, "filing_disclosure", id)}
 	case "court_case":
-		if !s.caseVisible(ctx, v, row) {
-			return "", nil, false
-		}
-		return "court_case/" + row, append(caseListPaths(), "/api/v1/cases/"+row, "/api/v1/cases/"+row+"/history"), true
+		return changed{"court_case/" + row, append(caseListPaths(), "/api/v1/cases/"+row, "/api/v1/cases/"+row+"/history"), s.readers(ctx, viewers, "case_disclosure", id)}
 	case "hearing":
-		var caseID, session string
-		if db.QueryRow(ctx, `SELECT case_id::text, session_id::text FROM hearing WHERE hearing_id::text = $1`, row).Scan(&caseID, &session) != nil || !s.caseVisible(ctx, v, caseID) {
-			return "", nil, false
+		var caseID, session uuid.UUID
+		if db.QueryRow(ctx, `SELECT case_id, session_id FROM hearing WHERE hearing_id = $1`, id).Scan(&caseID, &session) != nil {
+			return changed{}
 		}
-		return "hearing/" + row, []string{"/api/v1/hearings/" + row, "/api/v1/hearings/" + row + "/history", "/api/v1/calendars", "/api/v1/calendars/" + session + "/settings", "/api/v1/hearing-week"}, true
+		return changed{"hearing/" + row, []string{"/api/v1/hearings/" + row, "/api/v1/hearings/" + row + "/history", "/api/v1/calendars", "/api/v1/calendars/" + session.String() + "/settings", "/api/v1/hearing-week"}, s.readers(ctx, viewers, "case_disclosure", caseID)}
 	case "obligation":
 		// The Payments view calls an obligation an account (ADR 0031).
-		var caseID string
-		if db.QueryRow(ctx, `SELECT case_id::text FROM obligation WHERE obligation_id::text = $1`, row).Scan(&caseID) != nil || !s.caseVisible(ctx, v, caseID) {
-			return "", nil, false
+		var caseID uuid.UUID
+		if db.QueryRow(ctx, `SELECT case_id FROM obligation WHERE obligation_id = $1`, id).Scan(&caseID) != nil {
+			return changed{}
 		}
-		return "account/" + row, []string{"/api/v1/ledgers", "/api/v1/ledgers/" + feesLedger + "/accounts", "/api/v1/accounts/" + row, "/api/v1/cases/" + caseID}, true
+		return changed{"account/" + row, []string{"/api/v1/ledgers", "/api/v1/ledgers/" + feesLedger + "/accounts", "/api/v1/accounts/" + row, "/api/v1/cases/" + caseID.String()}, s.readers(ctx, viewers, "case_disclosure", caseID)}
 	}
 	// User Admin's records reach the users whose roles open them (ADR 0057).
 	if admin := map[string][2]string{"app_user": {usersView, "users"}, "app_group": {groupsView, "groups"}, "workspace_role": {rolesView, "roles"}}[table]; admin[0] != "" {
-		held, err := access.Resolve(ctx, db, v.Roles)
-		if err != nil || !held.Role.AllowsView(admin[0]) {
-			return "", nil, false
+		c := changed{"", []string{"/api/v1/admin/" + strings.TrimSuffix(admin[1], "s") + "-lists*", "/api/v1/admin/" + admin[1] + "/" + row}, map[string]bool{}}
+		for _, v := range viewers {
+			if held, err := access.Resolve(ctx, db, v.Roles); err == nil && held.Role.AllowsView(admin[0]) {
+				c.readers[v.ID] = true
+			}
 		}
-		return "", []string{"/api/v1/admin/" + strings.TrimSuffix(admin[1], "s") + "-lists*", "/api/v1/admin/" + admin[1] + "/" + row}, true
+		return c
 	}
-	return "", nil, false
+	return changed{}
 }
 
-func (s *Server) caseVisible(ctx context.Context, v viewer, caseID string) bool {
-	var ok bool
-	err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT true `+caseFrom+` WHERE c.case_id::text = $4 AND `+visibleCases+` LIMIT 1`, append(v.args(), caseID)...).Scan(&ok)
-	return err == nil && ok
+// readers says which viewers a disclosure rule lets read a case or filing.
+func (s *Server) readers(ctx context.Context, viewers []viewer, rule string, id uuid.UUID) map[string]bool {
+	ids, restricted, staff := make([]string, len(viewers)), make([]bool, len(viewers)), make([]bool, len(viewers))
+	for i, v := range viewers {
+		ids[i], restricted[i], staff[i] = v.ID, slices.Contains(v.Roles, intake.RestrictedRole), v.staff()
+	}
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT u.id FROM unnest($1::text[], $2::boolean[], $3::boolean[]) u(id, restricted, staff)
+		WHERE `+rule+`($4, u.id, u.restricted, u.staff) <> 'hidden'`, ids, restricted, staff, id)
+	if err != nil {
+		return nil
+	}
+	may, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, u := range may {
+		out[u] = true
+	}
+	return out
 }
 
 // caseListPaths are the workspace's case lists a case can appear in.

@@ -77,7 +77,8 @@ jobs:
           test -x "$OPENXCMS_CHROME"
           export OPENXCMS_AXE="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
           test -s "$OPENXCMS_AXE"
-          go test -p 1 -timeout 20m -v -count=1 ./tests/integration ./tests/e2e | tee "$RUNNER_TEMP/tests.log"
+          scripts/test-integration.sh -v | tee "$RUNNER_TEMP/tests.log"
+          go test -timeout 20m -v -count=1 ./tests/e2e | tee -a "$RUNNER_TEMP/tests.log"
           if grep -q -- '--- SKIP:' "$RUNNER_TEMP/tests.log"; then exit 1; fi
       - name: Rehearse synchronous promotion and restore
         if: github.event_name == 'schedule'

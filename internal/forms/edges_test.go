@@ -120,7 +120,7 @@ func TestPageWithTheCourtsOwnLogo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(files["index.html"]), `<img src="/seal.svg?a=1&amp;b=2" alt="" width="24" height="24">`) {
+	if !strings.Contains(wholePage(files), `<img src="/seal.svg?a=1&amp;b=2" alt="" width="24" height="24">`) {
 		t.Error("no logo, or an unescaped one")
 	}
 }

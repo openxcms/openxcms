@@ -328,7 +328,7 @@ func (w *worker) issueDocs(ctx context.Context, env *processor.Env, fw *filingWo
 		return 0, why, err
 	}
 	var clerk string
-	if err := env.Tx.QueryRow(ctx, `SELECT display_name FROM app_user WHERE user_id::text=$1`, env.Command.Authority).Scan(&clerk); err != nil {
+	if err := env.Tx.QueryRow(ctx, `SELECT display_name FROM app_user WHERE user_id = as_id($1)`, env.Command.Authority).Scan(&clerk); err != nil {
 		return 0, "", err
 	}
 	judgeID := fw.openingJudge

@@ -104,7 +104,7 @@ func (a *admin) stillAdministered(ctx context.Context) (string, error) {
 	}
 	var me bool
 	var left int
-	err := a.env.Tx.QueryRow(ctx, `SELECT count(*), COALESCE(bool_or(user_id::text = $2), false) FROM app_user u WHERE status = 'active' AND kind = 'staff' AND (
+	err := a.env.Tx.QueryRow(ctx, `SELECT count(*), COALESCE(bool_or(user_id = as_id($2)), false) FROM app_user u WHERE status = 'active' AND kind = 'staff' AND (
 		EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = u.user_id AND r.role = $1) OR
 		EXISTS (SELECT 1 FROM user_group g JOIN group_role r USING (group_id) WHERE g.user_id = u.user_id AND r.role = $1))`,
 		roles.SystemAdmin, a.env.Command.Authority).Scan(&left, &me)

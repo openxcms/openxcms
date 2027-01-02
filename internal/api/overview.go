@@ -240,7 +240,7 @@ func sameName(ctx context.Context, tx pgx.Tx, v viewer, id uuid.UUID) ([]map[str
 			JOIN case_participation o ON o.party_id = pn.party_id AND o.until_at IS NULL
 			WHERE pn.party_id NOT IN (SELECT party_id FROM mine) AND o.case_id <> $4)
 		SELECT same.party_id::text, same.full_name, `+caseColumns+` `+caseFrom+` JOIN same ON same.case_id = c.case_id
-		WHERE `+visibleCases+` AND case_disclosure(c.case_id, $1, $2, $3) <> 'sealed' ORDER BY same.full_name, c.opened_at DESC, c.case_id LIMIT $5`, append(v.args(), id, maxRelated)...)
+		WHERE `+visibleCases+` AND `+notSealed+` ORDER BY same.full_name, c.opened_at DESC, c.case_id LIMIT $5`, append(v.args(), id, maxRelated)...)
 	if err != nil {
 		return nil, err
 	}

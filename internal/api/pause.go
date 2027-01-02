@@ -48,7 +48,7 @@ func (s *Server) pausedTasks(ctx context.Context, v viewer, ids []uuid.UUID) (ma
 		return nil, err
 	}
 	rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT row_id::text, until::text, reason FROM user_task_pause
-		WHERE user_id::text = $1 AND row_id = ANY($2) AND until > $3::text::date`, v.ID, ids, today.String())
+		WHERE user_id = as_id($1) AND row_id = ANY($2) AND until > $3::text::date`, v.ID, ids, today.String())
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func PauseInput(in map[string]any, today calendar.Date) (until calendar.Date, re
 // pauseTask sets a task aside, or takes it up again, for the viewer.
 func (s *Server) pauseTask(ctx context.Context, tx pgx.Tx, v viewer, on bool, row uuid.UUID, in map[string]any, request uuid.UUID) (string, error) {
 	if !on {
-		_, err := tx.Exec(ctx, `DELETE FROM user_task_pause WHERE user_id::text = $1 AND row_id = $2`, v.ID, row)
+		_, err := tx.Exec(ctx, `DELETE FROM user_task_pause WHERE user_id = as_id($1) AND row_id = $2`, v.ID, row)
 		return "", err
 	}
 	today, _, _, err := s.courtToday(ctx, s.cfg.Replica.Pool)

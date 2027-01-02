@@ -130,11 +130,49 @@ func TestFilePacketAndIssueCourtDocuments(t *testing.T) {
 	}
 }
 
+// A packet's forms are read when it is opened (ADR 0066). A read that fails
+// says so and can be tried again, one that arrives late does not take the
+// filer away from the page they have moved on to, and none is read twice.
+func TestPacketsOpenWhenAskedFor(t *testing.T) {
+	base := site(t, true)
+	ctx := formsPage(t, base, rosaID)
+	run(t, ctx, chromedp.Evaluate(`(() => {
+  const real = window.fetch;
+  window.reads = []; window.broken = true; window.held = [];
+  window.fetch = async (url, o) => {
+    if (!String(url).startsWith('packet-')) return real(url, o);
+    window.reads.push(String(url).split('.')[0]);
+    if (window.broken === true) throw new TypeError('offline');
+    if (window.broken === 'missing') return new Response('<p>no such file</p>');
+    if (window.broken === 'slow') await new Promise(done => window.held.push(done));
+    return real(url, o);
+  };
+  location.hash = '#packet=FW-WAIVER-PACKET';
+})()`, nil))
+	const failed = `!document.querySelector('#opening').hidden && document.querySelector('#opening [role=status]').textContent.startsWith('The packet could not be opened.') && document.activeElement === document.querySelector('#opening button') && document.querySelector('#picker').hidden`
+	eventually(t, ctx, "a failed read says so", failed, 3*time.Second)
+	axeScan(t, ctx, "a packet that did not open", "body")
+	run(t, ctx, chromedp.Evaluate(`window.broken = 'missing'`, nil), chromedp.KeyEvent(kb.Enter))
+	eventually(t, ctx, "an answer that is not the packet is refused", `window.reads.length === 2 && `+failed, 3*time.Second)
+	run(t, ctx, chromedp.Evaluate(`window.broken = false`, nil), chromedp.KeyEvent(kb.Enter))
+	eventually(t, ctx, "trying again opens it", `document.activeElement.id === 'packet-FW-WAIVER-PACKET-title' && document.querySelector('#opening').hidden && document.title.includes('·')`, 3*time.Second)
+
+	// The filer opens another, then goes back before it arrives.
+	run(t, ctx, chromedp.Evaluate(`window.broken = 'slow'; location.hash = '#packet=`+gcPacket+`'`, nil))
+	eventually(t, ctx, "waiting", `window.held.length === 1 && document.querySelector('#opening [role=status]').textContent === 'Opening the packet…'`, 3*time.Second)
+	run(t, ctx, chromedp.Evaluate(`location.hash = '#packet=FW-WAIVER-PACKET'`, nil))
+	eventually(t, ctx, "back at the first", `document.getElementById('packet-FW-WAIVER-PACKET').hidden === false`, 3*time.Second)
+	run(t, ctx, chromedp.Evaluate(`window.held.forEach(done => done())`, nil))
+	eventually(t, ctx, "the late one stays hidden", `document.getElementById('packet-`+gcPacket+`')?.hidden === true && document.getElementById('packet-FW-WAIVER-PACKET').hidden === false`, 3*time.Second)
+	run(t, ctx, chromedp.Evaluate(`location.hash = '#packet=`+gcPacket+`'`, nil))
+	eventually(t, ctx, "and opens without another read", `document.getElementById('packet-`+gcPacket+`').hidden === false && window.reads.length === 4`, 3*time.Second)
+}
+
 func TestFormsKeyboardAndDrafts(t *testing.T) {
 	base := site(t, true)
 	ctx := formsPage(t, base, rosaID)
 	run(t, ctx, chromedp.Navigate(base+"/workspace/forms/#packet=FW-WAIVER-PACKET"))
-	eventually(t, ctx, "packet open", `!document.getElementById('packet-FW-WAIVER-PACKET').hidden`, 3*time.Second)
+	eventually(t, ctx, "packet open", `document.getElementById('packet-FW-WAIVER-PACKET')?.hidden === false`, 3*time.Second)
 	// Tab from the form title reaches the first answer.
 	run(t, ctx,
 		chromedp.Focus(`#packet-FW-WAIVER-PACKET .form-title`, chromedp.ByQuery),

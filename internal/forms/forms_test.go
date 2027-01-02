@@ -1,8 +1,12 @@
 package forms
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,18 +17,18 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 	"gopkg.in/yaml.v3"
+
+	"openxcms/internal/testenv"
 )
 
 const defsDir = "../../definitions/forms"
 
 func loadLib(t *testing.T) *Library {
 	t.Helper()
-	lib, err := Load(defsDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return lib
+	return loadedLib(t)
 }
+
+var loadedLib = testenv.Loaded(func() (*Library, error) { return Load(defsDir) })
 
 // sample returns a valid value for a field. Shared fields get one value per key.
 func sample(f *Form, fd *Field) Value {
@@ -518,13 +522,75 @@ func TestIssueNeedsRequiredValues(t *testing.T) {
 	}
 }
 
+// wholePage is the page with every packet opened: index.html, then each
+// packet's file in its place.
+func wholePage(files map[string][]byte) string {
+	var packets strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if strings.HasPrefix(name, "packet-") {
+			packets.Write(files[name])
+		}
+	}
+	return strings.Replace(string(files["index.html"]), `<div id="packets"></div>`, `<div id="packets">`+packets.String()+`</div>`, 1)
+}
+
+// The page a filer waits for lists the packets and holds none of their
+// forms. Each packet's file is named by its content, and carries the
+// settings of its own fields.
+func TestPacketsAreReadWhenOpened(t *testing.T) {
+	lib := loadLib(t)
+	for _, orders := range []bool{false, true} {
+		files, err := GeneratePage(lib, PageOptions{APIBase: "/workspace", Orders: orders}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		index := string(files["index.html"])
+		if strings.Contains(index, `class="packet"`) || strings.Contains(index, "data-field") || len(index) > 150_000 {
+			t.Errorf("orders %t: forms are on the first page, %d bytes", orders, len(index))
+		}
+		packets := 0
+		for _, p := range lib.Packets {
+			file, ok := files["packet-"+p.Code+".html"]
+			if want := (p.Order != nil) == orders; ok != want {
+				t.Errorf("orders %t: packet %s has a file %t, want %t", orders, p.Code, ok, want)
+			}
+			if !ok {
+				continue
+			}
+			packets++
+			sum := sha256.Sum256(file)
+			if !strings.Contains(index, `"page":"packet-`+p.Code+`.html?v=`+hex.EncodeToString(sum[:])[:10]+`"`) {
+				t.Errorf("the page does not name %s by its content", p.Code)
+			}
+			m := regexp.MustCompile(`(?s)<script class="packet-data" type="application/json">(.*?)</script></section>\n$`).FindSubmatch(file)
+			if m == nil || bytes.ContainsAny(m[1], "<>&") {
+				t.Fatalf("%s: the settings are missing or not safe inside a script element", p.Code)
+			}
+			var data struct {
+				Forms []struct{ Code, Prefix string }
+			}
+			if err := json.Unmarshal(m[1], &data); err != nil || len(data.Forms) != len(p.Forms) {
+				t.Errorf("%s: settings of %d forms, want %d: %v", p.Code, len(data.Forms), len(p.Forms), err)
+			}
+			for _, f := range data.Forms {
+				if !bytes.Contains(file, []byte(`id="`+f.Prefix+`-form" data-form="`+f.Code+`"`)) {
+					t.Errorf("%s: no form %s", p.Code, f.Code)
+				}
+			}
+		}
+		if packets == 0 {
+			t.Error("no packets")
+		}
+	}
+}
+
 func TestGeneratePage(t *testing.T) {
 	lib := loadLib(t)
 	files, err := GeneratePage(lib, PageOptions{APIBase: "/workspace", HomeHref: "/", ClerkHref: "../", Logo: BuiltinLogo}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := string(files["index.html"])
+	page := wholePage(files)
 	if !strings.Contains(page, `<a class="brand" href="/"><svg`) || !strings.Contains(page, `class="logo-outline"`) {
 		t.Error("the filing page should draw the product mark inside the home link")
 	}
@@ -648,7 +714,7 @@ func TestLocalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := string(files["index.html"])
+	page := wholePage(files)
 	for _, want := range []string{"Su nombre completo", "Enviar paquete", "Página 1 de", `lang="es"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("translated page is missing %q", want)
@@ -711,7 +777,7 @@ func TestGenerateOrderPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := string(files["index.html"])
+	page := wholePage(files)
 	for _, code := range []string{"GC-ORDER-PACKET", "FW-ORDER-PACKET", "RULING-ORDER-PACKET"} {
 		if !strings.Contains(page, `id="packet-`+code+`"`) || !strings.Contains(page, `aria-describedby="sign-note-`+code+`"`) || !strings.Contains(page, `id="sign-note-`+code+`"`) {
 			t.Errorf("order packet %s is missing or its signing statement is not tied to the button", code)
@@ -787,7 +853,7 @@ func TestStampedOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page := string(files["index.html"]); strings.Count(page, `<p class="stamp">`) != 1 || !strings.Contains(page, `<label for="stamp-RULING-ORDER-PACKET">`) {
+	if page := wholePage(files); strings.Count(page, `<p class="stamp">`) != 1 || !strings.Contains(page, `<label for="stamp-RULING-ORDER-PACKET">`) {
 		t.Error("only the packet that allows a stamp asks for one")
 	}
 	for name, edit := range map[string]func(o *OrderEntry, p *Packet){

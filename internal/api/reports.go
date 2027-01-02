@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"openxcms/internal/access"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"openxcms/internal/access"
 	"openxcms/internal/olap"
 	"openxcms/internal/reports"
 )
@@ -119,48 +120,65 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if engine == "postgresql" && err == nil {
-				included = nil
 				if reports.CalendarReport(id) {
-					facts, err = calendarFacts(ctx, tx, v)
+					opt.Calendar, err = calendarCounts(ctx, tx, v, id, asOf, loc)
 				} else {
-					facts.Cases, err = flowCases(ctx, tx, v)
+					opt.Flow, err = flowCounts(ctx, tx, v, id, asOf, loc)
 				}
 			}
 		case id == "nodsCases" || id == "cspCaseload" || id == "oversight" || id == "filingReviews":
 			facts, err = classificationFacts(ctx, tx, v, id, asOf, limit)
 		default:
-			facts, err = reportFacts(ctx, tx, v)
+			facts, err = reportFacts(ctx, tx, v, id, asOf)
 		}
 		if err != nil {
 			s.readFailed(w, err)
 			return
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		s.readFailed(w, err)
-		return
-	}
+	// The stand-in's cases are read before the snapshot ends, to leave out
+	// those the counts above already hold.
+	var more reports.Facts
 	if s.cfg.Fallback != nil {
 		fr := r.Clone(ctx)
 		fr.URL.Path = s.cfg.Base + "/api/v1/dev/report-facts"
 		fr.URL.RawQuery = ""
-		var more reports.Facts
 		if !s.fallbackJSON(w, fr, &more) {
 			return
 		}
-		if included != nil {
+		if engine != "" {
+			if included == nil {
+				if included, err = visibleRevisions(ctx, tx, v, more.Cases...); err != nil {
+					s.readFailed(w, err)
+					return
+				}
+			}
 			more.Cases = slices.DeleteFunc(more.Cases, func(c reports.Case) bool { return included[c.ID] != 0 })
 		}
-		facts.Merge(more)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		s.readFailed(w, err)
+		return
+	}
+	facts.Merge(more)
 	res, _ := reports.Run(id, facts, opt)
 	res.Engine = engine
 	res.ReplayLSN = replay
 	writeJSON(w, http.StatusOK, res)
 }
 
-func visibleRevisions(ctx context.Context, tx pgx.Tx, v viewer) (map[string]int, error) {
-	rows, err := tx.Query(ctx, `SELECT c.case_id::text,c.revision FROM court_case c WHERE `+visibleCases, v.args()...)
+// visibleRevisions reads the cases the viewer may see, or only those of the
+// cases given, with their revisions.
+func visibleRevisions(ctx context.Context, tx pgx.Tx, v viewer, of ...reports.Case) (map[string]int, error) {
+	q, args := `SELECT c.case_id::text,c.revision FROM court_case c WHERE `+visibleCases, v.args()
+	if len(of) > 0 {
+		ids := make([]string, len(of))
+		for i, c := range of {
+			ids[i] = c.ID
+		}
+		q, args = q+` AND c.case_id IN (SELECT as_id(x) FROM unnest($4::text[]) x)`, append(args, ids)
+	}
+	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,48 +195,108 @@ func visibleRevisions(ctx context.Context, tx pgx.Tx, v viewer) (map[string]int,
 	return visible, err
 }
 
-// The fallback reads only the facts needed for the same aggregation.
-func flowCases(ctx context.Context, tx pgx.Tx, v viewer) ([]reports.Case, error) {
-	rows, err := tx.Query(ctx, `SELECT c.case_id::text,t.practice_area,COALESCE(f.received_at,c.opened_at),`+
-		olap.DisposedSQL+` FROM court_case c JOIN case_type_version t USING(case_type_version_id)
-		LEFT JOIN filing f ON f.filing_id=c.filing_id WHERE `+visibleCases, v.args()...)
+// spans are windows as PostgreSQL compares them. It keeps instants to the
+// microsecond, so each bound moves up to the first one it can hold.
+func spans(windows []reports.Window) (from, to []time.Time) {
+	up := func(t time.Time) time.Time {
+		if t.Nanosecond()%1000 != 0 {
+			t = t.Truncate(time.Microsecond).Add(time.Microsecond)
+		}
+		return t
+	}
+	for _, w := range windows {
+		from, to = append(from, up(w.Start)), append(to, up(w.End))
+	}
+	return from, to
+}
+
+// flowCounts counts the visible cases filed and disposed in each window by
+// practice, in the database: the same figures the warehouse gives.
+func flowCounts(ctx context.Context, tx pgx.Tx, v viewer, id string, asOf time.Time, zone *time.Location) (reports.Flow, error) {
+	windows, disposed := reports.FlowWindows(asOf, zone), `k.disposed >= w.a AND k.disposed < w.b`
+	if id == "filingCohorts" { // disposed by now, in the month of filing
+		windows, disposed = reports.CohortWindows(asOf, zone), `k.filed >= w.a AND k.filed < w.b AND k.disposed < ($5::timestamptz[])[13]`
+	}
+	from, to := spans(windows[:])
+	rows, err := tx.Query(ctx, `WITH `+caseTypes+`, k AS MATERIALIZED (
+			SELECT t.practice_area AS practice, COALESCE(f.received_at, c.opened_at) AS filed, `+everyDisposed+` AS disposed
+			FROM court_case c JOIN t USING (case_type_version_id)
+			LEFT JOIN filing f ON f.filing_id = c.filing_id WHERE `+visibleCases+`)
+		SELECT k.practice, w.i::int, count(*) FILTER (WHERE k.filed >= w.a AND k.filed < w.b)::int, count(*) FILTER (WHERE `+disposed+`)::int
+		FROM k CROSS JOIN unnest($4::timestamptz[], $5::timestamptz[]) WITH ORDINALITY w(a, b, i) GROUP BY k.practice, w.i`, append(v.args(), from, to)...)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (reports.Case, error) {
-		var c reports.Case
-		err := row.Scan(&c.ID, &c.Practice, &c.Filed, &c.Disposed)
-		return c, err
+	flow := reports.Flow{}
+	return flow, forRows(rows, func(row pgx.Rows) error {
+		var practice string
+		var i int
+		var n reports.Counts
+		if err := row.Scan(&practice, &i, &n.Filed, &n.Disposed); err != nil {
+			return err
+		}
+		cells := flow[practice]
+		cells[i-1] = n
+		flow[practice] = cells
+		return nil
 	})
 }
 
-// calendarFacts reads only visible settings, including superseded dates,
-// so a continuance and its replacement remain separate observations.
-func calendarFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, error) {
-	var f reports.Facts
-	rows, err := tx.Query(ctx, `SELECT c.case_id::text, t.practice_area, h.hearing_id::text, cs.starts_at, COALESCE(o.outcome,'scheduled')
-        FROM court_case c JOIN case_type_version t USING(case_type_version_id)
-        JOIN hearing h USING(case_id) JOIN calendar_session cs USING(session_id)
-        LEFT JOIN hearing_outcome o USING(hearing_id)
-        WHERE `+visibleCases, v.args()...)
+// calendarCounts counts the visible hearing settings in each window by
+// practice, including superseded dates, so a continuance and its
+// replacement remain separate observations.
+func calendarCounts(ctx context.Context, tx pgx.Tx, v viewer, id string, asOf time.Time, zone *time.Location) (reports.Calendar, error) {
+	windows := reports.CalendarWindows(id, asOf, zone)
+	from, to := spans(windows)
+	rows, err := tx.Query(ctx, `SELECT t.practice_area, w.i::int,
+			count(*) FILTER (WHERE o.outcome IN ('held', 'decided'))::int, count(*) FILTER (WHERE o.outcome = 'continued')::int,
+			count(*) FILTER (WHERE o.outcome = 'vacated')::int, count(*) FILTER (WHERE o.outcome IS NULL)::int,
+			count(DISTINCT c.case_id) FILTER (WHERE o.outcome IS NULL)::int
+		FROM unnest($4::timestamptz[], $5::timestamptz[]) WITH ORDINALITY w(a, b, i)
+			JOIN calendar_session cs ON cs.starts_at >= w.a AND cs.starts_at < w.b JOIN hearing h USING (session_id)
+			JOIN court_case c ON c.case_id = h.case_id JOIN case_type_version t USING (case_type_version_id)
+			LEFT JOIN hearing_outcome o USING (hearing_id)
+		WHERE `+visibleCases+` GROUP BY t.practice_area, w.i`, append(v.args(), from, to)...)
 	if err != nil {
-		return f, err
+		return nil, err
 	}
-	seen := map[string]bool{}
-	err = forRows(rows, func(row pgx.Rows) error {
-		var h reports.Hearing
+	out := reports.Calendar{}
+	return out, forRows(rows, func(row pgx.Rows) error {
 		var practice string
-		if err := row.Scan(&h.CaseID, &practice, &h.ID, &h.Start, &h.Status); err != nil {
+		var i int
+		var n reports.Settings
+		if err := row.Scan(&practice, &i, &n.Held, &n.Continued, &n.Vacated, &n.Scheduled, &n.Cases); err != nil {
 			return err
 		}
-		if !seen[h.CaseID] {
-			f.Cases = append(f.Cases, reports.Case{ID: h.CaseID, Practice: practice})
-			seen[h.CaseID] = true
+		if id == "hearingDemand" { // it counts what is still set, the other what happened
+			n.Held, n.Continued, n.Vacated = 0, 0, 0
+		} else {
+			n.Scheduled, n.Cases = 0, 0
 		}
-		f.Hearings = append(f.Hearings, h)
+		if n == (reports.Settings{}) {
+			return nil
+		}
+		if out[practice] == nil {
+			out[practice] = make([]reports.Settings, len(windows))
+		}
+		out[practice][i-1] = n
 		return nil
 	})
-	return f, err
+}
+
+// reportScope is the part of the record a report reads: conditions on a
+// case k (filed, disposed, practice) and on a hearing's start, around the
+// report's instant $4. Each is a day wider than the report, which applies
+// its own exact rule to what is read. A report not listed reads everything.
+var reportScope = map[string]struct{ cases, hearings string }{
+	"caseload":          {cases: `k.disposed IS NULL OR k.disposed >= $4 - interval '31 days' OR k.filed >= $4 - interval '31 days'`, hearings: `false`},
+	"filings":           {cases: `k.filed >= $4 - interval '2 years 1 day'`, hearings: `false`},
+	"pendingAge":        {cases: `k.disposed IS NULL OR k.disposed > $4`, hearings: `false`},
+	"timeToDisposition": {cases: `k.disposed >= $4 - interval '1 year 1 day'`, hearings: `false`},
+	"hearingCertainty":  {hearings: `cs.starts_at BETWEEN $4 - interval '91 days' AND $4`},
+	"upcomingHearings":  {hearings: `cs.starts_at BETWEEN $4 - interval '2 days' AND $4 + interval '16 days'`},
+	"judgeWorkload":     {cases: `true`, hearings: `cs.starts_at BETWEEN $4 AND $4 + interval '31 days'`},
+	"guardianship":      {cases: `k.practice = 'guardianship_conservatorship' AND (k.disposed IS NULL OR k.disposed > $4)`, hearings: `cs.starts_at >= $4`},
 }
 
 // reportFacts reads the write path's cases the viewer may see, by the same
@@ -226,9 +304,24 @@ func calendarFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, err
 // disposed when it reaches a state its case type marks terminal: at the
 // latest event that entered that state. A sealed case counts, but its
 // caption is masked as in any listing.
-func reportFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, error) {
+func reportFacts(ctx context.Context, tx pgx.Tx, v viewer, id string, asOf time.Time) (reports.Facts, error) {
 	f := reports.Facts{Cases: []reports.Case{}, Hearings: []reports.Hearing{}, Orders: []reports.Order{}}
-	rows, err := tx.Query(ctx, `SELECT `+caseColumns+", "+olap.DisposedSQL+" "+caseFrom+` WHERE `+visibleCases, v.args()...)
+	scope := reportScope[id]
+	if scope.hearings == "" {
+		scope.hearings = `true`
+	}
+	if scope.cases == "" && scope.hearings != `true` { // a hearing report reads only the cases it lists
+		scope.cases = `EXISTS (SELECT 1 FROM hearing h JOIN calendar_session cs USING (session_id) WHERE h.case_id = k.case_id AND ` + scope.hearings + `)`
+	} else if scope.cases == "" {
+		scope.cases = `true`
+	}
+	// The dates and the access rule choose the cases first; only those read
+	// their captions, names, and judges.
+	rows, err := tx.Query(ctx, `WITH `+caseTypes+`, k AS MATERIALIZED (
+			SELECT c.case_id, t.practice_area AS practice, COALESCE(f.received_at, c.opened_at) AS filed, `+everyDisposed+` AS disposed
+			FROM court_case c JOIN t USING (case_type_version_id)
+			LEFT JOIN filing f ON f.filing_id = c.filing_id WHERE `+visibleCases+`)
+		SELECT `+everyCaseColumns+`, k.disposed `+everyCaseFrom+` JOIN k ON k.case_id = c.case_id WHERE $4::timestamptz IS NOT NULL AND (`+scope.cases+`)`, append(v.args(), asOf)...)
 	if err != nil {
 		return f, err
 	}
@@ -253,7 +346,7 @@ func reportFacts(ctx context.Context, tx pgx.Tx, v viewer) (reports.Facts, error
 		COALESCE(u.display_name, ''), COALESCE(o.outcome, 'scheduled')
 		FROM hearing h JOIN calendar_session cs USING (session_id)
 		LEFT JOIN app_user u ON u.user_id = cs.judicial_officer LEFT JOIN hearing_outcome o USING (hearing_id)
-		WHERE h.case_id::text = ANY($1) ORDER BY cs.starts_at, h.hearing_id`, ids)
+		WHERE h.case_id = ANY($1::text[]::uuid[]) AND $2::timestamptz IS NOT NULL AND (`+strings.ReplaceAll(scope.hearings, "$4", "$2")+`) ORDER BY cs.starts_at, h.hearing_id`, ids, asOf)
 	if err != nil {
 		return f, err
 	}
@@ -275,7 +368,7 @@ func classificationFacts(ctx context.Context, tx pgx.Tx, v viewer, id string, as
 		t.definition->'caseType'->>'title',c.state,COALESCE(n.number,''),COALESCE(f.received_at,c.opened_at),
 		COALESCE(first_entry.filed_on,(COALESCE(f.received_at,c.opened_at) AT TIME ZONE ct.time_zone)::date)::text,
 		($4::timestamptz AT TIME ZONE ct.time_zone)::date::text,
-		COALESCE(f.confidential,false) OR case_disclosure(c.case_id,$1,$2,$3)<>'open'
+		COALESCE(f.confidential,false) OR `+caseLevel+`<>'open'
 		  OR EXISTS(SELECT 1 FROM disclosure_restriction dr WHERE dr.case_id=c.case_id AND dr.effective @> $4::timestamptz)
 		FROM court_case c JOIN court ct USING(court_id) JOIN case_type_version t USING(case_type_version_id)
 		LEFT JOIN filing f ON f.filing_id=c.filing_id
@@ -310,7 +403,7 @@ func classificationFacts(ctx context.Context, tx pgx.Tx, v viewer, id string, as
 		ids = ids[:min(limit, len(ids))]
 		rows, err = tx.Query(ctx, `SELECT e.case_id::text,e.event_code,e.to_state,(e.occurred_at AT TIME ZONE ct.time_zone)::date::text
 			FROM case_event e JOIN court_case c USING(case_id) JOIN court ct USING(court_id)
-			WHERE e.case_id::text=ANY($1) AND e.from_state IS DISTINCT FROM e.to_state ORDER BY e.case_id,e.revision`, ids)
+			WHERE e.case_id = ANY($1::text[]::uuid[]) AND e.from_state IS DISTINCT FROM e.to_state ORDER BY e.case_id,e.revision`, ids)
 		if err != nil {
 			return f, err
 		}
@@ -334,7 +427,7 @@ func classificationFacts(ctx context.Context, tx pgx.Tx, v viewer, id string, as
 			FROM hearing h JOIN calendar_session cs USING(session_id)
 			JOIN court_case c ON c.case_id=h.case_id JOIN court ct ON ct.court_id=c.court_id
 			LEFT JOIN hearing_outcome o USING(hearing_id)
-			WHERE h.case_id::text=ANY($1) ORDER BY cs.starts_at,h.hearing_id`, ids)
+			WHERE h.case_id = ANY($1::text[]::uuid[]) ORDER BY cs.starts_at,h.hearing_id`, ids)
 		if err != nil {
 			return f, err
 		}
@@ -349,7 +442,7 @@ func classificationFacts(ctx context.Context, tx pgx.Tx, v viewer, id string, as
 	}
 	if id == "nodsCases" || id == "oversight" {
 		rows, err = tx.Query(ctx, `SELECT case_id::text,deadline_id::text,rule,due::text,status='satisfied'
-			FROM deadline WHERE status<>'superseded' AND case_id::text=ANY($1)
+			FROM deadline WHERE status<>'superseded' AND case_id = ANY($1::text[]::uuid[])
 			ORDER BY case_id,due,deadline_id`, ids)
 		if err != nil {
 			return f, err
@@ -386,7 +479,7 @@ func classificationFacts(ctx context.Context, tx pgx.Tx, v viewer, id string, as
 				(f.received_at AT TIME ZONE ct.time_zone)::date)::text ELSE '' END
 			FROM filing f JOIN court_case c ON c.case_id=f.case_id JOIN court ct USING(court_id)
 			LEFT JOIN app_user u ON u.user_id=f.assignee
-			WHERE f.case_id::text=ANY($4) AND f.status=$5 AND f.filing_id IS DISTINCT FROM c.filing_id
+			WHERE f.case_id = ANY($4::text[]::uuid[]) AND f.status=$5 AND f.filing_id IS DISTINCT FROM c.filing_id
 			AND `+visibleFilings+` ORDER BY f.case_id,f.received_at,f.filing_id`,
 			append(v.args(), ids, status)...)
 		if err != nil {

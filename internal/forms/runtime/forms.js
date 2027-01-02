@@ -521,7 +521,11 @@
   async function loadBenches() {
     if (!cfg.orders) return;
     try { benches = (await benchCall('GET', '')).benches.filter(b => b.mayChange); } catch { benches = []; }
-    $$('.keep').forEach(box => {
+    offerBenches(document);
+  }
+
+  function offerBenches(root) {
+    $$('.keep', root).forEach(box => {
       box.hidden = !benches.length;
       $('select', box).replaceChildren(...benches.map(b => new Option(b.displayName, b.userId)));
       $('.keep-for', box).hidden = benches.length < 2;
@@ -755,11 +759,12 @@
     if (focused && focused !== document.activeElement && focused !== document.body) focused.focus();
   }
 
-  $$('.layout-toggle').forEach(b => b.addEventListener('click', () => {
+  document.addEventListener('click', ev => {
+    if (!ev.target.closest('.layout-toggle')) return;
     simple = !simple;
     try { localStorage.setItem(layoutKey, simple ? 'simple' : 'page'); } catch { /* storage unavailable */ }
     applyLayout();
-  }));
+  });
   narrow.addEventListener('change', applyLayout);
   // Print is always the court's pages.
   window.addEventListener('beforeprint', () => { printing = true; applyLayout(); });
@@ -772,18 +777,67 @@
   function show(which) {
     $('#picker').hidden = which !== 'picker';
     $('#receipt').hidden = which !== 'receipt';
+    $('#opening').hidden = which !== 'opening';
     $$('.packet').forEach(s => { s.hidden = s.dataset.packet !== which; });
     const name = packets.has(which) ? packets.get(which).title : which === 'receipt' ? msg('filed') : '';
     document.title = (name ? name + ' · ' : '') + siteTitle;
     applyLayout();
   }
 
-  function route() {
+  // Each packet's forms are a file of their own, read when the packet is
+  // first opened (ADR 0066). The file brings its fields' settings with it,
+  // so the two always match.
+  const opening = new Map(); // packet code → the request under way
+  let routed = 0; // counts addresses shown: a late answer never replaces a newer page
+
+  function load(packet) {
+    if (!opening.has(packet.code)) {
+      opening.set(packet.code, (async () => {
+        const r = await fetch(packet.page, { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('packet ' + r.status);
+        const t = document.createElement('template');
+        t.innerHTML = await r.text();
+        const section = $('.packet', t.content);
+        if (section?.dataset.packet !== packet.code) throw new Error('not the packet');
+        Object.assign(packet, JSON.parse($('.packet-data', section).textContent));
+        $('#packets').append(section);
+        offerBenches(section);
+        wire(packet, section);
+      })().finally(() => opening.delete(packet.code)));
+    }
+    return opening.get(packet.code);
+  }
+
+  // openPacket reports whether the packet's forms are on the page and its
+  // address is still the one wanted.
+  async function openPacket(packet, turn) {
+    const box = $('#opening');
+    const say = text => { $('[role=status]', box).textContent = text; };
+    const again = $('button', box);
+    again.hidden = true;
+    say(msg('packetOpening'));
+    show('opening');
+    try {
+      await load(packet);
+      return turn === routed;
+    } catch {
+      if (turn !== routed) return false;
+      say(msg('packetFailed'));
+      again.hidden = false;
+      again.focus();
+      return false;
+    }
+  }
+  $('#opening button').addEventListener('click', () => { $('#opening').focus(); route(); });
+
+  async function route() {
+    const turn = ++routed;
     // #packet=CODE, optionally with answers to fill in by shared key, such
     // as &case.number=GC-2027-000001 from the workspace's "File an account".
     const m = /^#packet=([A-Z0-9-]+)(&.*)?$/.exec(location.hash);
     if (m && packets.has(m[1])) {
       const packet = packets.get(m[1]);
+      if (!packet.forms && !await openPacket(packet, turn)) return;
       const given = new URLSearchParams((m[2] || '').slice(1));
       if (cfg.orders) {
         const id = given.get('case.id') || '';
@@ -826,8 +880,8 @@
     }
   }
 
-  for (const packet of cfg.packets) {
-    const section = $(`#packet-${CSS.escape(packet.code)}`);
+  // wire makes a packet's controls work, once, when its forms arrive.
+  function wire(packet, section) {
     const attachInput = $('.attach-input', section);
     if (attachInput) attachInput.addEventListener('change', ev => {
       addFiles(packet, [...ev.target.files]);

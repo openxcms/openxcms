@@ -30,7 +30,7 @@ func (d DevSessions) User(r *http.Request) string {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	var id string
-	if err := d.Replica.Pool.QueryRow(ctx, `SELECT user_id::text FROM app_user WHERE user_id::text = $1 AND status = 'active'`, c.Value).Scan(&id); err != nil {
+	if err := d.Replica.Pool.QueryRow(ctx, `SELECT user_id::text FROM app_user WHERE user_id = as_id($1) AND status = 'active'`, c.Value).Scan(&id); err != nil {
 		return ""
 	}
 	return id
@@ -89,7 +89,7 @@ func (s *Server) handleDevSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var ok bool
-	if err := s.cfg.Replica.Pool.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM app_user u WHERE u.user_id::text = $1 AND `+activeStaff+`)`, in.UserID).Scan(&ok); err != nil {
+	if err := s.cfg.Replica.Pool.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM app_user u WHERE u.user_id = as_id($1) AND `+activeStaff+`)`, in.UserID).Scan(&ok); err != nil {
 		s.readFailed(w, err)
 		return
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"openxcms/internal/access"
 	"openxcms/internal/forms"
 	"openxcms/internal/intake"
 	"openxcms/internal/objstore"
@@ -48,13 +49,52 @@ func (s *Server) viewer(ctx context.Context, r *http.Request) (viewer, error) {
 	return s.viewerByID(ctx, s.cfg.Auth.User(r))
 }
 
+// requestRoles is the context key for the roles the gate has already read
+// for this request. They live no longer than it, so a right taken away is
+// gone at the next request.
+type requestRoles struct{}
+
+type gateRoles struct {
+	user string
+	held access.Held
+}
+
+// held is what a user's roles allow, read once per request.
+func (s *Server) held(ctx context.Context, user string) (access.Held, error) {
+	if known, ok := ctx.Value(requestRoles{}).(gateRoles); ok && known.user == user {
+		return known.held, nil
+	}
+	return access.Of(ctx, s.cfg.Replica.Pool, user)
+}
+
+// viewersByID reads the roles of several users at once.
+func (s *Server) viewersByID(ctx context.Context, ids []string) ([]viewer, error) {
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT u.id, COALESCE(array_agg(r.role) FILTER (WHERE r.role IS NOT NULL), '{}')
+		FROM unnest($1::text[]) u(id) LEFT JOIN LATERAL (
+			SELECT role FROM user_role WHERE user_id = as_id(u.id)
+			UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id = as_id(u.id)) r ON true
+		GROUP BY u.id ORDER BY u.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (viewer, error) {
+		var v viewer
+		err := r.Scan(&v.ID, &v.Roles)
+		return v, err
+	})
+}
+
 func (s *Server) viewerByID(ctx context.Context, id string) (viewer, error) {
 	v := viewer{ID: id}
 	if v.ID == "" {
 		return v, nil
 	}
-	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT role FROM user_role WHERE user_id::text = $1
-		UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id::text = $1`, v.ID)
+	if known, ok := ctx.Value(requestRoles{}).(gateRoles); ok && known.user == id {
+		v.Roles = slices.Clone(known.held.Names)
+		return v, nil
+	}
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT role FROM user_role WHERE user_id = as_id($1)
+		UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id = as_id($1)`, v.ID)
 	if err != nil {
 		return v, err
 	}

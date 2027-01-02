@@ -146,7 +146,7 @@ func TestFileAnAccountOpensThePacketFilledIn(t *testing.T) {
 	}
 	// The forms page fills the case number into the packet's case-number fields.
 	run(t, ctx, chromedp.Navigate(base+"/workspace/"+opened[0]))
-	eventually(t, ctx, "packet open", `!document.getElementById('packet-GC-ACCOUNT-PACKET').hidden`, 5*time.Second)
+	eventually(t, ctx, "packet open", `document.getElementById('packet-GC-ACCOUNT-PACKET')?.hidden === false`, 5*time.Second)
 	want := opened[0][strings.Index(opened[0], "case.number=")+len("case.number="):]
 	eventually(t, ctx, "case number filled in", fmt.Sprintf(`[...document.querySelectorAll('#packet-GC-ACCOUNT-PACKET [data-field="case_number"]')].some(e => e.value === decodeURIComponent(%q))`, want), 3*time.Second)
 }

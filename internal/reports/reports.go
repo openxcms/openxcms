@@ -400,13 +400,13 @@ func median(values []int) any {
 	return (s[len(s)/2-1] + s[len(s)/2]) / 2
 }
 
-// sortCases orders cases by a key, breaking ties by case number.
+// sortCases orders cases by a key, breaking ties by case number, then ID.
 func sortCases(cs []Case, less func(a, b Case) int) {
 	slices.SortStableFunc(cs, func(a, b Case) int {
 		if d := less(a, b); d != 0 {
 			return d
 		}
-		return cmp.Compare(a.Number, b.Number)
+		return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(a.ID, b.ID))
 	})
 }
 

@@ -9,7 +9,7 @@ import (
 // The bench says what is wrong with a paper, and which part of it.
 func TestBenchRules(t *testing.T) {
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	wp.apiNow = func() time.Time { return pacific("2027-02-01 09:00") }
 	wp.proc.Now = wp.apiNow
 	addOutsider(t, wp)

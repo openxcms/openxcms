@@ -30,12 +30,33 @@ func (s *Server) caseRoutes(b string) {
 	s.deadlineRoutes(b)
 }
 
-// visibleCases is the SQL condition on court_case c for the viewer's args:
-// the primary's case_disclosure rule (ADR 0028), the same on every read path.
-const visibleCases = `case_disclosure(c.case_id, $1, $2, $3) <> 'hidden'`
+// ordinaryCase is the SQL condition for a case every member of staff reads
+// as open: no open seal or expungement, and not opened from a confidential
+// filing. It says nothing about any other case. Deciding it inside the query
+// spares a list one function call per case (ADR 0066). case_disclosure stays
+// the rule (ADR 0028): TestOrdinaryCasesFollowTheRule compares the two, so
+// change them together.
+const ordinaryCase = `($3 AND $1 <> ''
+	AND NOT EXISTS (SELECT 1 FROM filing cf WHERE cf.filing_id = c.filing_id AND cf.confidential)
+	AND NOT EXISTS (SELECT 1 FROM disclosure_restriction dr WHERE dr.case_id = c.case_id AND dr.target = 'case' AND dr.ended_event_id IS NULL))`
+
+// The viewer's level for court_case c and the two conditions on it that
+// reads use, for the viewer's args: the primary's case_disclosure rule, the
+// same on every read path.
+const (
+	caseLevel    = `CASE WHEN ` + ordinaryCase + ` THEN 'open' ELSE case_disclosure(c.case_id, $1, $2, $3) END`
+	visibleCases = `(` + ordinaryCase + ` OR case_disclosure(c.case_id, $1, $2, $3) <> 'hidden')`
+	notSealed    = `(` + ordinaryCase + ` OR case_disclosure(c.case_id, $1, $2, $3) <> 'sealed')`
+)
+
+// CaseRules are the conditions above, for the test that compares them with
+// case_disclosure.
+var CaseRules = struct{ Level, Visible, NotSealed string }{caseLevel, visibleCases, notSealed}
 
 const caseFrom = `FROM court_case c
-	JOIN case_type_version t USING (case_type_version_id)
+	JOIN case_type_version t USING (case_type_version_id)` + caseJoins
+
+const caseJoins = `
 	LEFT JOIN filing f ON f.filing_id = c.filing_id
 	LEFT JOIN case_number n ON n.case_id = c.case_id
 	LEFT JOIN case_caption_current cap ON cap.case_id = c.case_id AND upper_inf(cap.valid_during)`
@@ -50,10 +71,47 @@ type caseRow struct {
 	FullCaption                                                 string    // the caption, even of a sealed case (Caption is masked)
 }
 
-const caseColumns = `c.case_id::text, COALESCE(cap.caption, ''), COALESCE(n.number, ''), c.state,
+const caseColumns = caseColumnsStart + `
 	COALESCE((SELECT s->>'name' FROM jsonb_array_elements(t.definition->'states') s WHERE s->>'code' = c.state), c.state),
-	t.definition->'caseType'->>'title', t.practice_area, c.opened_at, COALESCE(f.confidential, false), COALESCE(f.received_at, c.opened_at),
-	COALESCE((SELECT u.display_name FROM judicial_assignment a JOIN app_user u ON u.user_id=a.judge_id WHERE a.case_id=c.case_id AND a.until_at IS NULL), ''), case_disclosure(c.case_id, $1, $2, $3)`
+	t.definition->'caseType'->>'title'` + caseColumnsEnd
+
+// A read of every case opens each case type's definition once, in the CTE
+// caseTypes, instead of once per case. Its t has the same alias, so the
+// columns differ only in where the labels come from.
+const (
+	caseTypes = `t AS MATERIALIZED (SELECT case_type_version_id, practice_area, definition->'caseType'->>'title' AS title,
+		(SELECT jsonb_object_agg(s->>'code', s->>'name') FROM jsonb_array_elements(definition->'states') s WHERE s ? 'code') AS labels,
+		ARRAY(SELECT s->>'code' FROM jsonb_array_elements(definition->'states') s WHERE COALESCE((s->>'terminal')::boolean, false)) AS terminal
+		FROM case_type_version)`
+	everyCaseColumns = caseColumnsStart + ` COALESCE(t.labels->>c.state, c.state), t.title` + caseColumnsEnd
+	everyCaseFrom    = `FROM court_case c JOIN t USING (case_type_version_id)` + caseJoins
+	// everyDisposed is olap.DisposedSQL over caseTypes.
+	everyDisposed = `CASE WHEN c.state = ANY(t.terminal) THEN (SELECT e.occurred_at FROM case_event e WHERE e.case_id = c.case_id
+		AND e.to_state = c.state AND e.from_state IS DISTINCT FROM e.to_state ORDER BY e.revision DESC LIMIT 1) END`
+)
+
+const caseColumnsStart = `c.case_id::text, COALESCE(cap.caption, ''), COALESCE(n.number, ''), c.state,`
+
+const caseColumnsEnd = `, t.practice_area, c.opened_at, COALESCE(f.confidential, false), COALESCE(f.received_at, c.opened_at),
+	COALESCE((SELECT u.display_name FROM judicial_assignment a JOIN app_user u ON u.user_id=a.judge_id WHERE a.case_id=c.case_id AND a.until_at IS NULL), ''), ` + caseLevel
+
+// casesByID reads the cases of a list of hearings that the viewer may see.
+func (s *Server) casesByID(ctx context.Context, v viewer, hearings []map[string]any) (map[string]caseRow, error) {
+	ids := make([]string, len(hearings))
+	for i, h := range hearings {
+		ids[i] = h["caseId"].(string)
+	}
+	out := map[string]caseRow{}
+	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT `+caseColumns+` `+caseFrom+` WHERE c.case_id = ANY($4::text[]::uuid[]) AND `+visibleCases, append(v.args(), ids)...)
+	if err != nil {
+		return nil, err
+	}
+	cs, err := pgx.CollectRows(rows, scanCase)
+	for _, c := range cs {
+		out[c.ID] = c
+	}
+	return out, err
+}
 
 func scanCase(r pgx.CollectableRow) (caseRow, error) {
 	var c caseRow
@@ -64,8 +122,8 @@ func scanCase(r pgx.CollectableRow) (caseRow, error) {
 
 // Filtering and counting use the same visible rows and the filing date in the
 // court's time zone. County is not yet a court-record attribute.
-const listRows = `WITH cases(id,caption,number,state,label,kind,practice,opened,confidential,filed,judge,disclosure,filed_day) AS (
- SELECT ` + caseColumns + `, (COALESCE(f.received_at,c.opened_at) AT TIME ZONE ct.time_zone)::date ` + caseFrom + `
+const listRows = `WITH ` + caseTypes + `, cases(id,caption,number,state,label,kind,practice,opened,confidential,filed,judge,disclosure,filed_day) AS (
+ SELECT ` + everyCaseColumns + `, (COALESCE(f.received_at,c.opened_at) AT TIME ZONE ct.time_zone)::date ` + everyCaseFrom + `
  JOIN court ct ON ct.court_id=c.court_id WHERE ` + visibleCases + `
 ), filtered AS (SELECT * FROM cases WHERE ($4::date IS NULL OR filed_day >= $4)
  AND ($5::date IS NULL OR filed_day <= $5) AND ($6='' OR judge=$6)

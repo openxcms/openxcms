@@ -577,7 +577,7 @@ func TestSupervisionMoves(t *testing.T) {
 	for _, m := range matters {
 		before[id(m.(vals))] = fmt.Sprint(boss.get("/matters/" + id(m.(vals))))
 	}
-	to, files := officeDB(t, e.wp.ctx, "agency"), t.TempDir()
+	to, files := officeDB(t, e.wp.ctx), t.TempDir()
 	own := func(id string) objstore.Store { return objstore.Dir{Root: files + "/" + id} }
 	if _, err := office.Move(e.wp.ctx, e.db, to, e.kept(boss.office), own(boss.office), uuid.MustParse(boss.office)); err != nil {
 		t.Fatal(err)

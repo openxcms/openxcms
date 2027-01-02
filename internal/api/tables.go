@@ -37,7 +37,7 @@ type tableRule struct {
 // openRecords are the cases and filings the viewer reads as open, and the
 // documents on them that are not marked confidential anywhere.
 const openRecords = `WITH open_case AS MATERIALIZED (
-	SELECT c.case_id FROM court_case c WHERE case_disclosure(c.case_id, $1, $2, $3) = 'open'),
+	SELECT c.case_id FROM court_case c WHERE ` + caseLevel + ` = 'open'),
 open_filing AS MATERIALIZED (
 	SELECT f.filing_id FROM filing f WHERE filing_disclosure(f.filing_id, $1, $2, $3) = 'open'),
 open_document AS NOT MATERIALIZED (
@@ -58,9 +58,9 @@ const (
 	allRows     = `true`
 	ofOpenCase  = `t.case_id IN (SELECT case_id FROM open_case)`
 	ofOpenParty = `t.party_id IN (SELECT party_id FROM case_participation WHERE case_id IN (SELECT case_id FROM open_case))`
-	mine        = `t.user_id::text = $1`
-	myGroups    = `(SELECT group_id FROM user_group WHERE user_id::text = $1)`
-	myMessages  = `(t.sender_id::text = $1 OR t.recipient_user_id::text = $1 OR t.recipient_group_id IN ` + myGroups + `)`
+	mine        = `t.user_id = as_id($1)`
+	myGroups    = `(SELECT group_id FROM user_group WHERE user_id = as_id($1))`
+	myMessages  = `(t.sender_id = as_id($1) OR t.recipient_user_id = as_id($1) OR t.recipient_group_id IN ` + myGroups + `)`
 )
 
 // tableRules has a rule for every table of the primary's schema, so that a

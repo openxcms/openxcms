@@ -33,7 +33,7 @@ func TestMovingAnOfficeSurvivesAnyFailedQuery(t *testing.T) {
 	if code, out := boss.upload(id(doc), "carta.txt", "Querida Zoë: 王"); code != 200 {
 		t.Fatalf("upload: %d %v", code, out)
 	}
-	to, own := officeDB(t, e.wp.ctx, "mudanza"), objstore.Dir{Root: t.TempDir()}
+	to, own := officeDB(t, e.wp.ctx), objstore.Dir{Root: t.TempDir()}
 	key := uuid.MustParse(firm)
 	eachFailure(t, "move an office", func(ctx context.Context) error {
 		_, err := office.Move(ctx, e.db, to, e.kept(firm), own, key)

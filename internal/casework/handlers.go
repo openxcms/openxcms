@@ -102,8 +102,8 @@ func (w *worker) publish(ctx context.Context, env *processor.Env) (any, string, 
 }
 
 func workspaceRoles(ctx context.Context, tx pgx.Tx, user string) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT role FROM user_role WHERE user_id::text = $1
-		UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id::text = $1`, user)
+	rows, err := tx.Query(ctx, `SELECT role FROM user_role WHERE user_id = as_id($1)
+		UNION SELECT gr.role FROM group_role gr JOIN user_group ug USING (group_id) WHERE ug.user_id = as_id($1)`, user)
 	if err != nil {
 		return nil, err
 	}

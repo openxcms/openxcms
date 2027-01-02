@@ -68,6 +68,7 @@ Each record states one decision, why it was made, and what it costs. Agents and 
 | [0063](0063-practice-facts-and-personal-work-tools.md) | Each practice gives its facts to the case page, and personal work tools stay out of the record | Accepted |
 | [0064](0064-standing-orders-concerns-and-stamps.md) | Keep warrants, bonds, protection orders, and letters in one record, and a reviewer's cleared concerns out of it | Accepted |
 | [0065](0065-judges-bench.md) | Judges have an annotation database of their own | Accepted |
+| [0066](0066-faster-reads-and-tests.md) | Decide access in sets, search the record directly, and open packets one at a time | Accepted |
 
 ## Template
 

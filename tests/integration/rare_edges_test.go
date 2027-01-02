@@ -189,7 +189,7 @@ func TestFilingsAtTheWrongTime(t *testing.T) {
 // clock, and marks the afternoon.
 func TestTheOrderOfTheDay(t *testing.T) {
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	at := pacific("2027-03-01 09:00")
 	wp.apiNow = func() time.Time { return at }
 	wp.proc.Now = wp.apiNow

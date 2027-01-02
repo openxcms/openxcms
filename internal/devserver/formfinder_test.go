@@ -7,15 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"openxcms/internal/forms"
 )
 
 func TestFormFinderMatchesCatalog(t *testing.T) {
-	lib, err := forms.Load("../../definitions/forms")
-	if err != nil {
-		t.Fatal(err)
-	}
+	lib := formLibrary(t)
 	const prompt = "I need to account for someone’s finances as their fictional conservator."
 	for name, tc := range map[string]struct {
 		upstream int

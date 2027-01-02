@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,6 +42,16 @@ func (h *history) push(c change) {
 	k := rowKey(c.Table, c.Row)
 	h.byRow[k] = append(h.byRow[k], c)
 	h.all = append(h.all, c)
+}
+
+// clone is a history that can grow without changing h. The lists have no
+// spare room, so adding to one copies it first.
+func (h *history) clone() *history {
+	out := &history{byRow: make(map[string][]change, len(h.byRow)), all: slices.Clip(h.all)}
+	for k, list := range h.byRow {
+		out.byRow[k] = slices.Clip(list)
+	}
+	return out
 }
 
 // add records a change, keeping both lists in time order.

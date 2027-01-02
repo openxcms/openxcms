@@ -87,7 +87,7 @@ func text(v any) string { b, _ := json.Marshal(v); return string(b) }
 // order.sign command, once.
 func TestJudgesBench(t *testing.T) {
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	var clock atomic.Value
 	clock.Store(pacific("2027-02-01 09:00"))
 	wp.apiNow = func() time.Time { return clock.Load().(time.Time) }
@@ -421,7 +421,7 @@ func TestJudgesBench(t *testing.T) {
 // A change another site's page could send is refused.
 func TestBenchRefusesOtherSites(t *testing.T) {
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	base := startAPI(t, wp)
 	for _, h := range []http.Header{{"Content-Type": {"text/plain"}}, {"Content-Type": {"application/json"}, "Sec-Fetch-Site": {"cross-site"}}} {
 		req, _ := http.NewRequest("POST", base+"/api/v1/bench/"+celia+"/records/link", strings.NewReader(`{"requestId":"a","values":{"name":"x","url":"https://example.org"}}`))
@@ -442,7 +442,7 @@ func TestBenchRefusesOtherSites(t *testing.T) {
 // bench too.
 func TestBenchWithTheStandIn(t *testing.T) {
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	lib, err := forms.Load("../../definitions/forms")
 	if err != nil {
 		t.Fatal(err)

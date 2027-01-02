@@ -6,7 +6,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"openxcms/internal/access"
 	"openxcms/internal/domain/standing"
 )
 
@@ -43,7 +42,7 @@ func (s *Server) searchAddresses(ctx context.Context, v viewer, q string) ([]sea
 	if ok, err := s.permitted(ctx, v.ID, SearchAddresses); err != nil || !ok {
 		return out, err
 	}
-	held, err := access.Of(ctx, s.cfg.Replica.Pool, v.ID)
+	held, err := s.held(ctx, v.ID)
 	if err != nil {
 		return nil, err
 	}

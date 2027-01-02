@@ -138,7 +138,7 @@ func (w *worker) signOrder(ctx context.Context, env *processor.Env) (any, string
 	if err := env.Tx.QueryRow(ctx, `SELECT number FROM case_number WHERE case_id = $1 ORDER BY issued_at LIMIT 1`, sc.id).Scan(&number); err != nil {
 		return nil, "", err
 	}
-	if err := env.Tx.QueryRow(ctx, `SELECT display_name FROM app_user WHERE user_id::text = $1`, env.Command.Authority).Scan(&signer); err != nil {
+	if err := env.Tx.QueryRow(ctx, `SELECT display_name FROM app_user WHERE user_id = as_id($1)`, env.Command.Authority).Scan(&signer); err != nil {
 		return nil, "", err
 	}
 	court := map[string]string{forms.KeyCaseNumber: number, forms.KeyJudge: signer, forms.KeyToday: day.String()}

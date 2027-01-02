@@ -3193,6 +3193,16 @@
             "judges",
             "annotation database"
           ]
+        },
+        {
+          "title": "0066. Faster reads",
+          "type": "Markdown",
+          "filename": "docs/adr/0066-faster-reads-and-tests.md",
+          "description": "Decide access in sets, search the record directly, and open packets one at a time.",
+          "tags": [
+            "decision",
+            "performance"
+          ]
         }
       ],
       "layout": {

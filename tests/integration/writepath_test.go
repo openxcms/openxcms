@@ -17,17 +17,20 @@ import (
 
 	"openxcms/internal/forms"
 	"openxcms/internal/intake"
-	"openxcms/internal/migrate"
 	"openxcms/internal/objstore"
 	"openxcms/internal/processor"
 	"openxcms/internal/queue"
 	"openxcms/internal/store"
+	"openxcms/internal/testenv"
 )
 
 const (
 	celia = "5e8a1c3d-7b2f-4d9e-b4a6-3c1e9f7d2b33" // fictional development users
 	rosaU = "7b0c2a8e-4f1d-4c39-9b7e-2d1f0a6c5e11"
 )
+
+// formLibrary is read once; each test has its own copy.
+var formLibrary = testenv.Loaded(func() (*forms.Library, error) { return forms.Load("../../definitions/forms") })
 
 // writePath is the real write path in schemas of the test's own: the queue
 // database, the primary with its seed users, and the replica that streams
@@ -59,27 +62,7 @@ func newWritePath(t *testing.T) *writePath {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
-	schema := fmt.Sprintf("natcms_wp_%d", time.Now().UnixNano())
-	setup := func(env string, sets ...string) {
-		conn, err := pgx.Connect(ctx, os.Getenv(env))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema+"; SET search_path TO "+schema+", public"); err != nil {
-			t.Fatal(err)
-		}
-		for _, set := range sets {
-			if _, err := migrate.Apply(ctx, conn, migrate.Dir("../.."), set); err != nil {
-				t.Fatal(err)
-			}
-		}
-		t.Cleanup(func() {
-			_, _ = conn.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-			conn.Close(context.Background())
-		})
-	}
-	setup("OPENXCMS_TEST_DATABASE_URL", "primary", "dev-seed")
-	setup("OPENXCMS_TEST_QUEUE_URL", "queue")
+	schema := newSchemas(t, "wp")
 	o := store.Options{SearchPath: schema + ", public", Tracer: faults{}}
 	wp := &writePath{ctx: ctx, objects: objstore.Dir{Root: t.TempDir()}, schema: schema}
 	var err error
@@ -89,20 +72,18 @@ func newWritePath(t *testing.T) *writePath {
 	if wp.queue, err = store.OpenQueue(ctx, os.Getenv("OPENXCMS_TEST_QUEUE_URL"), o); err != nil {
 		t.Fatal(err)
 	}
+	wp.queue.LockSpace = int32(os.Getpid()) // another run's queues share the database
 	if wp.replica, err = store.OpenReplica(ctx, os.Getenv("OPENXCMS_TEST_REPLICA_URL"), o); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { wp.primary.Pool.Close(); wp.queue.Pool.Close(); wp.replica.Pool.Close() })
 	if u := os.Getenv("OPENXCMS_TEST_ANNOTATION_URL"); u != "" {
-		setup("OPENXCMS_TEST_ANNOTATION_URL", "annotation")
 		if wp.annot, err = store.OpenAnnotation(ctx, "court", u, o); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(wp.annot.Pool.Close)
 	}
-	if wp.lib, err = forms.Load("../../definitions/forms"); err != nil {
-		t.Fatal(err)
-	}
+	wp.lib = formLibrary(t)
 	wp.proc = &processor.Processor{Primary: wp.primary, Queue: wp.queue, Objects: shaky{wp.objects}, Staging: shaky{wp.objects},
 		Handlers: handlers(wp.lib), Worker: "test", Retry: queue.Retry{MaxAttempts: 2, Backoff: func(int) time.Duration { return 0 }}}
 	return wp
@@ -210,9 +191,7 @@ func TestFilingThroughTheQueueToThePrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := listener.wait(t, "openxcms_command_ready"); p != fmt.Sprint(queue.Partition(filingID.String())) {
-		t.Errorf("woken for partition %s", p)
-	}
+	listener.wait(t, "openxcms_command_ready", fmt.Sprint(queue.Partition(filingID.String())))
 	if s := wp.status(t, cmd.ID); s.State != "pending" {
 		t.Fatalf("accepted command is %s", s.State)
 	}
@@ -229,9 +208,7 @@ func TestFilingThroughTheQueueToThePrimary(t *testing.T) {
 	if n, err := wp.proc.RunOnce(ctx); err != nil || n != 1 {
 		t.Fatalf("processed %d: %v", n, err)
 	}
-	if id := listener.wait(t, "openxcms_command_done"); id != cmd.ID.String() {
-		t.Errorf("done for %s", id)
-	}
+	listener.wait(t, "openxcms_command_done", cmd.ID.String())
 	s := wp.status(t, cmd.ID)
 	if s.State != "committed" || s.CommitLSN == "" || s.Attempts != 1 {
 		t.Fatalf("status %+v", s)

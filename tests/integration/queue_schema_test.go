@@ -72,9 +72,7 @@ func TestQueueSchemaGuards(t *testing.T) {
 	}
 	const a, b = "00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"
 	insert(a, "r-1", 1)
-	if n := listener.wait(t, "openxcms_command_ready"); n != "7" {
-		t.Errorf("ready payload %q, want the partition", n)
-	}
+	listener.wait(t, "openxcms_command_ready", "7") // the partition
 	for name, q := range map[string]string{
 		"same request ID twice":       `INSERT INTO command (command_id, authority, request_id, content_sha256, command_type, partition_key, partition, seq, body) VALUES (gen_random_uuid(), 'user-1', 'r-1', sha256('y'), 'filing.submit', 'f-1', 7, 9, '{}')`,
 		"same place in the partition": `INSERT INTO command (command_id, authority, request_id, content_sha256, command_type, partition_key, partition, seq, body) VALUES (gen_random_uuid(), 'user-1', 'r-9', sha256('y'), 'filing.submit', 'f-1', 7, 1, '{}')`,
@@ -99,9 +97,7 @@ func TestQueueSchemaGuards(t *testing.T) {
 	if err := exec(`UPDATE command_status SET state = 'committed', commit_lsn = '0/16B3748', finished_at = now() WHERE command_id = $1`, a); err != nil {
 		t.Fatal(err)
 	}
-	if id := listener.wait(t, "openxcms_command_done"); id != a {
-		t.Errorf("done payload %q", id)
-	}
+	listener.wait(t, "openxcms_command_done", a)
 	if err := exec(`UPDATE command_status SET state = 'rejected', reason = 'changed my mind' WHERE command_id = $1`, a); err == nil {
 		t.Error("a committed outcome was changed")
 	}
@@ -142,17 +138,19 @@ func listen(t *testing.T, ctx context.Context, channels ...string) *listener {
 	return &listener{conn: conn, ctx: ctx}
 }
 
-func (l *listener) wait(t *testing.T, channel string) string {
+// wait waits for a notification with this payload. Other test runs announce
+// theirs on the same channels, which are the database's, not the schema's.
+func (l *listener) wait(t *testing.T, channel, payload string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(l.ctx, 3*time.Second)
+	ctx, cancel := context.WithTimeout(l.ctx, 10*time.Second)
 	defer cancel()
 	for {
 		n, err := l.conn.WaitForNotification(ctx)
 		if err != nil {
-			t.Fatalf("no %s notification: %v", channel, err)
+			t.Fatalf("no %s notification for %s: %v", channel, payload, err)
 		}
-		if n.Channel == channel {
-			return n.Payload
+		if n.Channel == channel && n.Payload == payload {
+			return
 		}
 	}
 }

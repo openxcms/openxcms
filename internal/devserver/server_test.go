@@ -28,6 +28,15 @@ func TestMain(m *testing.M) { testenv.Main(m) }
 
 var testData = devdata.Generate(7, 2000)
 
+// Read and worked out once for the package. Each test has its own copy, or,
+// of the derived data, its own history.
+var (
+	formLibrary = testenv.Loaded(func() (*forms.Library, error) { return forms.Load("../../definitions/forms") })
+	clerkSpec   = testenv.Loaded(func() (*uigen.Spec, error) { return uigen.Load("../../ui/specs/clerk.ui.yaml") })
+	derivedOnce sync.Once
+	testDerived *derived
+)
+
 // harness runs a server and gives each development user an HTTP client and an events socket.
 type harness struct {
 	t   *testing.T
@@ -47,22 +56,16 @@ func newHarness(t *testing.T, configure ...func(*forms.Library)) *harness {
 	}
 	var mu sync.Mutex
 	clock := time.Date(2027, 3, 16, 9, 0, 0, 0, time.UTC)
-	lib, err := forms.Load("../../definitions/forms")
-	if err != nil {
-		t.Fatal(err)
-	}
+	lib := formLibrary(t)
 	for _, edit := range configure {
 		edit(lib)
 	}
-	spec, err := uigen.Load("../../ui/specs/clerk.ui.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	derivedOnce.Do(func() { testDerived = derive(testData, previewHearings(preview)) })
 	roles, err := uigen.LoadRoles("../../ui/roles/clerk.roles.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(Config{Base: "/workspace", Preview: preview, Data: testData, Forms: lib, Spec: spec, Roles: roles, Now: func() time.Time {
+	s, err := New(Config{Base: "/workspace", Preview: preview, Data: testData, derived: testDerived, Forms: lib, Spec: clerkSpec(t), Roles: roles, Now: func() time.Time {
 		mu.Lock()
 		defer mu.Unlock()
 		clock = clock.Add(time.Second)

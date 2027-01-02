@@ -251,7 +251,7 @@ func TestPublicPeopleAndLongLists(t *testing.T) {
 // The bench's own refusals, and the order its hearings come in.
 func TestBenchEdges(t *testing.T) {
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	wp.apiNow = func() time.Time { return pacific("2027-02-01 09:00") }
 	wp.proc.Now = wp.apiNow
 	base := startAPI(t, wp)

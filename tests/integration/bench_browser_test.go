@@ -117,7 +117,7 @@ func TestBrowserJudgesBench(t *testing.T) {
 		t.Skip("set OPENXCMS_CHROME for the browser write path")
 	}
 	wp := newWritePath(t)
-	wp.judges = officeDB(t, wp.ctx, "judges")
+	wp.judges = officeDB(t, wp.ctx)
 	var clock atomic.Value
 	clock.Store(pacific("2027-02-01 09:00"))
 	wp.apiNow = func() time.Time { return clock.Load().(time.Time) }

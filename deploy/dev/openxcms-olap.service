@@ -1,4 +1,5 @@
-# Optional development refresher. Only the reporting URL and the
+# Optional development refresher, started and stopped with the ClickHouse
+# server by scripts/dev-clickhouse.sh. Only the reporting URL and the
 # ClickHouse loader settings belong in olap-loader.env.
 [Unit]
 Description=OPEN x CMS ClickHouse case flow refresh

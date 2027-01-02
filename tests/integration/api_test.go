@@ -27,6 +27,7 @@ type apiClient struct {
 	base   string
 	user   string
 	events *websocket.Conn
+	wp     *writePath
 }
 
 func startAPI(t *testing.T, wp *writePath) string {
@@ -51,7 +52,7 @@ func startAPIWith(t *testing.T, wp *writePath, fallback *url.URL) string {
 
 func (wp *writePath) client(t *testing.T, base, user string) *apiClient {
 	t.Helper()
-	c := &apiClient{t: t, base: base, user: user}
+	c := &apiClient{t: t, base: base, user: user, wp: wp}
 	if user != "" {
 		hdr := http.Header{"Cookie": {api.DevCookie + "=" + user}}
 		conn, _, err := websocket.Dial(wp.ctx, "ws"+strings.TrimPrefix(base, "http")+"/api/v1/events", &websocket.DialOptions{HTTPHeader: hdr})
@@ -113,7 +114,8 @@ func (c *apiClient) command(v map[string]any) (int, string) {
 	return code, out.CommandID
 }
 
-// outcome waits on the socket for the command's outcome.
+// outcome waits on the socket for the command's outcome, and for the
+// replica to have it.
 func (c *apiClient) outcome(id string) map[string]any {
 	c.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second) // the command's queries are first made to fail in turn
@@ -126,6 +128,10 @@ func (c *apiClient) outcome(id string) map[string]any {
 		var ev map[string]any
 		_ = json.Unmarshal(data, &ev)
 		if ev["type"] == "commandOutcome" && ev["commandId"] == id {
+			// The next step may be another person's, and reads the replica.
+			if lsn, _ := ev["lsn"].(string); lsn != "" && c.wp != nil {
+				c.wp.waitReplica(c.t, lsn)
+			}
 			return ev
 		}
 	}

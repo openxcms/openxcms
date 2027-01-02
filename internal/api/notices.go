@@ -35,7 +35,7 @@ func (s *Server) courtNotices(ctx context.Context, v viewer) ([]courtNotice, err
 		return nil, nil
 	}
 	rows, err := s.cfg.Replica.Pool.Query(ctx, `SELECT notice_id::text, text, created_at FROM user_notice
-		WHERE user_id::text = $1 AND created_at > now() - $2::interval ORDER BY created_at LIMIT 200`, v.ID, noticeWindow.String())
+		WHERE user_id = as_id($1) AND created_at > now() - $2::interval ORDER BY created_at LIMIT 200`, v.ID, noticeWindow.String())
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (s *Server) seenNotices(ctx context.Context, v viewer, ns []courtNotice) (m
 	for i, n := range ns {
 		ids[i] = n.ID
 	}
-	rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT notice_id::text FROM user_notice_seen WHERE user_id::text = $1 AND notice_id::text = ANY($2)`, v.ID, ids)
+	rows, err := s.cfg.Annotation.Pool.Query(ctx, `SELECT notice_id::text FROM user_notice_seen WHERE user_id = as_id($1) AND notice_id = ANY($2::text[]::uuid[])`, v.ID, ids)
 	if err != nil {
 		return nil, err
 	}

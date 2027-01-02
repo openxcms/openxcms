@@ -63,7 +63,7 @@ func (s *Server) adminRead(read func(r *http.Request, config *uigen.Roles, held 
 			return
 		}
 		ctx, db := r.Context(), s.cfg.Replica.Pool
-		held, err := access.Of(ctx, db, me)
+		held, err := s.held(ctx, me)
 		if err != nil {
 			s.readFailed(w, err)
 			return
@@ -382,7 +382,7 @@ func (s *Server) adminUsers(r *http.Request, config *uigen.Roles, _ access.Held)
 
 func (s *Server) adminUser(r *http.Request, config *uigen.Roles, by access.Held) (any, error) {
 	ctx, id := r.Context(), r.PathValue("id")
-	users, err := s.adminAccounts(ctx, `u.user_id::text = $1`, id)
+	users, err := s.adminAccounts(ctx, `u.user_id = as_id($1)`, id)
 	if err != nil {
 		return nil, err
 	}

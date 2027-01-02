@@ -98,8 +98,7 @@ func (ft *Font) thousandths(units int) int { return units * 1000 / ft.upem }
 
 // glyph returns a rune's glyph index, 0 (.notdef) when the font lacks it.
 func (ft *Font) glyph(r rune) uint16 {
-	var buf sfnt.Buffer
-	g, err := ft.f.GlyphIndex(&buf, r)
+	g, err := ft.f.GlyphIndex(nil, r) // it needs no buffer, and one is large
 	if err != nil {
 		return 0
 	}

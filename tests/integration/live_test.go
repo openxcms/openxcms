@@ -179,4 +179,7 @@ func addOutsider(t *testing.T, wp *writePath) {
 		VALUES ($1, 'https://login.dev.natcms.invalid', 'outside.filer', 'Outside Filer', 'OF', 'Filer', 'outside.filer@dev.natcms.invalid')`, outsider); err != nil {
 		t.Fatal(err)
 	}
+	waitFor(t, func() bool { // signing in reads the replica
+		return wp.count(t, wp.replica.Pool, `SELECT count(*) FROM app_user WHERE user_id = $1`, outsider) == 1
+	})
 }

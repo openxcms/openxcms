@@ -18,7 +18,11 @@ import (
 	"openxcms/internal/testenv"
 )
 
-func TestMain(m *testing.M) { testenv.MainThen(m, reportLost) }
+func TestMain(m *testing.M) {
+	// Two runs share the databases: each knows its own sessions by this.
+	_ = os.Setenv("PGAPPNAME", fmt.Sprintf("openxcms-test-%d", os.Getpid()))
+	testenv.MainThen(m, func() int { dropSchemas(); return reportLost() })
+}
 
 func connect(t *testing.T) (*pgx.Conn, context.Context) {
 	t.Helper()

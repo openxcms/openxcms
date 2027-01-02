@@ -107,9 +107,9 @@ func caseOf(ctx context.Context, tx pgx.Tx, r processor.Row) (uuid.UUID, error) 
 	case "court_case":
 		return uuid.Parse(r.Row)
 	case "hearing":
-		err = tx.QueryRow(ctx, `SELECT case_id FROM hearing WHERE hearing_id::text = $1`, r.Row).Scan(&id)
+		err = tx.QueryRow(ctx, `SELECT case_id FROM hearing WHERE hearing_id = as_id($1)`, r.Row).Scan(&id)
 	case "filing": // a filing's case, once accepting it opened one
-		err = tx.QueryRow(ctx, `SELECT case_id FROM court_case WHERE filing_id::text = $1`, r.Row).Scan(&id)
+		err = tx.QueryRow(ctx, `SELECT case_id FROM court_case WHERE filing_id = as_id($1)`, r.Row).Scan(&id)
 	default:
 		return uuid.Nil, nil
 	}

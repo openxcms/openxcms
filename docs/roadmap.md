@@ -125,7 +125,7 @@ Record significant decisions in [ADRs](adr/README.md). Keep local rules and mand
 | Handling later commands for a case with a failed command awaiting reconciliation | Before implementing recovery behavior in backlog item 12 |
 | Retention and destruction of records, audit entries and document bytes | Before configuring storage retention, deletion and restore procedures |
 | Status and retention of messages and notes, including access on restricted records | Before setting each organization's annotation policy |
-| Replica search or an index maintained from the outbox | After measuring search speed and disclosure checks at the pilot court's volume |
+| Keep searching the replica, or build an index from the outbox | Settled for the pilot: trigram indexes on the replica ([ADR 0066](adr/0066-faster-reads-and-tests.md)). Measure again at the pilot court's volume |
 
 ## Where things stand
 

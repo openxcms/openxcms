@@ -413,3 +413,22 @@ func TestCourtOnlyCommandsAreRejected(t *testing.T) {
 		t.Fatalf("deadline.satisfy on an example case: %v", ev)
 	}
 }
+
+// Servers in the tests share one generated history. A change on one must not
+// reach another, whichever list it lands in.
+func TestHistoryCloneIsIndependent(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2027, 1, d, 9, 0, 0, 0, time.UTC) }
+	h := &history{byRow: map[string][]change{}}
+	h.all = make([]change, 0, 20) // room to grow in place, which must not be used
+	h.push(change{Table: "court_case", Row: "a", At: at(1), What: "first"})
+	h.push(change{Table: "court_case", Row: "a", At: at(5), What: "last"})
+	one, two := h.clone(), h.clone()
+	one.add(change{Table: "court_case", Row: "a", At: at(3), What: "only in one"})
+	two.add(change{Table: "court_case", Row: "b", At: at(2), What: "only in two"})
+	if len(h.all) != 2 || h.all[1].What != "last" || len(h.byRow) != 1 || len(h.byRow["court_case/a"]) != 2 {
+		t.Errorf("the original changed: %+v", h)
+	}
+	if len(one.all) != 3 || one.all[1].What != "only in one" || len(one.byRow["court_case/a"]) != 3 || len(two.byRow["court_case/a"]) != 2 || two.all[1].What != "only in two" {
+		t.Errorf("the copies mixed: %+v %+v", one, two)
+	}
+}

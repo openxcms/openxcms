@@ -1,4 +1,7 @@
 {
+  "Opening the packet…": "Abriendo el paquete…",
+  "The packet could not be opened. Check your connection and try again.": "No se pudo abrir el paquete. Revise su conexión e inténtelo de nuevo.",
+  "Try again": "Intentar de nuevo",
   "Dismiss this message": "Descartar este mensaje",
   "Back to {label}": "Volver a {label}",
   "You will be signed out soon": "Su sesión está por cerrarse",

@@ -116,7 +116,7 @@ func TestFormsPageFollowsTheTheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := string(files["index.html"])
+	page := wholePage(files)
 	th, css := strings.Index(page, `<script src="theme.js`), strings.Index(page, `forms.css`)
 	if th < 0 || css < 0 || th > css {
 		t.Errorf("theme.js must load before forms.css (theme.js at %d, forms.css at %d)", th, css)

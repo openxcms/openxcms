@@ -14,10 +14,7 @@ import (
 // packetInput fills every filer field of a packet's forms with valid values.
 func packetInput(t *testing.T, code string, optional bool) map[string]any {
 	t.Helper()
-	lib, err := forms.Load("../../definitions/forms")
-	if err != nil {
-		t.Fatal(err)
-	}
+	lib := formLibrary(t)
 	p, _ := lib.Packet(code)
 	var list []any
 	for _, pf := range p.Forms {

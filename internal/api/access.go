@@ -65,7 +65,7 @@ func (s *Server) auditRead(w http.ResponseWriter, r *http.Request, v viewer, par
 // confidential, or sealed.
 func (s *Server) caseDisclosure(ctx context.Context, v viewer, caseID string) (string, error) {
 	var level string
-	err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT case_disclosure(c.case_id, $1, $2, $3) FROM court_case c WHERE c.case_id::text = $4`,
+	err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT case_disclosure(c.case_id, $1, $2, $3) FROM court_case c WHERE c.case_id = as_id($4)`,
 		append(v.args(), caseID)...).Scan(&level)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "hidden", nil
@@ -76,7 +76,7 @@ func (s *Server) caseDisclosure(ctx context.Context, v viewer, caseID string) (s
 // filingDisclosure is the viewer's level for a filing.
 func (s *Server) filingDisclosure(ctx context.Context, v viewer, filingID string) (string, error) {
 	var level string
-	err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT filing_disclosure(f.filing_id, $1, $2, $3) FROM filing f WHERE f.filing_id::text = $4`,
+	err := s.cfg.Replica.Pool.QueryRow(ctx, `SELECT filing_disclosure(f.filing_id, $1, $2, $3) FROM filing f WHERE f.filing_id = as_id($4)`,
 		append(v.args(), filingID)...).Scan(&level)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "hidden", nil
