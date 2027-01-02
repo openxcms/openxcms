@@ -46,7 +46,7 @@ func TestEditorSchema(t *testing.T) {
  (SELECT count(DISTINCT (relation_name,constraint_name)) FROM editor_link WHERE declared)`).Scan(&copied, &backlinks, &links, &declared); err != nil {
 		t.Fatal(err)
 	}
-	if copied != columns || backlinks != links || declared != 20 {
+	if copied != columns || backlinks != links || declared != 21 {
 		t.Fatalf("%d of %d columns, %d backlinks for %d links, %d declared", copied, columns, backlinks, links, declared)
 	}
 	var count int

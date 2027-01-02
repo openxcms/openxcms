@@ -38,11 +38,14 @@ func testClickHouse(t *testing.T) (*olap.Loader, *olap.Reader) {
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	writerSecret, readerSecret := uuid.NewString(), uuid.NewString()
+	// The server counts its own memory against its limit. By default it counts
+	// its whole control group, which holds these tests and their browsers too.
 	cfg := fmt.Sprintf(`<clickhouse>
  <logger><level>error</level><console>1</console></logger>
  <path>./data/</path><tmp_path>./tmp/</tmp_path>
  <listen_host>127.0.0.1</listen_host><http_port>%d</http_port>
  <max_server_memory_usage>780000000</max_server_memory_usage>
+ <memory_worker_use_cgroup>0</memory_worker_use_cgroup>
  <background_schedule_pool_size>8</background_schedule_pool_size>
  <profiles>
  <default><max_threads>2</max_threads><max_memory_usage>250000000</max_memory_usage><log_queries>0</log_queries></default>

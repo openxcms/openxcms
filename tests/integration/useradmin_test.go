@@ -337,7 +337,9 @@ func TestBrowserUserAdmin(t *testing.T) {
 	wait := func(js string) chromedp.Action {
 		return chromedp.Poll(js, nil, chromedp.WithPollingTimeout(15*time.Second))
 	}
-	// scan reports WCAG 2.1 A and AA violations, when axe-core is at hand.
+	// scan reports WCAG 2.1 A and AA violations, when axe-core is at hand. A
+	// row half below the edge of its pane is judged once it is in view, as in
+	// tests/e2e (axeFailures).
 	axe, _ := os.ReadFile(os.Getenv("OPENXCMS_AXE"))
 	scan := func(what string) {
 		t.Helper()
@@ -350,7 +352,22 @@ func TestBrowserUserAdmin(t *testing.T) {
 			return
 		}
 		var found string
-		run(what, chromedp.Evaluate(string(axe)+";0", nil), chromedp.Evaluate(`axe.run(document, {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa']}).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.html.slice(0,160)).join(' | ')).join('\n'))`, &found,
+		run(what, chromedp.Evaluate(string(axe)+";0", nil), chromedp.Evaluate(`(async () => {
+  const out = [];
+  for (const v of (await axe.run(document, {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa']})).violations) {
+    let nodes = v.nodes;
+    if (v.id === 'label-content-name-mismatch') {
+      nodes = [];
+      for (const n of v.nodes) {
+        const control = document.querySelector(n.target[0]);
+        control.scrollIntoView({block: 'center'});
+        if ((await axe.run(control, {runOnly: [v.id]})).violations.length) nodes.push(n);
+      }
+    }
+    if (nodes.length) out.push(v.id + ': ' + nodes.map(n => n.html.slice(0,160)).join(' | '));
+  }
+  return out.join('\n');
+})()`, &found,
 			func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
 		if found != "" {
 			t.Errorf("%s: %s", what, found)
